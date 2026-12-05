@@ -29,6 +29,11 @@ All successful responses use `{data, meta}` with model/coverage metadata; errors
 | POST | `/api/analysis/round` | Validated pre-round inference, team-symmetric probabilities |
 | POST | `/api/analysis/coach` | `{player_id, game_id, use_llm?: false}` evidence report |
 
+Pagination accepts `page` from 1 through 2,147,483,647 and `page_size` from 1 through 100.
+Player/game identifiers must fit the database's signed 32-bit integer range; coaching request
+identifiers must also be positive. Out-of-range values return 422 with a structured validation
+error instead of reaching the database driver.
+
 `/api/matches` represents map-games; `match_id` identifies their shared esports series.
 Coach source references point to player IDs, game IDs, observed component metrics, and model versions.
 The coach compares up to nine same-agent games from strictly earlier series. A current component

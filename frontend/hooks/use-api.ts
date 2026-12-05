@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { Envelope } from "@/types/api";
+import { fetchEnvelope } from "@/lib/api";
 
 const cache = new Map<string, {response: Envelope<unknown>; expires: number}>();
 const pending = new Map<string, Promise<Envelope<unknown>>>();
@@ -12,10 +13,7 @@ async function request(url: string): Promise<Envelope<unknown>> {
   const existing = pending.get(url);
   if (existing) return existing;
   const promise = (async () => {
-    const response = await fetch(url, {signal: AbortSignal.timeout(15000)});
-    const body = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(body?.error?.message || "Unable to load data. Please retry.");
-    if (!body || typeof body !== "object" || !("data" in body) || !body.meta) throw new Error("Unexpected data response. Please retry.");
+    const body = await fetchEnvelope<unknown>(url);
     cache.delete(url);
     cache.set(url, {response: body, expires: Date.now() + 120000});
     if (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value!);
@@ -37,7 +35,7 @@ export function useApi<T>(url: string | null, {keepPreviousData = false} = {}) {
     request(url).then(response => {
       if (active) setState({key, response: response as Envelope<T>});
     }).catch(error => {
-      if (active) setState({key, error: error.name === "TimeoutError" ? "Request timed out. Please retry." : error.message});
+      if (active) setState({key, error: error.message});
     });
     return () => { active = false; };
   }, [url, key, attempt]);

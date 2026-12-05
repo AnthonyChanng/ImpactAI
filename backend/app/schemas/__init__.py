@@ -1,8 +1,11 @@
-from typing import Any, Generic, TypeVar
+from typing import Annotated, Any, Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 T = TypeVar("T")
+# Observation IDs use SQL INTEGER in both supported databases. Reject values
+# outside that range before a database driver can overflow or fail binding them.
+RecordId = Annotated[int, Field(ge=-(2**31), le=2**31 - 1)]
 
 
 class Envelope(BaseModel, Generic[T]):
@@ -199,8 +202,8 @@ class CoachOut(BaseModel):
 
 class CoachRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    player_id: int = Field(gt=0)
-    game_id: int = Field(gt=0)
+    player_id: RecordId = Field(gt=0)
+    game_id: RecordId = Field(gt=0)
     use_llm: bool = False
 
 

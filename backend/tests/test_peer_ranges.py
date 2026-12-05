@@ -104,3 +104,31 @@ def test_malformed_saved_ranges_fail_closed_with_valid_unavailable_response(tmp_
     performance = write_sample(tmp_path, **options)
     result = PeerRangesOut.model_validate(PeerRanges(tmp_path).for_performance(performance))
     assert not result.available
+
+
+@pytest.mark.parametrize(
+    "column,value",
+    [
+        ("Date", "not-a-date"),
+        ("Date", None),
+        ("MatchID", None),
+        ("GameID", 1.5),
+        ("NumRounds", 0),
+        ("Combat_observed", float("nan")),
+        ("Combat_observed", "invalid"),
+        ("Map", None),
+    ],
+)
+def test_malformed_research_context_is_rejected_before_serving(tmp_path, column, value):
+    performance = write_sample(tmp_path)
+    path = tmp_path / "diagnostic-predictions.parquet"
+    frame = pd.read_parquet(path)
+    frame[column] = value
+    frame.to_parquet(path)
+    checksums = tmp_path / "checksums.json"
+    hashes = json.loads(checksums.read_text())
+    hashes[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    checksums.write_text(json.dumps(hashes))
+    result = PeerRangesOut.model_validate(PeerRanges(tmp_path).for_performance(performance))
+    assert not result.available
+    assert "failed verification" in result.reason

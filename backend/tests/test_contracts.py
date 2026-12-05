@@ -31,6 +31,47 @@ from backend.app.schemas import RoundRequest
 VERSION = "v1-contract-test"
 
 
+@pytest.mark.parametrize(
+    "path,status,message",
+    [("/api/unknown", 404, "Not Found"), ("/api/analysis/coach", 405, "Method Not Allowed")],
+)
+def test_router_errors_use_the_api_envelope_and_preserve_headers(
+    readiness_client, path, status, message
+):
+    client, _ = readiness_client
+    response = client.get(path)
+    assert response.status_code == status
+    assert response.json() == {"error": {"message": message}}
+    if status == 405:
+        assert response.headers["allow"] == "POST"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "/api/players?page=999999999999999999999999",
+        "/api/matches?page=999999999999999999999999",
+        "/api/players/1/matches?page=999999999999999999999999",
+        "/api/players/999999999999999999999999",
+        "/api/matches/999999999999999999999999",
+        "/api/players/1/impact?game_id=999999999999999999999999",
+    ],
+)
+def test_oversized_identifiers_and_pages_are_validation_errors(readiness_client, url):
+    client, _ = readiness_client
+    activate_contract_model()
+    response = client.get(url)
+    assert response.status_code == 422
+    assert response.json()["error"]["message"] == "Invalid request"
+
+
+def test_oversized_coaching_identifiers_are_validation_errors(readiness_client):
+    client, _ = readiness_client
+    activate_contract_model()
+    response = client.post("/api/analysis/coach", json={"game_id": 1, "player_id": 10**30})
+    assert response.status_code == 422
+
+
 @pytest.fixture(scope="module")
 def contract_engine(tmp_path_factory):
     # CI optionally supplies a dedicated empty PostgreSQL database. Never target application data.

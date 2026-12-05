@@ -1,34 +1,74 @@
 "use client";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Bot, Crosshair } from "lucide-react";
+import { Activity, Bot, List, Users } from "lucide-react";
 import { useQueryState } from "@/hooks/use-query-state";
 import { useApi } from "@/hooks/use-api";
 import { Card, Heading, Note, Scoreboard, State } from "@/components/ui";
 import { ImpactBreakdown } from "@/components/impact";
-import { TrendChart } from "@/components/charts";
-import { date, percent } from "@/lib/format";
+import { RoundReview } from "@/components/round-review";
+import { date } from "@/lib/format";
 import type { Game, Performance, Round } from "@/types/api";
 
 function Analysis() {
   const {id} = useParams<{id: string}>();
   const {params, update} = useQueryState();
   const player = params.get("player") || "";
-  const [roundNumber, setRoundNumber] = useState(1);
   const game = useApi<Game>(`/api/matches/${id}`);
   const players = useApi<Performance[]>(`/api/matches/${id}/players`);
   const rounds = useApi<Round[]>(`/api/matches/${id}/rounds`);
   const g = game.data;
-  const performance = players.data?.find(p => String(p.player_id) === player) || players.data?.[0];
-  const round = rounds.data?.find(r => r.number === roundNumber);
-  return <><Heading eyebrow="INDIVIDUAL MATCH ANALYSIS" title={g ? `${g.map} / Match analysis` : "Match analysis"} description={g ? `${g.event} · ${date(g.date)}` : "Loading historical game"}/><State loading={game.loading} error={game.error} retry={game.retry}/>{g && <>
-    <div className="match-banner"><div><span className="eyebrow">SOURCE TEAM 1</span><h2>{g.team1_name}</h2></div><div className="final-score"><strong>{g.team1_score}</strong><span>:</span><strong>{g.team2_score}</strong><small>{g.outcome_reliable ? "FINAL SCORE" : "UNRELIABLE FINAL OUTCOME"}</small></div><div><span className="eyebrow">SOURCE TEAM 2</span><h2>{g.team2_name}</h2></div></div>
-    <div className="match-context"><span><Crosshair size={14}/>{g.map}</span><span>{g.patch || "Patch unavailable"}</span><span>{g.num_rounds} rounds</span><span className="partition">{g.split}</span></div>
-    <Note>{g.split === "test" ? "This series belongs to the held-out test partition." : `This series belongs to the ${g.split} partition; displayed model estimates are not held-out test predictions.`} Team numbers identify the source team ordering, not attacker/defender.</Note>
-    <Card title="Round-by-round" subtitle="Line: pre-round probability for team 1 · gaps: unavailable estimates · tiles: observed round winner"><State loading={rounds.loading} error={rounds.error} retry={rounds.retry}/>{rounds.data && <><TrendChart data={rounds.data.map(r => ({label: `R${r.number}`, value: r.probability === null ? null : r.probability * 100}))} label="Team 1 pre-round probability (%)" percent/><div className="round-timeline">{rounds.data.map(r => <button key={r.number} aria-label={`Round ${r.number}: team ${r.team1_won ? 1 : 2} won`} aria-pressed={r.number === roundNumber} onClick={() => setRoundNumber(r.number)} className={`${r.team1_won ? "round-team1" : "round-team2"} ${r.number === roundNumber ? "round-selected" : ""}`}>{r.number}</button>)}</div><div className="round-legend"><span><i className="team1-dot"/>{g.team1_name}</span><span><i className="team2-dot"/>{g.team2_name}</span></div>{round && <div className="round-detail"><strong>ROUND {round.number}</strong><span>Pre-score <b>{round.team1_pre_score} : {round.team2_pre_score}</b></span><span>Team 1 side <b>{round.team1_side || "Unknown (overtime)"}</b></span><span>Estimated win probability <b>{round.probability === null ? "Unavailable" : percent(round.probability)}</b></span><span>Recorded outcome <b>Team {round.team1_won ? 1 : 2} · {round.win_type}</b></span></div>}</>}</Card>
-    <State loading={players.loading} error={players.error} retry={players.retry}/>{players.data && [1, 2].map(side => <Card key={side} title={side === 1 ? g.team1_name : g.team2_name} subtitle={players.data?.filter(p => p.team_side === side).map(p => p.agent).join(" · ")} action={<span className="pill">TEAM {side}</span>}><Scoreboard players={players.data!.filter(p => p.team_side === side)} selected={performance?.player_id}/></Card>)}
-    <div className="section-title"><div><h2>Player breakdown</h2><p>Choose a player to inspect their contextual estimate.</p></div><div className="inline-controls"><select aria-label="Select player for breakdown" value={performance?.player_id || ""} onChange={e => update({player: e.target.value})}>{players.data?.map(p => <option key={p.player_id} value={p.player_id}>{p.player_name} · {p.agent}</option>)}</select>{performance && <Link className="button primary" href={`/coach?player=${performance.player_id}&game=${id}`}><Bot size={16}/> Coach</Link>}</div></div>{performance && <ImpactBreakdown impact={performance.impact}/>}
-  </>}</>;
+  const performance = player ? players.data?.find(p => String(p.player_id) === player) : players.data?.[0];
+  const breakdownHeading = useRef<HTMLHeadingElement>(null);
+  const initialAnchor = useRef<string | null>(null);
+  useEffect(() => {
+    // Capture the arrival fragment before async sections acquire their final heights.
+    initialAnchor.current = window.location.hash.slice(1);
+  }, [id]);
+  useEffect(() => {
+    const anchor = initialAnchor.current;
+    if (!g || rounds.loading || players.loading || !anchor) return;
+    if (window.location.hash === `#${anchor}`) document.getElementById(anchor)?.scrollIntoView();
+    initialAnchor.current = null;
+  }, [g, rounds.loading, players.loading]);
+  function inspectPlayer(playerId: number) {
+    update({player: playerId}, false, "player-breakdown");
+    breakdownHeading.current?.focus({preventScroll: true});
+    breakdownHeading.current?.scrollIntoView({block: "start"});
+  }
+  return <><Heading eyebrow={`MATCH ${id}`} title={g ? `${g.map} / Match analysis` : "Match analysis"} description={g ? `${g.event} · ${date(g.date)}` : "Loading historical game"}/>
+    <State loading={game.loading} error={game.error} retry={game.retry}/>{g && <>
+      <section className="match-scorecard" aria-label="Match score">
+        <div className="scorecard-meta"><strong>{g.outcome_reliable ? "Final score" : "Unreliable final outcome"}</strong><span>{g.map} · {g.num_rounds} rounds</span></div>
+        <div className="scorecard-matchup">{[1, 2].map(side => <div key={side} className={`scorecard-team team-${side}`}>
+          <div><small>Team {side}</small><h2>{side === 1 ? g.team1_name : g.team2_name}</h2></div>
+          <strong>{side === 1 ? g.team1_score : g.team2_score}</strong>
+        </div>)}</div>
+        <div className="scorecard-foot"><span>{g.patch || "Patch unavailable"}</span><span>{g.split} partition</span></div>
+      </section>
+      <nav className="match-jumps" aria-label="Match sections">
+        <a href="#rounds"><Activity size={15}/> Rounds</a><a href="#scoreboards"><List size={15}/> Scoreboards</a><a href="#player-breakdown"><Users size={15}/> Player breakdown</a>
+      </nav>
+      <div id="rounds" tabIndex={-1}><Card title="Round-by-round" subtitle="Team 1’s win estimate before each round. Gaps indicate unavailable estimates.">
+        <State loading={rounds.loading} error={rounds.error} retry={rounds.retry}/>{rounds.data && <RoundReview game={g} rounds={rounds.data}/>}
+      </Card></div>
+      <h2 className="scoreboards-heading" id="scoreboards" tabIndex={-1}>Team scoreboards</h2>
+      <State loading={players.loading} error={players.error} retry={players.retry}/>{players.data && [1, 2].map(side => {
+        const team = players.data!.filter(p => p.team_side === side);
+        return <Card key={side} title={side === 1 ? g.team1_name : g.team2_name} subtitle={`Team ${side} · ${team.length} players`}>
+          <Scoreboard players={team} selected={performance?.player_id} onInspect={inspectPlayer}/>
+        </Card>;
+      })}
+      {players.data && player && !performance && <Note>The selected player is not in this match. Choose a player below.</Note>}
+      <div className="section-title"><div><h2 id="player-breakdown" tabIndex={-1} ref={breakdownHeading}>Player breakdown</h2><p>Choose a player to inspect their contextual estimate.</p></div>
+        <div className="inline-controls"><select aria-label="Select player for breakdown" value={performance?.player_id || ""} onChange={e => update({player: e.target.value})} disabled={players.loading || !players.data?.length}>
+          {!performance && <option value="" disabled>Choose a player</option>}{players.data?.map(p => <option key={p.player_id} value={p.player_id}>{p.player_name} · {p.agent}</option>)}
+        </select>{performance && <Link className="button primary" href={`/coach?player=${performance.player_id}&game=${id}`}><Bot size={16}/> Coach</Link>}</div>
+      </div>
+      {performance && <ImpactBreakdown impact={performance.impact}/>}
+      <Note>{g.split === "test" ? "This series belongs to the held-out test partition." : `This series belongs to the ${g.split} partition. Only test-partition games have held-out test predictions.`} Team numbers follow the source record. Attacking and defending sides can change during play.</Note>
+    </>}
+  </>;
 }
 export default function MatchPage() {return <Suspense fallback={<State loading/>}><Analysis/></Suspense>;}

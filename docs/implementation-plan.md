@@ -16,5 +16,5 @@ Dataset distribution rights are unspecified; original data and generated models 
 MLflow is deferred: versioned JSON manifests and metrics provide a smaller reproducible MVP.
 
 All six phases are implemented and locally verified. See `verification.md` for executed commands,
-phase results, test counts, environment repairs, and the unexecuted Docker runtime check;
+phase results, test counts, environment repairs, and native/container runtime verification;
 `methodology.md` for score definitions and leakage controls; `evaluation.md` for measured findings.

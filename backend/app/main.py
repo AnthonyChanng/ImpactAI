@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import and_, case, func, select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.app.core.config import settings
 from backend.app.core.database import get_db
@@ -44,6 +45,7 @@ from backend.app.schemas import (
     PerformanceOut,
     PlayerDetailOut,
     PlayerOut,
+    RecordId,
     RoundOut,
     RoundRequest,
     TrendOut,
@@ -88,9 +90,13 @@ app.add_middleware(
 )
 
 
-@app.exception_handler(HTTPException)
+@app.exception_handler(StarletteHTTPException)
 async def http_error(_, exc):
-    return JSONResponse(status_code=exc.status_code, content={"error": {"message": exc.detail}})
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"error": {"message": exc.detail}},
+        headers=exc.headers,
+    )
 
 
 @app.exception_handler(RequestValidationError)
@@ -248,11 +254,11 @@ def overview(request: Request, db: Session = DB, version: str = Version):
 @app.get("/api/matches", response_model=Envelope[list[GameOut]])
 def matches(
     request: Request,
-    page: int = Query(1, ge=1),
+    page: int = Query(1, ge=1, le=2**31 - 1),
     page_size: int = Query(20, ge=1, le=100),
     map: str | None = None,
     agent: str | None = None,
-    player: int | None = None,
+    player: RecordId | None = None,
     event: str | None = Query(None, max_length=150),
     date_from: date | None = None,
     date_to: date | None = None,
@@ -289,13 +295,13 @@ def matches(
 
 
 @app.get("/api/matches/{game_id}", response_model=Envelope[GameOut])
-def match_detail(game_id: int, request: Request, db: Session = DB):
+def match_detail(game_id: RecordId, request: Request, db: Session = DB):
     game = require_game(db, game_id)
     return {"data": game_out(game, db.get(Match, game.match_id)), "meta": metadata(request)}
 
 
 @app.get("/api/matches/{game_id}/players", response_model=Envelope[list[PerformanceOut]])
-def match_players(game_id: int, request: Request, db: Session = DB, version: str = Version):
+def match_players(game_id: RecordId, request: Request, db: Session = DB, version: str = Version):
     require_game(db, game_id)
     return {
         "data": [performance_out(r) for r in db.execute(impact_rows(db, version, game_id=game_id))],
@@ -304,7 +310,7 @@ def match_players(game_id: int, request: Request, db: Session = DB, version: str
 
 
 @app.get("/api/matches/{game_id}/rounds", response_model=Envelope[list[RoundOut]])
-def match_rounds(game_id: int, request: Request, db: Session = DB, version: str = Version):
+def match_rounds(game_id: RecordId, request: Request, db: Session = DB, version: str = Version):
     game = require_game(db, game_id)
     rows = db.execute(
         select(Round, RoundPrediction.probability)
@@ -347,7 +353,7 @@ def players(
     q: str | None = Query(None, max_length=100),
     map: str | None = None,
     agent: str | None = None,
-    page: int = Query(1, ge=1),
+    page: int = Query(1, ge=1, le=2**31 - 1),
     page_size: int = Query(20, ge=1, le=100),
     db: Session = DB,
     version: str = Version,
@@ -370,7 +376,7 @@ def players(
 
 
 @app.get("/api/players/{player_id}", response_model=Envelope[PlayerDetailOut])
-def player_detail(player_id: int, request: Request, db: Session = DB, version: str = Version):
+def player_detail(player_id: RecordId, request: Request, db: Session = DB, version: str = Version):
     require_player(db, player_id)
     summary = db.execute(player_query(version).where(Player.id == player_id)).mappings().first()
     if summary is None:
@@ -402,9 +408,9 @@ def player_detail(player_id: int, request: Request, db: Session = DB, version: s
 
 @app.get("/api/players/{player_id}/matches", response_model=Envelope[list[PerformanceOut]])
 def player_matches(
-    player_id: int,
+    player_id: RecordId,
     request: Request,
-    page: int = Query(1, ge=1),
+    page: int = Query(1, ge=1, le=2**31 - 1),
     page_size: int = Query(20, ge=1, le=100),
     map: str | None = None,
     agent: str | None = None,
@@ -427,9 +433,9 @@ def player_matches(
 
 @app.get("/api/players/{player_id}/impact", response_model=Envelope[PerformanceOut])
 def player_impact(
-    player_id: int,
+    player_id: RecordId,
     request: Request,
-    game_id: int | None = None,
+    game_id: RecordId | None = None,
     db: Session = DB,
     version: str = Version,
 ):
@@ -444,7 +450,11 @@ def player_impact(
 
 @app.get("/api/players/{player_id}/peer-ranges", response_model=Envelope[PeerRangesOut])
 def player_peer_ranges(
-    player_id: int, game_id: int, request: Request, db: Session = DB, version: str = Version
+    player_id: RecordId,
+    game_id: RecordId,
+    request: Request,
+    db: Session = DB,
+    version: str = Version,
 ):
     row = db.execute(impact_rows(db, version, player_id=player_id, game_id=game_id)).first()
     if row is None:
@@ -456,7 +466,7 @@ def player_peer_ranges(
 
 
 @app.get("/api/players/{player_id}/trends", response_model=Envelope[list[TrendOut]])
-def player_trends(player_id: int, request: Request, db: Session = DB, version: str = Version):
+def player_trends(player_id: RecordId, request: Request, db: Session = DB, version: str = Version):
     require_player(db, player_id)
     rows = db.execute(impact_rows(db, version, player_id=player_id).limit(200)).all()[::-1]
     return {

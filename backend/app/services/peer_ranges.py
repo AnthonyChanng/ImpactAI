@@ -4,6 +4,7 @@ import hashlib
 import json
 import logging
 import math
+from numbers import Real
 from pathlib import Path
 
 import pandas as pd
@@ -40,10 +41,45 @@ class PeerRanges:
             if any(not 0 <= value <= 1 for value in self.coverage.values()):
                 raise ValueError("Invalid measured coverage")
             frame = pd.read_parquet(directory / "diagnostic-predictions.parquet")
+            required = {
+                "GameID",
+                "PlayerID",
+                "MatchID",
+                "Date",
+                "Map",
+                "Agent",
+                "Patch",
+                "NumRounds",
+            }
+            required.update(f"{c}_observed" for c in COMPONENTS)
+            required.update(
+                f"candidate_calibrated_{c}_q{q}" for c in COMPONENTS for q in (0.1, 0.5, 0.9)
+            )
+            if not required.issubset(frame.columns):
+                raise ValueError("Research observation columns are missing")
             if frame.duplicated(["GameID", "PlayerID"]).any():
                 raise ValueError("Duplicate research observation")
             for row in frame.to_dict("records"):
+                for key in ("GameID", "PlayerID", "MatchID", "NumRounds"):
+                    value = row[key]
+                    if (
+                        isinstance(value, bool)
+                        or not isinstance(value, Real)
+                        or not math.isfinite(value)
+                        or value <= 0
+                        or int(value) != value
+                    ):
+                        raise ValueError("Invalid research observation identifier or round count")
+                row["Date"] = pd.Timestamp(row["Date"])
+                if pd.isna(row["Date"]):
+                    raise ValueError("Missing research observation date")
+                if any(not isinstance(row[key], str) or not row[key] for key in ("Map", "Agent")):
+                    raise ValueError("Invalid research observation context")
+                if row["Patch"] is not None and not isinstance(row["Patch"], str):
+                    raise ValueError("Invalid research patch")
                 for component in COMPONENTS:
+                    if not math.isfinite(row[f"{component}_observed"]):
+                        raise ValueError("Invalid observed component")
                     values = [
                         row[f"candidate_calibrated_{component}_q{q}"] for q in (0.1, 0.5, 0.9)
                     ]

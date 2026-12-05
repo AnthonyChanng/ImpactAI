@@ -337,3 +337,62 @@ The local SQLite import was absent, so this update does not claim a fresh full-d
 run. The [validation protocol](validation-plan.md) is prepared only; no new holdout, independent
 review, or coaching-effectiveness result is claimed. Earlier dated verification records above are
 historical and describe the code and environment at those times.
+
+## Full historical import and dashboard reliability — December 4, 2026
+
+Restored the local SQLite import from the supplied source files and verified the existing
+PostgreSQL import against the source hashes. The Docker API returned HTTP 200 from `/ready`
+for model `v1-1c8c8207cf73`. It reported 13,228 games, 132,280 player-game records and
+predictions, and 273,163 rounds and predictions. Game 53291 and player 11225 returned all six
+saved peer-range components.
+
+Scoreboard links now retain the selected game through the player profile and coach. An invalid
+match/player pairing prompts the user to select a player in that match. Out-of-range player
+search pages offer a route back to available results. The coach offers a retry after a stalled
+request, a gateway error, or a report with incomplete or unrelated evidence.
+
+The API validates record IDs and pagination before querying the database. Unknown routes and
+unsupported methods use the documented error format and preserve HTTP response headers.
+Archive extraction checks for duplicate members and existing source conflicts before writing.
+The peer-range reader checks record keys, required columns, context and observed values before
+making research comparisons available.
+
+| Check | Result |
+|---|---|
+| Python suite with the historical dataset, `pytest -q --require-dataset` | 164 passed |
+| Dataset-independent Python tests in the Linux API container | 137 passed, 27 dataset tests deselected |
+| API contracts and migrations on an isolated PostgreSQL database | 40 passed |
+| Desktop Chrome and mobile Chromium with the fixture API | 40 passed |
+| Desktop Chrome and mobile Chromium against Docker and the historical PostgreSQL import | 32 passed, eight fixture-specific checks skipped |
+| Python lint and formatting, frontend lint and TypeScript checks | Passed |
+| Docker builds and startup | API and frontend images built, dashboard served requests, API and PostgreSQL health checks passed |
+| Locked Python dependencies and frontend dependency tree | `pip-audit` and `npm audit` each reported zero known vulnerabilities |
+| Saved research predictions | Verified seven artifact hashes and reproduced all 5,070 observations from 243 series with zero difference |
+
+These results use the existing 2020–2022 matches. Evaluating generalization requires a later
+holdout, and assessing coaching usefulness requires independent reviewers. Public distribution
+also requires suitable data rights. See the [validation plan](validation-plan.md).
+
+### Dashboard controls
+
+The dashboard browser suite passed all 50 fixture checks across desktop Chrome and mobile
+Chromium emulation. New checks cover selecting an archive month with the keyboard, opening
+its match date range, clearing filters and restoring them with Back, closing the mobile drawer
+with Escape, switching model tabs, and browsing older games while retaining a coaching report.
+The production Docker dashboard passed 42 checks against the historical PostgreSQL import.
+Eight fixture-specific checks ran only in the fixture suite. The coach test selected a game
+from the second page of RetrQ's 278-game history and verified the report's source link.
+Seven dashboard routes fit at 320, 768, and 1280 CSS pixels without horizontal page overflow.
+Frontend lint, TypeScript checks, and the production build passed.
+
+## Match review — December 5, 2026
+
+The match archive pairs each team with its score at phone and desktop widths. Match pages
+group recorded rounds by half and overtime. A selected round survives reload and browser
+Back. Inspecting a scoreboard player focuses their breakdown and retains the selected round.
+
+The full desktop and mobile Chromium suites passed 58 fixture checks and 50 production checks
+against PostgreSQL. Eight fixture-specific checks ran in the fixture suite. Game 60670 on
+Fracture supplied a separate check at 320, 768, and 1280 CSS pixels. Rounds 25–28 appeared
+under overtime, the unavailable team side remained labeled unknown, and the final round
+disabled forward navigation. Frontend lint, TypeScript checks, and the Docker build passed.

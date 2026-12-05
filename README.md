@@ -3,7 +3,7 @@
 **Explainable performance analytics for historical professional VALORANT.**
 
 ImpactAI connects a reproducible machine-learning pipeline to a FastAPI backend, PostgreSQL
-storage, and a React dashboard. Explore a player's match history, inspect contextual performance,
+storage, and a responsive Next.js dashboard. Explore a player's match history, inspect contextual performance,
 compare pre-round predictions with recorded outcomes, and generate coaching review priorities
 linked to the underlying evidence.
 
@@ -17,16 +17,21 @@ linked to the underlying evidence.
 
 ## What you can do
 
-- **Explore players and matches.** Search and filter historical performances by player, agent,
-  map, event, and date, with shareable selections and browser-history support.
-- **Review pre-round predictions.** Compare calibrated win probabilities with recorded round
-  outcomes using information available before each round.
-- **Understand performance in context.** Inspect six component scores, training-only peer
-  references, and experimental performance ranges for covered research observations.
+- **Explore the archive.** Pick a month on the activity chart to open its matches, then narrow
+  the list by map, event, or date. Each team appears beside its score on desktop and mobile.
+  The player explorer also filters by name, agent, and map.
+- **Review a specific round.** Step through the first half, second half, and overtime with
+  the keyboard or on-screen controls. Compare the pre-round win estimate with the recorded
+  winner. The URL preserves the selected round for sharing, reload, and browser Back.
+- **Inspect a scoreboard player.** Choose **Inspect** to jump to that player's breakdown
+  while keeping the selected round. Compare six component scores with historical peer references
+  and view experimental ranges where research observations are available.
 - **Inspect model explanations.** View local and global SHAP contributions for player-model
   estimates, alongside calibration, baselines, and evaluation slices.
-- **Build an evidence-based review plan.** Compare a performance with earlier same-agent games,
-  distinguish repeated patterns from isolated dips, and follow each suggestion to its source.
+- **Build an evidence-based review plan.** Browse a player's match history by month, including
+  games beyond the most recent 100. Compare a performance with earlier same-agent games and
+  follow a coaching observation to its source match. The coach checks each item's player, game,
+  metric, and model version before displaying the report.
 
 The core workflow runs without a paid language-model API.
 
@@ -126,6 +131,10 @@ Open the dashboard at **http://localhost:3000** and API documentation at **http:
 Training can take several minutes and several GB of memory. The frontend starts after the API's
 readiness check confirms that observations and active-model predictions are imported.
 
+To try round review after import, open [round 25 on Fracture](http://localhost:3000/matches/60670?round=25#rounds).
+This game has four overtime rounds. Use **Next round** to follow the finish, then choose
+**Scoreboards** and **Inspect** beside a player to see their performance in that game.
+
 For native Python/Node setup, configuration, database details, and troubleshooting, see the
 [development guide](docs/development.md). Compose defaults are intended for local development.
 
@@ -155,8 +164,11 @@ Browser tests start an isolated fixture API and frontend automatically. These fi
 populate application data or reported model metrics. GitHub Actions runs Python checks against
 SQLite and PostgreSQL, frontend checks, desktop/mobile browser workflows, and container builds.
 
-[Verification record](docs/verification.md) distinguishes executed checks from historical results
-and checks that require the full dataset.
+On December 5, 2026, all 29 Playwright scenarios passed on both desktop Chrome and mobile
+Chromium emulation (58 fixture checks). Against the local Docker dashboard and historical
+PostgreSQL import, 50 checks passed. The other eight use fixture-specific data. To repeat the
+historical-data checks with the full application running, run `E2E_DATASET=1 npm run test:e2e`
+from `frontend/`. [Verification record](docs/verification.md#match-review--december-5-2026)
 
 ## Repository guide
 

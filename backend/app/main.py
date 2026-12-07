@@ -1,4 +1,5 @@
 import json
+import logging
 from contextlib import asynccontextmanager
 from datetime import date, datetime, time
 from time import monotonic
@@ -60,6 +61,8 @@ from backend.app.services.coach import (
 from backend.app.services.peer_ranges import PeerRanges
 from ml.models.inference import artifact_directory, load_bundle, probabilities
 
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app):
@@ -112,7 +115,10 @@ async def validation_error(_, exc):
 
 
 @app.exception_handler(SQLAlchemyError)
-async def database_error(_, exc):
+async def database_error(request, exc):
+    # Clients get a generic message; the server log keeps the cause (for example, PostgreSQL
+    # running out of shared memory under concurrent parallel queries).
+    logger.error("Database error on %s %s", request.method, request.url.path, exc_info=exc)
     return JSONResponse(
         status_code=503,
         content={"error": {"message": "Database unavailable; run migrations and import."}},

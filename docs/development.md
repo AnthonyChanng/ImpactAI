@@ -16,7 +16,8 @@ docker compose up -d db
 docker compose run --rm api python -m ml.preprocessing.audit
 docker compose run --rm api python -m ml.train
 docker compose run --rm api alembic upgrade head
-docker compose run --rm api python -m scripts.import_data
+VERSION=v1-...  # Replace with the candidate version printed by training.
+docker compose run --rm api python -m scripts.import_data --version "$VERSION" --activate
 docker compose up -d api frontend
 ```
 
@@ -54,7 +55,8 @@ Then:
 
 ```bash
 alembic upgrade head
-python -m scripts.import_data
+VERSION=v1-...  # Use the candidate version printed by training.
+python -m scripts.import_data --version "$VERSION" --activate
 uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -78,6 +80,26 @@ imports were independently verified.
 Next.js proxies `/api/*` to `BACKEND_URL` (default `http://127.0.0.1:8000`). To change that target,
 set it in the frontend process environment **before building**; Docker sets it through a build arg.
 The repository-root `.env` is read by Python and Compose, not automatically by Next.js.
+
+## Model releases and rollback
+
+Training writes an immutable candidate under `ml/artifacts/VERSION`. Its metrics are in
+`metrics.json` alongside the bundle. The running API loads `current.json` at startup.
+Record the current version before switching. Use the artifact directory and database for the
+same deployment throughout.
+
+1. Stage a candidate with `python -m scripts.import_data --version "$VERSION"`. The importer
+   verifies checksums and source hashes, then checks observation and prediction counts before
+   committing. The API continues serving its current version.
+2. Activate with `python -m scripts.import_data --version "$VERSION" --activate`. This can
+   also perform the initial import. A failed import rolls back the transaction. If the import
+   commits and the pointer write fails, rerun the same command.
+3. Restart the API (`docker compose restart api` under Compose) and check `GET /ready`.
+   Its response includes the active version and counts. To roll back, run the activation
+   command with the previous version, restart, and check readiness again.
+
+The no-argument import command continues to import or repair the active version. Existing
+`current.json` files and versioned bundles remain compatible.
 
 ## Verification
 

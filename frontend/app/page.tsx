@@ -34,7 +34,7 @@ export default function OverviewPage() {
         <Stat label="Model pipeline" value="Trained" sub={meta?.model_version || "Versioned artifacts"} icon={<FlaskConical size={18}/>} accent/>
       </div>
       <div className="overview-main">
-        <Card title="Performance distribution" subtitle="Player performances by contextual index">
+        <Card className="distribution-card" title="Performance distribution" subtitle="Player performances by contextual index">
           <BarPlot data={data.distribution.map(d => ({label: d.name, value: d.count}))} label="Player performances"/>
           <div className="chart-foot"><span>Below peer reference</span><span>Above peer reference</span></div>
         </Card>

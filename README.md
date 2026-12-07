@@ -123,7 +123,8 @@ docker compose up -d db
 docker compose run --rm api python -m ml.preprocessing.audit
 docker compose run --rm api python -m ml.train
 docker compose run --rm api alembic upgrade head
-docker compose run --rm api python -m scripts.import_data
+VERSION=v1-...  # Replace with the candidate version printed by training.
+docker compose run --rm api python -m scripts.import_data --version "$VERSION" --activate
 docker compose up -d api frontend
 ```
 

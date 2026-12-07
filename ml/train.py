@@ -7,6 +7,7 @@ import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import joblib
 import numpy as np
@@ -34,7 +35,7 @@ from ml.features.build import (
     swap_round,
 )
 from ml.models.context import ContextIndex
-from ml.models.inference import probabilities
+from ml.models.inference import load_bundle, probabilities
 from ml.preprocessing.audit import audit, load_data
 
 SEED = 42
@@ -188,22 +189,47 @@ def main():
     checked = audit(frames, args.data_dir)
     if checked["errors"]:
         raise ValueError(checked["errors"])
+    root = Path(__file__).resolve().parents[1]
+    source = json.dumps(checked["source_hashes"], sort_keys=True)
+    code = b"".join(f.read_bytes() for f in sorted((root / "ml").rglob("*.py")))
+    fingerprint = hashlib.sha256(source.encode() + code)
+    fingerprint.update((root / "requirements.lock").read_bytes())
+    fingerprint.update((args.data_dir / "quality_report.json").read_bytes())
+    version = "v1-" + fingerprint.hexdigest()[:12]
+    destination = args.output / version
+    if destination.is_dir():
+        load_bundle(destination)
+        print(f"Verified existing candidate: {version}")
+        return
+    args.output.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=args.output) as staging:
+        out = Path(staging) / version
+        out.mkdir()
+        train_candidate(frames, checked, version, out)
+        try:
+            out.rename(destination)
+        except OSError:
+            # A concurrent training process may have published this version first.
+            if not destination.is_dir():
+                raise
+            load_bundle(destination)
+    print(f"Candidate ready for import: {version}")
+
+
+def train_candidate(frames, checked, version, out):
     p, r = frames["players"], frames["rounds"]
     rx, px = round_features(r), scoreboard_controls(player_features(p))
-    source = json.dumps(checked["source_hashes"], sort_keys=True)
-    code = b"".join(f.read_bytes() for f in sorted(Path("ml").rglob("*.py")))
-    version = "v1-" + hashlib.sha256(source.encode() + code).hexdigest()[:12]
-    out = args.output / version
-    if (out / "manifest.json").exists():
-        print(f"Version {version} already complete; reuse it or change code/config for a new run.")
-        return
-    out.mkdir(parents=True, exist_ok=True)
     feature_dir = Path("ml/data") / version
     feature_dir.mkdir(parents=True, exist_ok=True)
-    rx.join(r[["GameID", "MatchID", "Split", "Team1_RoundWon"]]).to_parquet(
-        feature_dir / "round.parquet", index=False
-    )
-    px.to_parquet(feature_dir / "player.parquet", index=False)
+    with TemporaryDirectory(dir=feature_dir) as staging:
+        round_file = Path(staging) / "round.parquet"
+        player_file = Path(staging) / "player.parquet"
+        rx.join(r[["GameID", "MatchID", "Split", "Team1_RoundWon"]]).to_parquet(
+            round_file, index=False
+        )
+        px.to_parquet(player_file, index=False)
+        round_file.replace(feature_dir / round_file.name)
+        player_file.replace(feature_dir / player_file.name)
     schema = {
         "version": version,
         "round_features": rx.dtypes.astype(str).to_dict(),
@@ -357,8 +383,6 @@ def main():
         "trusted_local_artifacts_only": True,
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
-    (args.output / "current.json").write_text(json.dumps({"version": version}))
-    Path("docs/evaluation.json").write_text(json.dumps(report, indent=2))
     print(
         json.dumps(
             {"version": version, "round": rr["test_selected"], "player": pr["test_selected"]},

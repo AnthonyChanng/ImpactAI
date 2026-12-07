@@ -34,6 +34,7 @@ from backend.app.repositories.analytics import (
     player_filters,
     player_query,
 )
+from backend.app.repositories.release import verified_import_counts
 from backend.app.schemas import (
     AgentOut,
     CoachOut,
@@ -57,7 +58,7 @@ from backend.app.services.coach import (
     optional_narration,
 )
 from backend.app.services.peer_ranges import PeerRanges
-from ml.models.inference import load_bundle, probabilities
+from ml.models.inference import artifact_directory, load_bundle, probabilities
 
 
 @asynccontextmanager
@@ -71,9 +72,7 @@ async def lifespan(app):
     current = settings.artifact_dir / "current.json"
     if current.exists():
         version = json.loads(current.read_text())["version"]
-        if not version.startswith("v1-") or "/" in version or ".." in version:
-            raise ValueError("Invalid artifact version")
-        directory = settings.artifact_dir / version
+        directory = artifact_directory(settings.artifact_dir, version)
         app.state.bundle, app.state.manifest = load_bundle(directory)
         app.state.version = version
         app.state.report = json.loads((directory / "metrics.json").read_text())
@@ -174,23 +173,11 @@ def health(request: Request, db: Session = DB):
 def readiness(request: Request, db: Session = DB, version: str = Version):
     """Deployment readiness requires complete observations and active-version predictions."""
     expected = request.app.state.audit["counts"]
-    checks = [
-        (Game, "games", expected["games"]),
-        (GamePlayer, "player_records", expected["players"]),
-        (Round, "rounds", expected["rounds"]),
-        (ImpactPrediction, "impact_predictions", expected["players"]),
-        (RoundPrediction, "round_predictions", expected["rounds"]),
-    ]
-    counts = {}
-    for model, label, total in checks:
-        query = select(func.count()).select_from(model)
-        if model in (ImpactPrediction, RoundPrediction):
-            query = query.where(model.version == version)
-        counts[label] = db.scalar(query)
-        if counts[label] != total:
-            raise HTTPException(
-                503, "Import incomplete for active model. Run python -m scripts.import_data."
-            )
+    counts = verified_import_counts(db, version, expected)
+    if counts is None:
+        raise HTTPException(
+            503, "Import incomplete for active model. Run python -m scripts.import_data."
+        )
     return {"data": {"status": "ready", "counts": counts}, "meta": metadata(request)}
 
 

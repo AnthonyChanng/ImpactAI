@@ -13,6 +13,8 @@ jobs:
     strategy:
       matrix:
         database: [sqlite, postgres]
+    env:
+      TEST_DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgresql+psycopg://impactai:test-only@127.0.0.1:5432/impactai_test' || '' }}
     services:
       postgres:
         image: postgres:17
@@ -36,9 +38,9 @@ jobs:
       - run: ruff check backend ml scripts conftest.py
       - run: ruff format --check backend ml scripts conftest.py
       - name: Dataset-independent tests and migrations
-        env:
-          TEST_DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgresql+psycopg://impactai:test-only@127.0.0.1:5432/impactai_test' || '' }}
-        run: pytest -q -m 'not dataset'
+        run: pytest -q -m 'not dataset' --ignore=scripts/tests/test_model_release.py
+      - name: Train, stage, interrupt, activate, and roll back a fixture model
+        run: pytest -q scripts/tests/test_model_release.py
 
   frontend:
     runs-on: ubuntu-latest

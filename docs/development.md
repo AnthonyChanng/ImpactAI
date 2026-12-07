@@ -110,7 +110,8 @@ then runs `python -m scripts.bench_api`. For each endpoint in `bench/endpoints.t
 warmup requests and 500 measured requests, at concurrency 1 and then 8. The client is closed-loop:
 each connection sends its next request only after the previous response arrives.
 
-Each run prints a Markdown table of p50/p95/p99/max latency, throughput, and errors. It also saves
+Each run prints a Markdown table of p50/p95/p99/max latency, throughput, and errors by HTTP status
+or transport exception, and exits non-zero if any measured request failed. It also saves
 `bench/results/<UTC time>-<git SHA>.json` with the command, SHA, hardware, Docker VM resources,
 PostgreSQL version, model version, and imported row counts. Commit before benchmarking. Runs from a
 working tree with tracked-file changes get a `-dirty` suffix and a warning. Record results that

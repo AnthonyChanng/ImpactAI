@@ -13,7 +13,7 @@ bench-up:
 ## Measure API latency against the Docker Compose PostgreSQL stack.
 bench: bench-up
 	$(PYTHON) -m scripts.bench_api --base-url $(BASE_URL) \
-		--database "PostgreSQL $$($(COMPOSE) exec -T db psql -U $(DB_USER) -d $(DB_NAME) -tAc 'SHOW server_version' | tr -d '[:space:]') (Docker Compose db service on the same machine as the client)" \
+		--database "PostgreSQL $$($(COMPOSE) exec -T db psql -U $(DB_USER) -d $(DB_NAME) -tAc 'SHOW server_version') (Docker Compose db service on the same machine as the client)" \
 		--server "Docker Compose api service: uvicorn, 1 worker, same machine as the client" \
 		--docker-resources "$$(docker info --format '{{.NCPU}} CPUs, {{.MemTotal}} bytes memory')"
 

@@ -14,11 +14,13 @@ import json
 import math
 import os
 import platform
+import shlex
 import subprocess
 import sys
 import threading
 import time
 import tomllib
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -68,12 +70,19 @@ def percentile(ordered, q):
     return ordered[rank - 1]
 
 
+def is_success(outcome):
+    return isinstance(outcome, int) and 200 <= outcome < 300
+
+
 def summarize(samples, wall_seconds):
-    """samples: (latency_ms, ok) pairs. Failed requests count as errors and still add latency."""
+    """samples: (latency_ms, outcome) pairs, where outcome is an HTTP status code or the name of
+    the transport exception. Non-2xx outcomes count as errors and still contribute latency."""
     ordered = sorted(latency for latency, _ in samples)
+    failures = Counter(str(outcome) for _, outcome in samples if not is_success(outcome))
     return {
         "requests": len(samples),
-        "errors": sum(not ok for _, ok in samples),
+        "errors": sum(failures.values()),
+        "error_breakdown": dict(sorted(failures.items())),
         "p50_ms": round(percentile(ordered, 50), 3),
         "p95_ms": round(percentile(ordered, 95), 3),
         "p99_ms": round(percentile(ordered, 99), 3),
@@ -85,11 +94,10 @@ def summarize(samples, wall_seconds):
 def request_once(client, endpoint):
     start = time.perf_counter()
     try:
-        response = client.request(endpoint.method, endpoint.path, json=endpoint.json)
-        ok = 200 <= response.status_code < 300
-    except httpx.HTTPError:
-        ok = False
-    return (time.perf_counter() - start) * 1000, ok
+        outcome = client.request(endpoint.method, endpoint.path, json=endpoint.json).status_code
+    except httpx.HTTPError as error:
+        outcome = type(error).__name__
+    return (time.perf_counter() - start) * 1000, outcome
 
 
 def drive(clients, endpoint, count):
@@ -164,10 +172,13 @@ def markdown_table(rows):
         "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for row in rows:
+        errors = str(row["errors"])
+        if row.get("error_breakdown"):
+            errors += " (" + ", ".join(f"{k}: {v}" for k, v in row["error_breakdown"].items()) + ")"
         lines.append(
             f"| {row['endpoint']} | {row['concurrency']} | {row['p50_ms']:.1f} | "
             f"{row['p95_ms']:.1f} | {row['p99_ms']:.1f} | {row['max_ms']:.1f} | "
-            f"{row['throughput_rps']} | {row['errors']} |"
+            f"{row['throughput_rps']} | {errors} |"
         )
     return "\n".join(lines)
 
@@ -229,7 +240,7 @@ def main(argv=None):
     result = {
         "started_at": started.isoformat(),
         "finished_at": datetime.now(timezone.utc).isoformat(),
-        "command": " ".join([Path(sys.executable).name, "-m", "scripts.bench_api", *sys.argv[1:]])
+        "command": shlex.join(["python", "-m", "scripts.bench_api", *sys.argv[1:]])
         if argv is None
         else None,
         "git": git,

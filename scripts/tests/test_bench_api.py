@@ -33,10 +33,11 @@ def test_percentile_uses_nearest_rank_and_returns_observed_values():
 
 
 def test_summarize_counts_failures_as_errors_and_keeps_their_latency():
-    samples = [(1.0, True), (2.0, True), (3.0, False), (100.0, False)]
-    stats = summarize(samples, wall_seconds=2.0)
-    assert stats["requests"] == 4
-    assert stats["errors"] == 2
+    samples = [(1.0, 200), (2.0, 204), (3.0, 503), (4.0, 503), (100.0, "ReadTimeout")]
+    stats = summarize(samples, wall_seconds=2.5)
+    assert stats["requests"] == 5
+    assert stats["errors"] == 3
+    assert stats["error_breakdown"] == {"503": 2, "ReadTimeout": 1}
     assert stats["max_ms"] == 100.0
     assert stats["throughput_rps"] == 2.0
 
@@ -137,6 +138,7 @@ def test_measure_counts_server_errors(server):
     endpoint = Endpoint(name="fail", method="GET", path="/fail")
     stats = measure(server, endpoint, warmup=0, requests=5, concurrency=2)
     assert stats["errors"] == 5
+    assert stats["error_breakdown"] == {"500": 5}
 
 
 def test_measure_counts_connection_failures_as_errors():
@@ -144,6 +146,7 @@ def test_measure_counts_connection_failures_as_errors():
     stats = measure("http://127.0.0.1:9", endpoint, warmup=0, requests=3, concurrency=1, timeout=1)
     assert stats["requests"] == 3
     assert stats["errors"] == 3
+    assert stats["error_breakdown"] == {"ConnectError": 3}
 
 
 def test_markdown_table_has_one_row_per_result():
@@ -157,9 +160,11 @@ def test_markdown_table_has_one_row_per_result():
         "throughput_rps": 512.3,
         "errors": 0,
     }
-    lines = markdown_table([row, {**row, "concurrency": 1}]).splitlines()
+    failing = {**row, "concurrency": 1, "errors": 3, "error_breakdown": {"503": 3}}
+    lines = markdown_table([row, failing]).splitlines()
     assert len(lines) == 4
     assert lines[2] == "| GET /api/players | 8 | 1.2 | 2.0 | 3.0 | 4.0 | 512.3 | 0 |"
+    assert lines[3].endswith("| 512.3 | 3 (503: 3) |")
 
 
 def test_result_path_names_runs_by_time_and_commit(tmp_path):
@@ -210,4 +215,5 @@ def test_main_writes_reproducible_result_file(server, tmp_path, monkeypatch, cap
         ("/fail", 1, 4),
         ("/fail", 2, 4),
     ]
+    assert result["results"][2]["error_breakdown"] == {"500": 4}
     assert "| GET /ok | 1 |" in capsys.readouterr().out

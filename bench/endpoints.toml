@@ -1,0 +1,66 @@
+# Endpoints measured by `python -m scripts.bench_api` (see `make bench`).
+#
+# IDs refer to the full 2020–2022 historical import:
+#   game 60670   Fracture match with four overtime rounds (README demo match)
+#   player 893   longest history in the archive (278 games)
+#   player 12117 a typical history (5 games, the median)
+#   player 68    appears in game 60670 (used for the coaching report)
+#
+# /api/overview is cached in process for up to 120 seconds, so after warmup it measures
+# cache hits. POST /api/analysis/coach stores one cached report on its first call.
+
+[[endpoints]]
+name = "GET /api/overview (cached)"
+path = "/api/overview"
+
+[[endpoints]]
+name = "GET /api/matches"
+path = "/api/matches"
+
+[[endpoints]]
+name = "GET /api/matches/60670"
+path = "/api/matches/60670"
+
+[[endpoints]]
+name = "GET /api/matches/60670/players"
+path = "/api/matches/60670/players"
+
+[[endpoints]]
+name = "GET /api/matches/60670/rounds"
+path = "/api/matches/60670/rounds"
+
+[[endpoints]]
+name = "GET /api/players"
+path = "/api/players"
+
+[[endpoints]]
+name = "GET /api/players/893"
+path = "/api/players/893"
+
+[[endpoints]]
+name = "GET /api/players/893/matches"
+path = "/api/players/893/matches"
+
+[[endpoints]]
+name = "GET /api/players/893/trends"
+path = "/api/players/893/trends"
+
+[[endpoints]]
+name = "GET /api/players/12117"
+path = "/api/players/12117"
+
+[[endpoints]]
+name = "GET /api/models/metrics"
+path = "/api/models/metrics"
+
+[[endpoints]]
+name = "POST /api/analysis/round"
+method = "POST"
+path = "/api/analysis/round"
+json = { map = "Ascent", round_number = 13, team1_pre_score = 7, team2_pre_score = 5, team1_side = "defend", previous_win = 1 }
+
+[[endpoints]]
+name = "POST /api/analysis/coach"
+method = "POST"
+path = "/api/analysis/coach"
+json = { player_id = 68, game_id = 60670, use_llm = false }

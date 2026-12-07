@@ -101,6 +101,31 @@ same deployment throughout.
 The no-argument import command continues to import or repair the active version. Existing
 `current.json` files and versioned bundles remain compatible.
 
+## API latency benchmark
+
+`make bench` runs against PostgreSQL, the source of truth for performance numbers. It requires
+the Compose quick start above (imported data and an active model) and the native Python
+environment for the client. The target rebuilds and starts `db` and `api`, waits for `/ready`,
+then runs `python -m scripts.bench_api`. For each endpoint in `bench/endpoints.toml` it sends 20
+warmup requests and 500 measured requests, at concurrency 1 and then 8. The client is closed-loop:
+each connection sends its next request only after the previous response arrives.
+
+Each run prints a Markdown table of p50/p95/p99/max latency, throughput, and errors. It also saves
+`bench/results/<UTC time>-<git SHA>.json` with the command, SHA, hardware, Docker VM resources,
+PostgreSQL version, model version, and imported row counts. Commit before benchmarking. Runs from a
+working tree with tracked-file changes get a `-dirty` suffix and a warning. Record results that
+matter in [results.md](results.md).
+
+To benchmark another server, such as native `uvicorn` on SQLite, run the script directly and
+label the database honestly:
+
+```bash
+python -m scripts.bench_api --base-url http://127.0.0.1:8000 \
+  --database "SQLite (data/impactai.db, local file)" --server "native uvicorn, 1 worker"
+```
+
+`make bench-down` stops `api` and `db` without deleting the database volume.
+
 ## Verification
 
 Start with checks that work on a clean checkout without datasets or trained models:

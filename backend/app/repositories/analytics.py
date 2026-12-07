@@ -56,6 +56,14 @@ def player_filters(query, q=None, agent=None, map_name=None):
     return query
 
 
+def player_list_queries(version, q=None, agent=None, map_name=None):
+    """Statements behind GET /api/players: the total count and the ordered rows to paginate."""
+    query = player_filters(player_query(version), q, agent, map_name)
+    total = select(func.count()).select_from(query.subquery())
+    rows = query.order_by(func.count(GamePlayer.game_id).desc(), Player.id)
+    return total, rows
+
+
 def impact_rows(db, version, player_id=None, game_id=None):
     query = (
         select(GamePlayer, Player, Game, Match, ImpactPrediction)

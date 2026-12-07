@@ -31,7 +31,7 @@ from backend.app.repositories.analytics import (
     game_out,
     impact_rows,
     performance_out,
-    player_filters,
+    player_list_queries,
     player_query,
 )
 from backend.app.repositories.release import verified_import_counts
@@ -345,17 +345,9 @@ def players(
     db: Session = DB,
     version: str = Version,
 ):
-    query = player_filters(player_query(version), q, agent, map)
-    total = db.scalar(select(func.count()).select_from(query.subquery()))
-    rows = (
-        db.execute(
-            query.order_by(func.count(GamePlayer.game_id).desc(), Player.id)
-            .offset((page - 1) * page_size)
-            .limit(page_size)
-        )
-        .mappings()
-        .all()
-    )
+    total_query, rows_query = player_list_queries(version, q, agent, map)
+    total = db.scalar(total_query)
+    rows = db.execute(rows_query.offset((page - 1) * page_size).limit(page_size)).mappings().all()
     return {
         "data": [dict(r) for r in rows],
         "meta": metadata(request, total=total, page=page, page_size=page_size),

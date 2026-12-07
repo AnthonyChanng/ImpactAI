@@ -3,8 +3,9 @@ PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 BASE_URL ?= http://127.0.0.1:8000
 DB_USER ?= $${POSTGRES_USER:-impactai}
 DB_NAME ?= $${POSTGRES_DB:-impactai}
+DB_PASSWORD ?= $${POSTGRES_PASSWORD:-impactai}
 
-.PHONY: bench bench-up bench-down
+.PHONY: bench bench-up bench-down explain-players
 
 ## Start PostgreSQL and the API from the current checkout; wait until /ready passes.
 bench-up:
@@ -19,3 +20,9 @@ bench: bench-up
 
 bench-down:
 	$(COMPOSE) stop api db
+
+## Capture EXPLAIN (ANALYZE, BUFFERS) for GET /api/players on the Compose PostgreSQL database.
+## Usage: make explain-players OUT=docs/perf/players_before.txt
+explain-players: bench-up
+	DATABASE_URL="postgresql+psycopg://$(DB_USER):$(DB_PASSWORD)@127.0.0.1:5432/$(DB_NAME)" \
+		$(PYTHON) -m scripts.explain_players $(if $(OUT),--output $(OUT))

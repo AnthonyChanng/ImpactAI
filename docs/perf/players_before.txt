@@ -1,0 +1,109 @@
+GET /api/players query plans
+Generated: 2026-12-07T22:52:24+00:00
+Command: python -m scripts.explain_players --output docs/perf/players_before.txt
+Git SHA: c70e69b1a86bfd4feb7ef5a15978d04c6d171349
+Database: PostgreSQL 17.11 (Debian 17.11-1.pgdg13+2) at postgresql+psycopg://impactai:***@127.0.0.1:5432/impactai
+Model version: v1-1c8c8207cf73
+Request: {"agent": null, "map_name": null, "page": 1, "page_size": 20, "q": null}
+
+== count query ==
+SELECT count(*) AS count_1 
+FROM (SELECT players.id AS id, players.name AS name, count(game_players.game_id) AS games, avg(game_players.acs) AS acs, avg(game_players.adr) AS adr, sum(game_players.kills) AS kills, sum(game_players.deaths) AS deaths, avg(impact_predictions.score) AS score 
+FROM players JOIN game_players ON players.id = game_players.player_id JOIN impact_predictions ON impact_predictions.game_id = game_players.game_id AND impact_predictions.player_id = game_players.player_id AND impact_predictions.version = 'v1-1c8c8207cf73' GROUP BY players.id, players.name) AS anon_1
+
+Aggregate  (cost=12625.22..12625.23 rows=1 width=8) (actual time=59.422..60.921 rows=1 loops=1)
+  Buffers: shared hit=2246
+  ->  Finalize HashAggregate  (cost=12462.97..12535.08 rows=7211 width=59) (actual time=58.116..60.430 rows=7211 loops=1)
+        Group Key: players.id
+        Batches: 1  Memory Usage: 913kB
+        Buffers: shared hit=2246
+        ->  Gather  (cost=10912.60..12426.91 rows=14422 width=11) (actual time=50.026..52.983 rows=14310 loops=1)
+              Workers Planned: 2
+              Workers Launched: 2
+              Buffers: shared hit=2246
+              ->  Partial HashAggregate  (cost=9912.60..9984.71 rows=7211 width=11) (actual time=48.590..49.069 rows=4770 loops=3)
+                    Group Key: players.id
+                    Batches: 1  Memory Usage: 465kB
+                    Buffers: shared hit=2246
+                    Worker 0:  Batches: 1  Memory Usage: 465kB
+                    Worker 1:  Batches: 1  Memory Usage: 465kB
+                    ->  Parallel Hash Join  (cost=5792.11..9774.81 rows=55117 width=11) (actual time=18.274..41.080 rows=44093 loops=3)
+                          Hash Cond: ((players.id = impact_predictions.player_id) AND (game_players.game_id = impact_predictions.game_id))
+                          Buffers: shared hit=2246
+                          ->  Hash Join  (cost=201.67..3895.01 rows=55117 width=19) (actual time=2.419..14.323 rows=44093 loops=3)
+                                Hash Cond: (game_players.player_id = players.id)
+                                Buffers: shared hit=741
+                                ->  Parallel Index Only Scan using game_players_pkey on game_players  (cost=0.42..3548.99 rows=55117 width=8) (actual time=0.034..4.624 rows=44093 loops=3)
+                                      Heap Fetches: 0
+                                      Buffers: shared hit=584
+                                ->  Hash  (cost=111.11..111.11 rows=7211 width=11) (actual time=2.343..2.344 rows=7211 loops=3)
+                                      Buckets: 8192  Batches: 1  Memory Usage: 368kB
+                                      Buffers: shared hit=157
+                                      ->  Seq Scan on players  (cost=0.00..111.11 rows=7211 width=11) (actual time=0.054..0.522 rows=7211 loops=3)
+                                            Buffers: shared hit=157
+                          ->  Parallel Hash  (cost=4763.69..4763.69 rows=55117 width=8) (actual time=15.451..15.451 rows=44093 loops=3)
+                                Buckets: 262144  Batches: 1  Memory Usage: 7264kB
+                                Buffers: shared hit=1469
+                                ->  Parallel Index Only Scan using ix_impact_version_player on impact_predictions  (cost=0.42..4763.69 rows=55117 width=8) (actual time=0.018..6.225 rows=44093 loops=3)
+                                      Index Cond: (version = 'v1-1c8c8207cf73'::text)
+                                      Heap Fetches: 0
+                                      Buffers: shared hit=1469
+Planning:
+  Buffers: shared hit=58
+Planning Time: 0.525 ms
+Execution Time: 61.022 ms
+
+== page query ==
+SELECT players.id, players.name, count(game_players.game_id) AS games, avg(game_players.acs) AS acs, avg(game_players.adr) AS adr, sum(game_players.kills) AS kills, sum(game_players.deaths) AS deaths, avg(impact_predictions.score) AS score 
+FROM players JOIN game_players ON players.id = game_players.player_id JOIN impact_predictions ON impact_predictions.game_id = game_players.game_id AND impact_predictions.player_id = game_players.player_id AND impact_predictions.version = 'v1-1c8c8207cf73' GROUP BY players.id, players.name ORDER BY count(game_players.game_id) DESC, players.id 
+ LIMIT 20 OFFSET 0
+
+Limit  (cost=16912.83..16912.88 rows=20 width=59) (actual time=151.971..152.062 rows=20 loops=1)
+  Buffers: shared hit=398477
+  ->  Sort  (cost=16912.83..16930.86 rows=7211 width=59) (actual time=151.970..152.058 rows=20 loops=1)
+        Sort Key: (count(game_players.game_id)) DESC, players.id
+        Sort Method: top-N heapsort  Memory: 29kB
+        Buffers: shared hit=398477
+        ->  Finalize HashAggregate  (cost=16594.75..16720.95 rows=7211 width=59) (actual time=148.799..150.773 rows=7211 loops=1)
+              Group Key: players.id
+              Batches: 1  Memory Usage: 3217kB
+              Buffers: shared hit=398477
+              ->  Gather  (cost=14828.06..16342.37 rows=14422 width=131) (actual time=137.761..140.212 rows=7955 loops=1)
+                    Workers Planned: 2
+                    Workers Launched: 2
+                    Buffers: shared hit=398477
+                    ->  Partial HashAggregate  (cost=13828.06..13900.17 rows=7211 width=131) (actual time=134.793..135.604 rows=2652 loops=3)
+                          Group Key: players.id
+                          Batches: 1  Memory Usage: 1489kB
+                          Buffers: shared hit=398477
+                          Worker 0:  Batches: 1  Memory Usage: 1489kB
+                          Worker 1:  Batches: 1  Memory Usage: 1233kB
+                          ->  Hash Join  (cost=202.10..12863.51 rows=55117 width=55) (actual time=1.741..121.763 rows=44093 loops=3)
+                                Hash Cond: (game_players.player_id = players.id)
+                                Buffers: shared hit=398477
+                                ->  Nested Loop  (cost=0.85..12517.49 rows=55117 width=52) (actual time=0.209..109.993 rows=44093 loops=3)
+                                      Buffers: shared hit=398314
+                                      ->  Parallel Index Only Scan using ix_impact_version_player on impact_predictions  (cost=0.42..4763.69 rows=55117 width=16) (actual time=0.017..6.306 rows=44093 loops=3)
+                                            Index Cond: (version = 'v1-1c8c8207cf73'::text)
+                                            Heap Fetches: 0
+                                            Buffers: shared hit=1469
+                                      ->  Memoize  (cost=0.43..0.49 rows=1 width=40) (actual time=0.002..0.002 rows=1 loops=132280)
+                                            Cache Key: impact_predictions.player_id, impact_predictions.game_id
+                                            Cache Mode: logical
+                                            Hits: 0  Misses: 45960  Evictions: 0  Overflows: 0  Memory Usage: 6643kB
+                                            Buffers: shared hit=396845
+                                            Worker 0:  Hits: 0  Misses: 44322  Evictions: 0  Overflows: 0  Memory Usage: 6406kB
+                                            Worker 1:  Hits: 0  Misses: 41998  Evictions: 0  Overflows: 0  Memory Usage: 6071kB
+                                            ->  Index Only Scan using ix_game_players_summary on game_players  (cost=0.42..0.48 rows=1 width=40) (actual time=0.001..0.001 rows=1 loops=132280)
+                                                  Index Cond: ((player_id = impact_predictions.player_id) AND (game_id = impact_predictions.game_id))
+                                                  Heap Fetches: 0
+                                                  Buffers: shared hit=396845
+                                ->  Hash  (cost=111.11..111.11 rows=7211 width=11) (actual time=1.490..1.491 rows=7211 loops=3)
+                                      Buckets: 8192  Batches: 1  Memory Usage: 368kB
+                                      Buffers: shared hit=157
+                                      ->  Seq Scan on players  (cost=0.00..111.11 rows=7211 width=11) (actual time=0.045..0.601 rows=7211 loops=3)
+                                            Buffers: shared hit=157
+Planning:
+  Buffers: shared hit=58
+Planning Time: 0.588 ms
+Execution Time: 152.850 ms

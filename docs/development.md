@@ -154,6 +154,21 @@ build.
 research run; no run exists for this build, so the peer-range endpoint answers "unavailable"
 whether or not the directory is there.
 
+Two settings exist for a public host and are off locally:
+
+- `CDN_CACHE_SECONDS` (default `0`). When it is above zero, a successful `GET` under `/api`
+  answers with `Cache-Control: public, max-age=60` and `CDN-Cache-Control: max-age=<seconds>`,
+  so a CDN in front of the API may keep the answer. `/health`, `/ready`, `POST` requests and
+  errors never carry them.
+- `STORE_COACH_REPORTS` (default `true`). When it is `false`, `POST /api/analysis/coach`
+  computes and returns its report and neither reads nor writes the `coaching_reports` table.
+
+When it starts, the API checks the files it reads from the version directory against the
+manifest's hashes: `bundle.joblib`, `metrics.json`, `audit.json` and `feature-schema.json`. It
+does not need the version's prediction files; the importer does, and checks every file.
+`python -m scripts.export_serving_model --version VERSION --output DIRECTORY` copies those
+files and the manifest into a directory the API can serve from.
+
 ## Model releases and rollback
 
 Training writes an immutable candidate under `ml/artifacts/VERSION`, with its metrics in
@@ -272,13 +287,21 @@ fixtures are confined to `frontend/tests`. `npm run dev` serves the app on port 
 `/api/*` to `BACKEND_URL` (default `http://127.0.0.1:8000`). Set `BACKEND_URL` in the frontend
 process environment **before building**; the repository-root `.env` is read by Python and
 Compose, not by Next.js. `npm run start` serves the standalone production build on
-`127.0.0.1:3000`.
+`127.0.0.1:3000`. A build on Vercel, where `VERCEL` is set, does not make the standalone
+output.
+
+A request to the API may take up to 90 seconds before the page gives up. After four seconds
+without an answer the page frame shows one line saying the API may be starting, which is what
+a visitor of a hosted copy sees while a sleeping API wakes.
 
 ## Deployment notes
 
+The [deployment guide](deploy.md) puts the database on Neon, the API on Render and the
+dashboard on Vercel, and lists what is not done: rate limiting, authentication and a secret
+between the dashboard's host and the API. Nothing is deployed yet.
+
 The API is a single FastAPI service; no queue or other service is needed. Default credentials
-in `.env.example` and the Compose file are for development only. Add authentication, TLS,
-backups and rate limiting before exposing it to the internet.
+in `.env.example` and the Compose file are for development only.
 
 ## Source-data notes
 

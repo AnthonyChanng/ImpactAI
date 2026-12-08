@@ -25,9 +25,11 @@ teams, made of one or more maps.
   published by the Kaggle user `ryanluong1`. It was collected from VLR.gg, a site that records
   professional VALORANT matches. The link's address says 2021-2023; it is the same dataset.
 - **No data in this repository.** No data file is committed: not the download, not the tables
-  built from it, and not the trained models or their predictions. To run the project you download
-  the dataset from Kaggle yourself. The repository holds the code and the results computed from
-  the data, such as counts, metrics and timings.
+  built from it, and not the predictions made for its rows. To run the project you download the
+  dataset from Kaggle yourself. The repository holds the code and the results computed from the
+  data, such as counts, metrics and timings. One trained model version is committed as well, in
+  [`deploy/model/`](deploy/model/README.md) (7.7 MB), so that a host can serve it. It holds the
+  fitted models and their evaluation, and no match rows.
 - **Not affiliated.** This is a non-commercial fan project. It is not affiliated with or endorsed
   by Riot Games or VLR.gg.
 - **What the dataset lacks.** It has no match dates, no game patch (the version of the game a
@@ -364,6 +366,16 @@ the real importer and serves every endpoint from it. The browser tests start the
 API and run every scenario at desktop and phone size. GitHub Actions runs the Python checks on
 SQLite and PostgreSQL, the frontend checks and the container builds.
 
+## Deploy
+
+There is no hosted copy yet. The repository is prepared for three free services: the dashboard
+on Vercel, the API on Render and the database on Neon. The [deployment guide](docs/deploy.md)
+gives the steps in order, a check for each, what a visitor sees when the API has been asleep,
+and the limits of the free plans. The API's host builds
+[`backend/Dockerfile`](backend/Dockerfile) as [`render.yaml`](render.yaml) describes, and
+serves the model version in [`deploy/model/`](deploy/model/README.md). The database is filled
+from your own machine, because the importer needs more memory than the free host has.
+
 ## Repository guide
 
 | Path | Contents |
@@ -373,7 +385,8 @@ SQLite and PostgreSQL, the frontend checks and the container builds.
 | [`ml/`](ml/) | Features, the candidate list, training, evaluation and explanations |
 | [`scripts/`](scripts/) | Dataset audit and build, import, API benchmark and memory measurement |
 | [`bench/`](bench/) | The benchmark's endpoint list and its saved results |
-| [`docs/`](docs/) | Results log, methodology, data audit, API reference and development guide |
+| [`deploy/`](deploy/) | The model version a hosted API serves, without its predictions |
+| [`docs/`](docs/) | Results log, methodology, data audit, API reference, development guide and deployment guide |
 
 Where to read next: the [results log](docs/results.md) for every measurement and its limits,
 the [data audit](docs/data-audit-vct.md) for what the dataset contains, and the

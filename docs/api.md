@@ -7,6 +7,11 @@
 All successful responses use `{data, meta}` with model/coverage metadata; errors use
 `{error: {message, ...}}`. OpenAPI is generated at `/docs`.
 
+With `CDN_CACHE_SECONDS` above zero, as on a public host, a 200 answer to a `GET` under `/api`
+also carries `Cache-Control: public, max-age=60` and `CDN-Cache-Control: max-age=<seconds>`.
+`/health`, `/ready`, `POST` requests and errors never do. See the
+[deployment guide](deploy.md).
+
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health` | Database reachability and whether models are loaded |
@@ -63,7 +68,7 @@ not assessed and is named in `missing_components`; an earlier game that lacks a 
 out of that component's pattern and counted in `prior_missing`. Other cases are labeled isolated or
 limited-history, and a performance can have no clear weakness. These thresholds are descriptive
 heuristics awaiting human validation. Cached reports refresh when the evidence or coach revision
-changes. See [the fresh-data and reviewer protocol](validation-plan.md) for remaining validation.
+changes; with `STORE_COACH_REPORTS=false` no report is stored and each request computes its own. See [the fresh-data and reviewer protocol](validation-plan.md) for remaining validation.
 Optional `COACH_LLM_URL`, `COACH_LLM_API_KEY`, and `COACH_LLM_MODEL` remain server-side. The provider
 can order verified evidence IDs only; unsupported or malformed output falls back deterministically.
 This deliberately avoids ungrounded free-form statistics and observations.

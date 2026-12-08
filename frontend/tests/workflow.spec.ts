@@ -57,7 +57,7 @@ test("search historical player, select game, inspect analysis and evidence", asy
   await expect(page.getByRole("heading", {name: "Breeze / Match analysis"})).toBeVisible();
   await page.getByRole("button", {name: "Round 2:", exact: false}).click();
   await expect(page.getByText("ROUND 2", {exact: true})).toBeVisible();
-  await expect(page.getByText("Unknown (overtime)")).toHaveCount(0);
+  await expect(page.locator(".round-facts").getByText("Example One buy", {exact: true})).toBeVisible();
   await page.getByRole("link", {name: "Coach", exact: true}).click();
   await page.getByRole("button", {name: "Analyze performance"}).click();
   await expect(page.getByText("PERFORMANCE REVIEW", {exact: true})).toBeVisible();
@@ -66,8 +66,8 @@ test("search historical player, select game, inspect analysis and evidence", asy
 
 test("overview and transparent metrics show expected counts and no horizontal page overflow", async ({page}) => {
   await page.goto("/");
-  await expect(page.locator(".stat-card").filter({hasText: "Games analyzed"}).locator("strong")).toHaveText(live ? "13,228" : "2");
-  await expect(page.locator(".stat-card").filter({hasText: "Players in the dataset"}).locator("strong")).toHaveText(live ? "7,211" : "10");
+  await expect(page.locator(".stat-card").filter({hasText: "Games analyzed"}).locator("strong")).toHaveText(live ? "27,380" : "3");
+  await expect(page.locator(".stat-card").filter({hasText: "Players in the dataset"}).locator("strong")).toHaveText(live ? "15,452" : "10");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   expect(overflow).toBe(false);
   await page.goto("/models");

@@ -47,10 +47,12 @@ test("filters survive reload and browser back after a selection", async ({page})
   await expect(map).toHaveValue("Ascent");
   await page.goBack();
   await expect(map).toHaveValue("Breeze");
-  await page.goto("/matches?map=Ascent&event=Browser&date_from=2021-01-01");
+  await page.goto("/matches?map=Ascent&tournament=Masters&season=2025&tournament_id=501");
   await expect(page.getByRole("combobox", {name: "Filter by map"})).toHaveValue("Ascent");
-  await expect(page.getByRole("textbox", {name: "Search events"})).toHaveValue("Browser");
-  await expect(page.getByLabel("From date", {exact: true})).toHaveValue("2021-01-01");
+  await expect(page.getByRole("textbox", {name: "Search tournaments"})).toHaveValue("Masters");
+  await expect(page.getByRole("combobox", {name: "Filter by season"})).toHaveValue("2025");
+  await expect(page.getByRole("combobox", {name: "Filter by tournament"})).toHaveValue("501");
+  await expect(page.getByRole("list", {name: "Matches"}).getByRole("link")).toHaveCount(1);
 });
 
 test("peer ranges show measured coverage and explain missing research observations", async ({page}, testInfo) => {
@@ -61,7 +63,7 @@ test("peer ranges show measured coverage and explain missing research observatio
   await page.screenshot({path: testInfo.outputPath("peer-ranges.png"), fullPage: true});
   await page.getByRole("button", {name: "Analyze game 60895"}).click();
   await expect(page).toHaveURL(/game=60895/);
-  await expect(card.getByText(/outside the saved research sample/)).toBeVisible();
+  await expect(card.getByText(/Experimental ranges are unavailable; no research sample exists/)).toBeVisible();
   await expect(card.getByRole("columnheader", {name: "Measured coverage"})).toHaveCount(0);
 });
 

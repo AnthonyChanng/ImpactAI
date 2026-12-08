@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("an archive result pairs each team with its score and opens the correct match", async ({page, isMobile}) => {
   if (isMobile) await page.setViewportSize({width: 320, height: 740});
-  const first = (await (await page.request.get("/api/matches?page=1&map=&event=")).json()).data[0];
+  const first = (await (await page.request.get("/api/matches?page=1")).json()).data[0];
   await page.goto("/matches");
   const result = page.getByRole("list", {name: "Matches"}).getByRole("link").first();
   const teams = result.locator(".match-result-teams > div");
@@ -10,10 +10,12 @@ test("an archive result pairs each team with its score and opens the correct mat
     await expect(teams.nth(index).locator("span")).toHaveText(name);
     await expect(teams.nth(index).locator("strong")).toHaveText(String(score));
   }
+  await expect(result.locator(".match-context")).toContainText(first.tournament_name);
+  await expect(result.locator(".match-context")).toContainText(`${first.season} · ${first.stage} · ${first.round_name}`);
   expect(await result.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   if (isMobile) {
-    expect((await page.getByLabel("From date").boundingBox())!.width).toBeGreaterThan(140);
-    expect((await page.getByLabel("To date").boundingBox())!.width).toBeGreaterThan(140);
+    expect((await page.getByLabel("Filter by season").boundingBox())!.width).toBeGreaterThan(140);
+    expect((await page.getByLabel("Filter by tournament").boundingBox())!.width).toBeGreaterThan(140);
   }
   await result.click();
   await expect(page).toHaveURL(new RegExp(`/matches/${first.id}$`));

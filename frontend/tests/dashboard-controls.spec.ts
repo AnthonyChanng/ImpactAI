@@ -1,27 +1,22 @@
 import { expect, test } from "@playwright/test";
 
-test("the archive month picker opens the matching date range", async ({page}, testInfo) => {
+test("a season bar opens that season's matches", async ({page}, testInfo) => {
   await page.goto("/");
-  const month = page.getByRole("combobox", {name: "Match activity month"});
-  await expect(month).toBeVisible();
-  const firstMonth = await month.locator("option").first().getAttribute("value");
-  const [year, monthNumber] = firstMonth!.split("-").map(Number);
-  const lastDate = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
+  const bars = page.getByRole("list", {name: "Maps per season"}).getByRole("link");
+  await expect(bars).toHaveCount(6);
   await page.screenshot({path: testInfo.outputPath("overview.png")});
-  await month.click();
-  await page.screenshot({path: testInfo.outputPath("month-picker.png")});
-  await page.keyboard.press("Home");
-  await page.keyboard.press("Enter");
-  await expect(month).toHaveValue(firstMonth!);
-  await page.getByRole("link", {name: "View this month’s matches"}).click();
-  await expect(page.getByLabel("From date")).toHaveValue(`${firstMonth}-01`);
-  await expect(page.getByLabel("To date")).toHaveValue(lastDate);
+  await page.getByRole("link", {name: /^2026: 1 map\./}).click();
+  await expect(page).toHaveURL(/\/matches\?season=2026$/);
+  const season = page.getByRole("combobox", {name: "Filter by season"});
+  await expect(season).toHaveValue("2026");
+  await expect(page.getByRole("list", {name: "Matches"}).getByRole("link")).toHaveCount(1);
   await page.getByRole("button", {name: "Clear filters"}).click();
-  await expect(page.getByLabel("From date")).toHaveValue("");
+  await expect(season).toHaveValue("");
+  await expect(page.getByRole("list", {name: "Matches"}).getByRole("link")).toHaveCount(3);
   await page.goBack();
-  await expect(page.getByLabel("To date")).toHaveValue(lastDate);
+  await expect(season).toHaveValue("2026");
   await page.goBack();
-  await expect(month).toHaveValue(firstMonth!);
+  await expect(bars).toHaveCount(6);
 });
 
 test("player filters can be cleared together and restored with Back", async ({page}) => {

@@ -278,7 +278,7 @@ def import_version(version, activate=False):
                 rebuild_player_summaries(conn, version)
                 if verified_import_counts(conn, version, expected) is None:
                     raise ValueError("Candidate import is incomplete")
-        refresh_query_statistics(conn, ["player_summaries"])
+        refresh_query_statistics(conn, ["player_summaries", "player_season_summaries"])
     # A failed commit must leave the serving version untouched. A failure here is safe to retry.
     if activate:
         activate_version(settings.artifact_dir / "current.json", version)

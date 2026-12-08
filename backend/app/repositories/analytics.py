@@ -1,6 +1,14 @@
 from sqlalchemy import and_, delete, func, insert, literal, select
 
-from backend.app.models import Game, GamePlayer, ImpactPrediction, Match, Player, PlayerSummary
+from backend.app.models import (
+    Game,
+    GamePlayer,
+    ImpactPrediction,
+    Match,
+    Player,
+    PlayerSeasonSummary,
+    PlayerSummary,
+)
 
 
 def game_out(game, match):
@@ -21,18 +29,24 @@ def game_out(game, match):
     }
 
 
-def player_query(version):
-    return (
-        select(
-            Player.id,
-            Player.name,
-            func.count(GamePlayer.game_id).label("games"),
-            func.avg(GamePlayer.acs).label("acs"),
-            func.avg(GamePlayer.adr).label("adr"),
-            func.sum(GamePlayer.kills).label("kills"),
-            func.sum(GamePlayer.deaths).label("deaths"),
-            func.avg(ImpactPrediction.score).label("score"),
-        )
+def player_query(version, by_season=False):
+    """Totals over the player records `version` has predictions for: one row per player, or
+    with `by_season` one row per player and season, covering that season's maps only.
+
+    An average skips the maps that lack the value and is NULL when every map lacks it.
+    """
+    columns = [
+        Player.id,
+        Player.name,
+        func.count(GamePlayer.game_id).label("games"),
+        func.avg(GamePlayer.acs).label("acs"),
+        func.avg(GamePlayer.adr).label("adr"),
+        func.sum(GamePlayer.kills).label("kills"),
+        func.sum(GamePlayer.deaths).label("deaths"),
+        func.avg(ImpactPrediction.score).label("score"),
+    ]
+    query = (
+        select(*([Match.season] if by_season else []), *columns)
         .join(GamePlayer, Player.id == GamePlayer.player_id)
         .join(
             ImpactPrediction,
@@ -42,82 +56,98 @@ def player_query(version):
                 ImpactPrediction.version == version,
             ),
         )
-        .group_by(Player.id, Player.name)
     )
+    if by_season:
+        return (
+            query.join(Game, Game.id == GamePlayer.game_id)
+            .join(Match, Match.id == Game.match_id)
+            .group_by(Match.season, Player.id, Player.name)
+        )
+    return query.group_by(Player.id, Player.name)
 
 
-def player_filters(query, q=None, agent=None, map_name=None):
+def player_filters(query, q=None, agent=None, map_name=None, season=None):
     if q:
         query = query.where(Player.name.icontains(q, autoescape=True))
     if agent:
         query = query.where(GamePlayer.agent == agent)
+    if map_name or season is not None:
+        query = query.join(Game, Game.id == GamePlayer.game_id)
     if map_name:
-        query = query.join(Game, Game.id == GamePlayer.game_id).where(Game.map == map_name)
+        query = query.where(Game.map == map_name)
+    if season is not None:
+        query = query.join(Match, Match.id == Game.match_id).where(Match.season == season)
     return query
 
 
-def live_player_list_queries(version, q=None, agent=None, map_name=None):
+def live_player_list_queries(version, q=None, agent=None, map_name=None, season=None):
     """Aggregate every matching player record per request. Agent and map filters need this,
     because they change which games each total covers."""
-    query = player_filters(player_query(version), q, agent, map_name)
+    query = player_filters(player_query(version), q, agent, map_name, season)
     total = select(func.count()).select_from(query.subquery())
     rows = query.order_by(func.count(GamePlayer.game_id).desc(), Player.id)
     return total, rows
 
 
-def player_list_queries(version, q=None, agent=None, map_name=None):
+def player_list_queries(version, q=None, agent=None, map_name=None, season=None):
     """Statements behind GET /api/players: the total count and the ordered rows to paginate.
 
-    Without agent or map filters, read the precomputed per-version totals in rank order.
+    Without agent or map filters, read precomputed per-version totals in rank order: all-time
+    totals, or with `season` the totals of the players who played in that season.
     """
     if agent or map_name:
-        return live_player_list_queries(version, q, agent, map_name)
+        return live_player_list_queries(version, q, agent, map_name, season)
+    summary = PlayerSummary if season is None else PlayerSeasonSummary
+    scope = [summary.version == version]
+    if season is not None:
+        scope.append(summary.season == season)
     rows = (
         select(
             Player.id,
             Player.name,
-            PlayerSummary.games,
-            PlayerSummary.acs,
-            PlayerSummary.adr,
-            PlayerSummary.kills,
-            PlayerSummary.deaths,
-            PlayerSummary.score,
+            summary.games,
+            summary.acs,
+            summary.adr,
+            summary.kills,
+            summary.deaths,
+            summary.score,
         )
-        .join(Player, Player.id == PlayerSummary.player_id)
-        .where(PlayerSummary.version == version)
+        .join(Player, Player.id == summary.player_id)
+        .where(*scope)
     )
     if q:
         rows = rows.where(Player.name.icontains(q, autoescape=True))
         total = select(func.count()).select_from(rows.subquery())
     else:
-        total = (
-            select(func.count()).select_from(PlayerSummary).where(PlayerSummary.version == version)
-        )
-    return total, rows.order_by(PlayerSummary.rank)
+        total = select(func.count()).select_from(summary).where(*scope)
+    return total, rows.order_by(summary.rank)
+
+
+SUMMARY_TOTALS = ["games", "acs", "adr", "kills", "deaths", "score"]
 
 
 def rebuild_player_summaries(connection, version):
-    """Replace one version's per-player totals from its imported records.
+    """Replace one version's per-player totals, all-time and per season, from its records.
 
     Uses the same aggregation as the live listing. Run it in the import transaction so readers
     never see a partial rebuild.
     """
-    totals = player_query(version).subquery()
-    rank = func.row_number().over(order_by=(totals.c.games.desc(), totals.c.id))
-    columns = ["version", "player_id", "rank", "games", "acs", "adr", "kills", "deaths", "score"]
-    ranked = select(
-        literal(version),
-        totals.c.id,
-        rank,
-        totals.c.games,
-        totals.c.acs,
-        totals.c.adr,
-        totals.c.kills,
-        totals.c.deaths,
-        totals.c.score,
-    )
-    connection.execute(delete(PlayerSummary).where(PlayerSummary.version == version))
-    connection.execute(insert(PlayerSummary).from_select(columns, ranked))
+    for summary, by_season in ((PlayerSummary, False), (PlayerSeasonSummary, True)):
+        totals = player_query(version, by_season).subquery()
+        scope = [totals.c.season] if by_season else []
+        rank = func.row_number().over(
+            partition_by=scope or None, order_by=(totals.c.games.desc(), totals.c.id)
+        )
+        columns = ["version", *(["season"] if by_season else []), "player_id", "rank"]
+        ranked = select(
+            literal(version),
+            *scope,
+            totals.c.id,
+            rank,
+            *[totals.c[name] for name in SUMMARY_TOTALS],
+        )
+        connection.execute(delete(summary).where(summary.version == version))
+        connection.execute(insert(summary).from_select(columns + SUMMARY_TOTALS, ranked))
 
 
 def impact_rows(db, version, player_id=None, game_id=None):

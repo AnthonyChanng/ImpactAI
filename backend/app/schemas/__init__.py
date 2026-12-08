@@ -6,6 +6,8 @@ T = TypeVar("T")
 # Observation IDs use SQL INTEGER in both supported databases. Reject values
 # outside that range before a database driver can overflow or fail binding them.
 RecordId = Annotated[int, Field(ge=-(2**31), le=2**31 - 1)]
+# A season is a year, such as 2024.
+Season = Annotated[int, Field(ge=1, le=9999)]
 
 
 class Envelope(BaseModel, Generic[T]):
@@ -33,8 +35,9 @@ class PlayerOut(BaseModel):
     id: int
     name: str
     games: int
-    acs: float
-    adr: float
+    # Averages over the maps that have the value; null when none of the player's maps does.
+    acs: float | None
+    adr: float | None
     kills: float
     deaths: float
     score: float

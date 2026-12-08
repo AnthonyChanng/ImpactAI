@@ -17,7 +17,7 @@ from sqlalchemy.schema import CreateSchema, DropSchema
 from backend.app.core.config import settings
 from backend.app.core.database import create_database_engine, get_db
 from backend.app.main import app
-from backend.app.models import ModelVersion, PlayerSummary, RoundPrediction
+from backend.app.models import ModelVersion, PlayerSeasonSummary, PlayerSummary, RoundPrediction
 from ml import train
 from ml.preprocessing.vct_build import build, write
 from ml.tests.vct_dataset import model_dataset
@@ -123,6 +123,7 @@ def test_train_import_restart_and_rollback(tmp_path, monkeypatch, release_engine
 
     with release_engine.begin() as db:  # A database imported before player summaries existed.
         db.execute(delete(PlayerSummary))
+        db.execute(delete(PlayerSeasonSummary))
     with monkeypatch.context() as patch:
         patch.setattr(
             import_data, "import_predictions", lambda *args: pytest.fail("Rows were complete")

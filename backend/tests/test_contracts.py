@@ -6,7 +6,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, delete, event, select
+from sqlalchemy import create_engine, delete, event, inspect, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -21,6 +21,7 @@ from backend.app.models import (
     Match,
     ModelVersion,
     Player,
+    PlayerSeasonSummary,
     PlayerSummary,
     Round,
     RoundPrediction,
@@ -390,12 +391,29 @@ def test_event_search_interprets_sql_wildcards_as_literal_text(readiness_client)
         assert client.get("/api/matches", params={"event": event_query}).json()["data"] == []
 
 
-def add_player_game(connection, game_id, player_id, acs):
+def add_series(connection, match_id, season, tournament_id=1):
+    connection.execute(
+        Match.__table__.insert(),
+        dict(
+            id=match_id,
+            season=season,
+            tournament_id=tournament_id,
+            stage_id=1,
+            bracket_round="test",
+            sequence=match_id,
+            split="train",
+        ),
+    )
+
+
+def add_player_game(connection, game_id, player_id, acs, match_id=1):
+    """A map for one player. `acs=None` is a map whose scoreboard has no combat score or
+    damage, as some maps of the dataset do."""
     connection.execute(
         Game.__table__.insert(),
         dict(
             id=game_id,
-            match_id=1,
+            match_id=match_id,
             map="Bind",
             team1_id=1,
             team2_id=2,
@@ -424,7 +442,7 @@ def add_player_game(connection, game_id, player_id, acs):
             deaths=12,
             assists=4,
             acs=acs,
-            adr=acs / 2,
+            adr=None if acs is None else acs / 2,
             first_kills=3,
             first_deaths=1,
             stats={},
@@ -478,19 +496,125 @@ def test_player_listing_orders_by_games_and_honors_page_size(readiness_client):
     assert first["meta"]["total"] == 2
 
 
-def test_readiness_rejects_missing_player_summaries(readiness_client):
+@pytest.mark.parametrize(
+    "summary,label",
+    [
+        (PlayerSummary, "player_summary_games"),
+        (PlayerSeasonSummary, "player_season_summary_games"),
+    ],
+)
+def test_readiness_rejects_missing_player_summaries(readiness_client, summary, label):
     client, connection = readiness_client
     activate_contract_model()
     ready = client.get("/ready")
     assert ready.status_code == 200
-    assert ready.json()["data"]["counts"]["player_summary_games"] == 2
-    connection.execute(delete(PlayerSummary).where(PlayerSummary.player_id == 1))
+    assert ready.json()["data"]["counts"][label] == 2
+    connection.execute(delete(summary).where(summary.player_id == 1))
     assert client.get("/ready").status_code == 503
 
 
-def test_default_player_page_reads_the_rank_index_not_player_records(readiness_client):
+def test_migration_backfills_the_season_summaries_the_import_builds(contract_engine, monkeypatch):
+    """A database imported before the table existed is ready after `alembic upgrade head`."""
+
+    def summaries():
+        table = PlayerSeasonSummary.__table__
+        with contract_engine.connect() as connection:
+            return connection.execute(select(table).order_by(table.c.season, table.c.rank)).all()
+
+    built = summaries()
+    assert [(row.season, row.player_id, row.rank, row.games) for row in built] == [
+        (2021, 1, 1, 1),
+        (2021, 2, 2, 1),
+    ]
+    url = contract_engine.url.render_as_string(hide_password=False)
+    monkeypatch.setattr(settings, "database_url", url)
+    config = Config("alembic.ini")
+    command.downgrade(config, "e5b7c1d09a42")
+    assert not inspect(contract_engine).has_table("player_season_summaries")
+    command.upgrade(config, "head")
+    assert summaries() == built
+
+
+def two_seasons(connection):
+    """2021: player 1 has one map, player 2 has two. 2022: only player 1 played, on a map with
+    no combat score or damage."""
+    add_player_game(connection, 3, 2, acs=301.5)
+    add_series(connection, 2, season=2022)
+    add_player_game(connection, 4, 1, acs=None, match_id=2)
+    rebuild_player_summaries(connection, VERSION)
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"season": 2021},
+        {"season": 2022},
+        {"season": 2021, "q": "test-1"},
+        {"season": 2021, "page": 2, "page_size": 1},
+        {"season": 2030},
+    ],
+)
+def test_season_player_listing_matches_live_aggregation(readiness_client, params):
+    client, connection = readiness_client
+    activate_contract_model()
+    two_seasons(connection)
+    page, size = params.get("page", 1), params.get("page_size", 20)
+    total, rows = live_player_list_queries(VERSION, params.get("q"), season=params["season"])
+    live = connection.execute(rows.offset((page - 1) * size).limit(size)).mappings().all()
+
+    response = client.get("/api/players", params=params)
+    assert response.status_code == 200
+    assert response.json()["meta"]["total"] == connection.scalar(total)
+    assert response.json()["meta"]["season"] == params["season"]
+    assert response.json()["data"] == [PlayerOut.model_validate(dict(r)).model_dump() for r in live]
+
+
+def test_season_listing_holds_exactly_the_players_of_that_season(readiness_client):
+    client, connection = readiness_client
+    activate_contract_model()
+    two_seasons(connection)
+
+    def listing(**params):
+        body = client.get("/api/players", params=params).json()
+        assert body["meta"]["total"] == len(body["data"])
+        return {row["id"]: row for row in body["data"]}, [row["id"] for row in body["data"]]
+
+    rows, order = listing(season=2021)
+    assert order == [2, 1]
+    assert (rows[2]["games"], rows[1]["games"]) == (2, 1)
+    rows, order = listing(season=2022)
+    assert order == [1]
+    # The only map of that season has no combat score: the average is absent, not zero.
+    assert (rows[1]["games"], rows[1]["acs"], rows[1]["adr"]) == (1, None, None)
+    assert rows[1]["kills"] == 21
+    rows, order = listing()
+    assert order == [1, 2]
+    # All time, the average covers the one map that has the value.
+    assert (rows[1]["games"], rows[1]["acs"]) == (2, 1)
+    assert listing(season=2030) == ({}, [])
+    assert client.get("/api/players", params={"season": "latest"}).status_code == 422
+    assert client.get("/api/players", params={"season": 0}).status_code == 422
+
+
+def test_season_listing_with_an_agent_filter_aggregates_live(readiness_client):
+    client, connection = readiness_client
+    activate_contract_model()
+    two_seasons(connection)
+    body = client.get("/api/players", params={"season": 2021, "agent": "sova"}).json()
+    assert [(row["id"], row["games"]) for row in body["data"]] == [(2, 1)]
+    body = client.get("/api/players", params={"season": 2022, "map": "Ascent"}).json()
+    assert body["data"] == [] and body["meta"]["total"] == 0
+
+
+@pytest.mark.parametrize(
+    "season,index",
+    [(None, "ix_player_summaries_rank"), (2021, "ix_player_season_summaries_rank")],
+)
+def test_default_player_page_reads_the_rank_index_not_player_records(
+    readiness_client, season, index
+):
     _, connection = readiness_client
-    _, rows = player_list_queries(VERSION)
+    _, rows = player_list_queries(VERSION, season=season)
     sql = str(
         rows.limit(20).compile(dialect=connection.dialect, compile_kwargs={"literal_binds": True})
     )
@@ -500,7 +624,7 @@ def test_default_player_page_reads_the_rank_index_not_player_records(readiness_c
         plan = "\n".join(connection.exec_driver_sql(f"EXPLAIN {sql}").scalars())
     else:
         plan = "\n".join(row[-1] for row in connection.exec_driver_sql(f"EXPLAIN QUERY PLAN {sql}"))
-    assert "ix_player_summaries_rank" in plan, plan
+    assert index in plan, plan
     assert "game_players" not in plan and "impact_predictions" not in plan, plan
 
 
@@ -509,3 +633,5 @@ def test_filtered_player_listing_keeps_live_aggregation():
     live_total, live_rows = live_player_list_queries(VERSION, agent="jett", map_name="Ascent")
     assert str(total) == str(live_total) and str(rows) == str(live_rows)
     assert "player_summaries" not in str(rows)
+    _, rows = player_list_queries(VERSION, agent="jett", season=2021)
+    assert "summaries" not in str(rows) and "matches.season" in str(rows)

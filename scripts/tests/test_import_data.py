@@ -26,6 +26,7 @@ from backend.app.models import (
     Match,
     ModelVersion,
     Player,
+    PlayerSeasonSummary,
     PlayerSummary,
     Round,
     RoundPrediction,
@@ -327,6 +328,7 @@ def test_a_version_brings_predictions_and_player_totals_for_the_new_shape(databa
             "impact_predictions": 50,
             "round_predictions": 112,
             "player_summary_games": 50,
+            "player_season_summary_games": 50,
         }
         summaries = db.scalars(select(PlayerSummary).order_by(PlayerSummary.rank)).all()
         assert [s.rank for s in summaries] == list(range(1, 16))
@@ -344,6 +346,45 @@ def test_a_version_brings_predictions_and_player_totals_for_the_new_shape(databa
         assert db.scalar(select(ModelVersion.manifest))["source_revision"]
 
 
+def test_a_version_brings_player_totals_for_each_season(database, trained):
+    import_data.import_version(VERSION)
+    made = generated_id("player", "Alpha 1")
+    season = PlayerSeasonSummary
+    with Session(database) as db:
+        # Alpha and Beta played 2022 and 2025; Gamma only one map of 2024.
+        per_season = db.execute(
+            select(season.season, func.count(), func.sum(season.games))
+            .group_by(season.season)
+            .order_by(season.season)
+        ).all()
+        assert [tuple(row) for row in per_season] == [
+            (2022, 10, 20),
+            (2024, 15, 20),
+            (2025, 10, 10),
+        ]
+        ranked = db.scalars(select(season).where(season.season == 2024).order_by(season.rank)).all()
+        assert [s.rank for s in ranked] == list(range(1, 16))
+        assert [s.games for s in ranked] == [2] * 5 + [1] * 10
+        alpha = db.get(season, (VERSION, 2024, made))
+        assert (alpha.games, alpha.acs, alpha.adr, alpha.kills, alpha.deaths) == (
+            2,
+            210,
+            140,
+            30,
+            24,
+        )
+        # The one map of 2025 has no combat score or damage: that season's averages are empty.
+        alpha = db.get(season, (VERSION, 2025, made))
+        assert (alpha.games, alpha.acs, alpha.adr, alpha.kills, alpha.deaths) == (
+            1,
+            None,
+            None,
+            15,
+            12,
+        )
+        assert db.get(season, (VERSION, 2023, made)) is None
+
+
 def test_player_totals_are_empty_not_zero_when_no_game_has_the_statistic(database, trained):
     import_data.import_version(VERSION)
     with database.begin() as db:
@@ -359,11 +400,21 @@ def test_a_version_import_can_be_repeated_repaired_and_activated(database, train
     import_data.import_version(VERSION)
     with monkeypatch.context() as patch:
         patch.setattr(import_data, "import_predictions", lambda *a: pytest.fail("Rows complete"))
-        import_data.import_version(VERSION)
-        # A database imported before player summaries existed: only the totals are rebuilt.
-        with database.begin() as db:
-            db.execute(delete(PlayerSummary))
-        import_data.import_version(VERSION)
+        with monkeypatch.context() as complete:
+            # Importing a complete version again writes nothing, the totals included.
+            complete.setattr(
+                import_data, "rebuild_player_summaries", lambda *a: pytest.fail("Totals complete")
+            )
+            import_data.import_version(VERSION)
+        # A database imported before a summary table existed: only the totals are rebuilt.
+        for summary in (PlayerSummary, PlayerSeasonSummary):
+            with database.begin() as db:
+                db.execute(delete(summary))
+            with Session(database) as db:
+                assert verified_import_counts(db, VERSION, counts) is None
+            import_data.import_version(VERSION)
+            with Session(database) as db:
+                assert verified_import_counts(db, VERSION, counts) is not None
     with database.begin() as db:
         db.execute(delete(RoundPrediction).where(RoundPrediction.round_number == 1))
     monkeypatch.setattr(sys, "argv", ["scripts.import_data", "--version", VERSION, "--activate"])

@@ -235,6 +235,30 @@ class PlayerSummary(Base):
     __table_args__ = (Index("ix_player_summaries_rank", "version", "rank", unique=True),)
 
 
+class PlayerSeasonSummary(Base):
+    """Per-version player totals within one season, for GET /api/players?season=.
+
+    One row per season a player has a map in, so the rows of a season are exactly the players
+    who played in it, and each total covers that season's maps only. Rebuilt with
+    `PlayerSummary` in the import transaction. `rank` is the listing order within the season.
+    """
+
+    __tablename__ = "player_season_summaries"
+    version: Mapped[str] = mapped_column(ForeignKey("model_versions.id"), primary_key=True)
+    season: Mapped[int] = mapped_column(Integer, primary_key=True)
+    player_id: Mapped[int] = mapped_column(ForeignKey("players.id"), primary_key=True)
+    rank: Mapped[int] = mapped_column(Integer)
+    games: Mapped[int] = mapped_column(Integer)
+    acs: Mapped[float | None] = mapped_column(Float)
+    adr: Mapped[float | None] = mapped_column(Float)
+    kills: Mapped[float] = mapped_column(Float)
+    deaths: Mapped[float] = mapped_column(Float)
+    score: Mapped[float] = mapped_column(Float)
+    __table_args__ = (
+        Index("ix_player_season_summaries_rank", "version", "season", "rank", unique=True),
+    )
+
+
 class RoundPrediction(Base):
     __tablename__ = "round_predictions"
     game_id: Mapped[int] = mapped_column(ForeignKey("games.id"), primary_key=True)

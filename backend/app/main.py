@@ -50,6 +50,7 @@ from backend.app.schemas import (
     RecordId,
     RoundOut,
     RoundRequest,
+    Season,
     TrendOut,
 )
 from backend.app.services.coach import (
@@ -346,17 +347,20 @@ def players(
     q: str | None = Query(None, max_length=100),
     map: str | None = None,
     agent: str | None = None,
+    season: Season | None = None,
     page: int = Query(1, ge=1, le=2**31 - 1),
     page_size: int = Query(20, ge=1, le=100),
     db: Session = DB,
     version: str = Version,
 ):
-    total_query, rows_query = player_list_queries(version, q, agent, map)
+    """All-time totals by default. With `season`, only the players who played in that season,
+    with totals over that season's maps."""
+    total_query, rows_query = player_list_queries(version, q, agent, map, season)
     total = db.scalar(total_query)
     rows = db.execute(rows_query.offset((page - 1) * page_size).limit(page_size)).mappings().all()
     return {
         "data": [dict(r) for r in rows],
-        "meta": metadata(request, total=total, page=page, page_size=page_size),
+        "meta": metadata(request, total=total, page=page, page_size=page_size, season=season),
     }
 
 

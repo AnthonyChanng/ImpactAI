@@ -777,9 +777,17 @@ def train_candidate(frames, build, state, record, version, out, environment):
         for row in player_missing.to_numpy()
     ]
     unseen_inputs = [[c for c, new in zip(unseen.columns, row) if new] for row in unseen.to_numpy()]
+    # A tree model has no indicator columns: the term of an input it did not have is the effect
+    # of that absence, and is named as one, under the name a linear model's indicator has.
+    absence = {
+        f"numeric__{c}": f"numeric__missingindicator_{c}"
+        for c in player_spec["num"]
+        if f"numeric__missingindicator_{c}" not in names
+    }
     with (out / "player-predictions.jsonl").open("w") as handle:
         for i, row in enumerate(p.itertuples()):
             top = np.argsort(np.abs(values[i]))[-8:][::-1]
+            renamed = {f"numeric__{c}" for c in missing_inputs[i]} & absence.keys()
             item = {
                 "game_id": int(row.GameID),
                 "player_id": int(row.PlayerID),
@@ -787,7 +795,7 @@ def train_candidate(frames, build, state, record, version, out, environment):
                 **contextual[i],
                 "association_probability": float(pp[i]),
                 # Inputs of the player model this row does not have. Its probability was made
-                # without them, and its explanation says what their absence contributed.
+                # without them. In the explanation their effect is under missingindicator_<input>.
                 "missing_inputs": missing_inputs[i],
                 # Inputs whose value the model was never trained on; they contribute nothing.
                 "unseen_categories": unseen_inputs[i],
@@ -797,7 +805,11 @@ def train_candidate(frames, build, state, record, version, out, environment):
                     "raw_log_odds": float(base + values[i].sum()),
                     "temperature": pt,
                     "top": [
-                        {"feature": names[j], "contribution": float(values[i, j])} for j in top
+                        {
+                            "feature": absence[names[j]] if names[j] in renamed else names[j],
+                            "contribution": float(values[i, j]),
+                        }
+                        for j in top
                     ],
                     "other_contribution": float(values[i].sum() - values[i, top].sum()),
                 },

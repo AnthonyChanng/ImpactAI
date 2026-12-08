@@ -10,8 +10,8 @@ test("an archive result pairs each team with its score and opens the correct mat
     await expect(teams.nth(index).locator("span")).toHaveText(name);
     await expect(teams.nth(index).locator("strong")).toHaveText(String(score));
   }
-  await expect(result.locator(".match-context")).toContainText(first.tournament_name);
-  await expect(result.locator(".match-context")).toContainText(`${first.season} · ${first.stage} · ${first.round_name}`);
+  await expect(result.locator(".match-where")).toContainText(first.tournament_name);
+  await expect(result.locator(".match-where")).toContainText(`${first.season} · ${first.stage} · ${first.round_name}`);
   expect(await result.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   if (isMobile) {
     expect((await page.getByLabel("Filter by season").boundingBox())!.width).toBeGreaterThan(140);

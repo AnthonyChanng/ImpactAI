@@ -2,7 +2,7 @@ import Link from "next/link";
 import { number, seasonRange } from "@/lib/format";
 import type { Overview } from "@/types/api";
 
-const splitWords: Record<string, string> = {train: "model training", validation: "validation", test: "held-out test"};
+const splitWords: Record<string, string> = {train: "training", validation: "validation", test: "test"};
 
 // One bar per season, each a link to that season's matches. The dataset has no dates, so the
 // season is the only calendar there is.

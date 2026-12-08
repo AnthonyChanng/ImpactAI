@@ -15,7 +15,7 @@ export function MatchList({games}: {games: Game[]}) {
           {!game.outcome_reliable && <small>Unreliable outcome</small>}
         </div>
         <span className={`map-chip map-${game.map.toLowerCase()}`}>{game.map}</span>
-        <span className="match-context"><span>{game.tournament_name}</span><small>{game.season} · {stageLine(game)}</small></span>
+        <span className="match-where"><span>{game.tournament_name}</span><small>{game.season} · {stageLine(game)}</small></span>
         <span className="partition">{game.split}</span>
         <ArrowUpRight className="match-open" size={17} aria-hidden="true"/>
       </Link>

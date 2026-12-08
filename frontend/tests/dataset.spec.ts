@@ -43,7 +43,7 @@ test("match filters live in the URL and the tournament list follows the season",
   await tournament.selectOption({label: "Fixture Masters"});
   await expect(page).toHaveURL(/season=2025&tournament_id=501/);
   await expect(results).toHaveCount(2);
-  await expect(results.first().locator(".match-context")).toHaveText("Fixture Masters2025 · Group Stage · Week 1");
+  await expect(results.first().locator(".match-where")).toHaveText("Fixture Masters2025 · Group Stage · Week 1");
   // Changing season drops a tournament that belongs to the other one.
   await season.selectOption("2026");
   await expect(page).not.toHaveURL(/tournament_id/);
@@ -147,7 +147,9 @@ test("the coach groups history by season and tournament and names what it could 
   await expect(match.locator("option:checked")).toHaveText("Haven · Playoffs · Grand Final · sage");
   await page.getByRole("button", {name: "Analyze performance"}).click();
   await expect(page.getByText("PERFORMANCE REVIEW", {exact: true})).toBeVisible();
-  await expect(page.locator(".coach-report")).toContainText("Not assessed for this map: openings, damage, objectives, and clutches.");
+  const notAssessed = page.locator(".coach-report .stat-card").filter({hasText: "Not assessed"});
+  await expect(notAssessed.locator("strong")).toHaveText("4 parts");
+  await expect(notAssessed).toContainText("No openings, damage, objectives, and clutches statistics on this map’s scoreboard. Left out, not counted as zero.");
   await expect(page.locator(".evidence-card")).toHaveCount(2);
   await page.goto("/coach?player=8419&game=60894");
   await page.getByRole("button", {name: "Analyze performance"}).click();

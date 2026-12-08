@@ -51,6 +51,78 @@ def test_patterns_require_sufficient_repeated_prior_evidence(prior_z, count, exp
     assert report["history_game_ids"] == list(range(count))
 
 
+def without(record, *missing):
+    """The same performance on a map whose scoreboard lacks some components."""
+    for name in missing:
+        del record["impact"]["components"][name]
+    return record
+
+
+def test_missing_components_are_named_and_never_assessed():
+    report = evidence_coach(without(performance(), "Objectives", "Clutches"))
+    assert report["missing_components"] == ["Objectives", "Clutches"]
+    assert {e["component"] for e in report["evidence"]} <= {
+        "Combat",
+        "Openings",
+        "Damage",
+        "Assists",
+    }
+    # Three of the four present components are below the threshold, not five.
+    assert report["assessment"].startswith("3 components fall below")
+    assert "Only 4 of 6 components" in report["assessment"]
+    assert report["limitations"][0].startswith("Not available for this map: Objectives, Clutches.")
+    complete = evidence_coach(performance())
+    assert complete["missing_components"] == []
+    assert not complete["limitations"][0].startswith("Not available")
+
+
+def test_a_performance_with_two_components_still_gets_a_report():
+    bare = without(performance(z=0.2), "Openings", "Damage", "Objectives", "Clutches")
+    report = evidence_coach(bare, [performance(i) for i in range(5)])
+    assert [e["component"] for e in report["evidence"]] == ["Combat", "Assists"]
+    assert report["assessment"].startswith("No clear weakness")
+    nothing = without(performance(), *COMPONENTS)
+    report = evidence_coach(nothing)
+    assert report["evidence"] == [] and report["missing_components"] == COMPONENTS
+    assert report["assessment"].startswith("No component could be computed")
+
+
+def test_earlier_maps_without_a_component_are_left_out_of_its_pattern():
+    # Five earlier maps, every component below the threshold, but three have no Damage.
+    history = [without(performance(i), "Damage") for i in range(3)] + [
+        performance(i) for i in range(3, 5)
+    ]
+    # Damage is the only weakness of the current map, so it is among the evidence.
+    current = performance(z=0.2)
+    current["impact"]["components"]["Damage"]["z"] = -2.0
+    report = evidence_coach(current, history)
+    item = {e["component"]: e for e in report["evidence"]}["Damage"]
+    # Two maps are too few to call a pattern. Had the three missing ones counted as zero,
+    # there would be five and the pattern would read "isolated".
+    assert (item["pattern"], item["prior_count"], item["prior_below"], item["prior_missing"]) == (
+        "limited_history",
+        2,
+        2,
+        3,
+    )
+    assert item["prior_median_z"] == -0.8
+    assert "In 2 of 2 earlier same-agent games" in item["statement"]
+    assert "3 more earlier games lack this component and are not counted" in item["statement"]
+    assert report["history_count"] == 5
+    # A component every earlier map has is still counted over all five.
+    repeated = evidence_coach(performance(), history)["evidence"]
+    assert all(
+        (e["pattern"], e["prior_count"], e["prior_missing"]) == ("repeated", 5, 0)
+        for e in repeated
+        if e["component"] not in ("Combat", "Damage")
+    )
+    # No earlier map has it at all.
+    none = evidence_coach(current, [without(performance(i), "Damage") for i in range(4)])
+    item = {e["component"]: e for e in none["evidence"]}["Damage"]
+    assert (item["prior_count"], item["prior_median_z"], item["prior_missing"]) == (0, None, 4)
+    assert "None of the 4 earlier same-agent games has this component" in item["statement"]
+
+
 def game_at(place):
     """The ID of the map played at `place`. IDs do not sort like the order of play."""
     return place * 7 % 17

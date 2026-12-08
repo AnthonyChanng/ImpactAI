@@ -110,8 +110,15 @@ class ImpactOut(BaseModel):
     peer_count: int
     peer_level: str
     exact_context_count: int
+    # Only the components the map's scoreboard could give. The rest are named in
+    # `missing_components`; the score is made from the ones present.
     components: dict[str, ComponentOut]
+    missing_components: list[str] = Field(default_factory=list)
     association_probability: float = Field(ge=0, le=1)
+    # Model inputs the scoreboard lacked, and inputs whose value the model never saw in
+    # training (such as a new agent). Both were treated as missing by the model.
+    missing_inputs: list[str] = Field(default_factory=list)
+    unseen_categories: list[str] = Field(default_factory=list)
     explanation: ExplanationOut
 
 
@@ -209,9 +216,11 @@ class EvidenceOut(BaseModel):
     suggestion: str
     source: EvidenceSource
     pattern: str
+    # Earlier games that have this component, and how many lack it and were left out.
     prior_count: int
     prior_below: int
     prior_median_z: float | None
+    prior_missing: int
 
 
 class CoachOut(BaseModel):
@@ -232,6 +241,8 @@ class CoachOut(BaseModel):
     history_count: int
     history_game_ids: list[int]
     assessment: str
+    # Components this performance lacks. They are not assessed and not counted as zero.
+    missing_components: list[str]
 
 
 class CoachRequest(BaseModel):

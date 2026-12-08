@@ -7,6 +7,7 @@ from statistics import median
 import httpx
 
 from backend.app.core.config import settings
+from ml.features.build import COMPONENTS
 
 SUGGESTIONS = {
     "Combat": "Review deaths and survival decisions in your own VOD; this scoreboard cannot identify their causes.",
@@ -18,7 +19,7 @@ SUGGESTIONS = {
 }
 
 
-COACH_VERSION = "patterns-v2"
+COACH_VERSION = "patterns-v3"
 WEAKNESS_THRESHOLD = -0.5
 
 
@@ -29,12 +30,22 @@ def evidence_signature(performance, history):
 
 
 def evidence_coach(performance, history=()):
-    """Descriptive heuristics over an explicitly bounded, earlier same-agent history."""
+    """Descriptive heuristics over an explicitly bounded, earlier same-agent history.
+
+    Only the components the performance has are assessed. A component the dataset could not
+    compute, for this map or an earlier one, is named and left out of every count. It is never
+    read as zero, which would be an average performance.
+    """
     impact = performance["impact"]
     components = impact["components"]
+    missing = [name for name in COMPONENTS if name not in components]
     patterns = {}
     for component, item in components.items():
-        prior = [p["impact"]["components"][component]["z"] for p in history]
+        prior = [
+            p["impact"]["components"][component]["z"]
+            for p in history
+            if component in p["impact"]["components"]
+        ]
         below = sum(z <= WEAKNESS_THRESHOLD for z in prior)
         repeated = len(prior) >= 4 and below / len(prior) >= 0.6
         pattern = (
@@ -47,13 +58,13 @@ def evidence_coach(performance, history=()):
             "prior_count": len(prior),
             "prior_below": below,
             "prior_median_z": median(prior) if prior else None,
+            "prior_missing": len(history) - len(prior),
         }
     ordered = sorted(components, key=lambda c: components[c]["z"])
     priorities = sorted(
         ordered, key=lambda c: (patterns[c]["pattern"] != "repeated", components[c]["z"])
     )
-    strongest = ordered[-1]
-    chosen = [strongest] + [c for c in priorities if c != strongest][:2]
+    chosen = ordered[-1:] + [c for c in priorities if c != ordered[-1]][:2]
     evidence = []
     for component in chosen:
         item = components[component]
@@ -65,14 +76,22 @@ def evidence_coach(performance, history=()):
             if item["z"] >= 0.5
             else "context"
         )
-        prior_statement = (
-            (
-                f" In {pattern['prior_below']} of {pattern['prior_count']} earlier same-agent games, "
-                "this component was at least 0.5 standardized units below its peer mean."
+        if not history:
+            prior_statement = " No earlier same-agent games are available for comparison."
+        elif not pattern["prior_count"]:
+            prior_statement = (
+                f" None of the {len(history)} earlier same-agent games has this component."
             )
-            if history
-            else " No earlier same-agent games are available for comparison."
-        )
+        else:
+            prior_statement = (
+                f" In {pattern['prior_below']} of {pattern['prior_count']} earlier same-agent "
+                "games, this component was at least 0.5 standardized units below its peer mean."
+            )
+            if pattern["prior_missing"]:
+                prior_statement += (
+                    f" {pattern['prior_missing']} more earlier games lack this component and "
+                    "are not counted."
+                )
         evidence.append(
             {
                 "id": component.lower(),
@@ -98,6 +117,33 @@ def evidence_coach(performance, history=()):
             }
         )
     weaknesses = sum(c["z"] <= WEAKNESS_THRESHOLD for c in components.values())
+    if not components:
+        assessment = "No component could be computed for this performance; nothing was assessed."
+    elif not weaknesses:
+        assessment = "No clear weakness in this performance under the heuristic threshold of −0.5 standardized units."
+    else:
+        assessment = (
+            f"{weaknesses} component{' falls' if weaknesses == 1 else 's fall'} below the "
+            "heuristic review threshold of −0.5 standardized units."
+        )
+    limitations = [
+        "Professional VCT matches, not ranked gameplay.",
+        "History uses up to nine earlier same-agent games from earlier series, by the dataset's order of play (it has no dates); later and same-series games are excluded.",
+        "Repeated means at least 60% of four or more prior games crossed −0.5 standardized units. These are descriptive heuristics, not validated coaching thresholds.",
+        "No movement, position, aim placement, communication, utility timing, or event-level WPA is observable.",
+        "The equal-weight contextual index is heuristic, not causal impact or Riot rank.",
+    ]
+    if missing:
+        assessment += (
+            f" Only {len(components)} of {len(COMPONENTS)} components could be computed; "
+            f"not assessed: {', '.join(missing)}."
+        )
+        limitations.insert(
+            0,
+            f"Not available for this map: {', '.join(missing)}. The dataset has no such "
+            "statistics for it. They are left out, not counted as zero, and the index and "
+            f"percentile here are made from the other {len(components)} components.",
+        )
     return {
         "player_id": performance["player_id"],
         "game_id": performance["game"]["id"],
@@ -109,23 +155,14 @@ def evidence_coach(performance, history=()):
         "history_signature": evidence_signature(performance, history),
         "history_count": len(history),
         "history_game_ids": [p["game"]["id"] for p in history],
-        "assessment": (
-            "No clear weakness in this performance under the heuristic threshold of −0.5 standardized units."
-            if not weaknesses
-            else f"{weaknesses} components fall below the heuristic review threshold of −0.5 standardized units."
-        ),
+        "assessment": assessment,
+        "missing_components": missing,
         "score": impact["score"],
         "percentile": impact["percentile"],
         "peer_count": impact["peer_count"],
         "peer_level": impact["peer_level"],
         "evidence": evidence,
-        "limitations": [
-            "Historical professional esports (2020–2022), not modern ranked gameplay.",
-            "History uses up to nine earlier same-agent games from earlier series; later and same-series games are excluded.",
-            "Repeated means at least 60% of four or more prior games crossed −0.5 standardized units. These are descriptive heuristics, not validated coaching thresholds.",
-            "No movement, position, aim placement, communication, utility timing, or event-level WPA is observable.",
-            "The equal-weight contextual index is heuristic, not causal impact or Riot rank.",
-        ],
+        "limitations": limitations,
     }
 
 

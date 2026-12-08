@@ -404,11 +404,6 @@ Paired differences, M minus baseline. Each difference is computed on the same re
 - **The old README claim was weak, as the spec warned.** It said the model reduced log loss by 8.3%
   relative to a constant prior. B0 is a coin flip, and any informative model beats it.
 
-What this supports on a resume: "On 39,585 chronologically held-out rounds, a paired series
-bootstrap showed the XGBoost model beats a same-feature logistic baseline by 0.028 log loss (95% CI
-0.026–0.030). A one-feature buy-type baseline beats it by 0.021 (0.018–0.025), which identified
-economy as the largest missing signal." It does not support "beat an economy baseline".
-
 ### Setup
 
 | Item | Value |

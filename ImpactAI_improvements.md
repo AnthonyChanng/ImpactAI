@@ -1,3 +1,5 @@
+> **This plan was written for the project's previous dataset: milestones M1 to M3 were carried out on it, the project was then rebuilt on the VCT 2021–2026 data, and [docs/results.md](docs/results.md) records what was measured.**
+>
 > **Corrections verified against this repo on 2026-12-07. Read the one for a milestone before starting it.**
 >
 > - **M1:** sound as written. Endpoints are configured in TOML (`bench/endpoints.toml`, read with Python's built-in `tomllib`) instead of YAML, to avoid adding PyYAML.
@@ -12,7 +14,7 @@
 
 # ImpactAI: Improvement Spec
 
-Goal: turn ImpactAI from a local project into a deployed, measurable system, with results I can put on my resume and defend in an interview.
+Goal: turn ImpactAI from a local project into a deployed, measurable system.
 
 ## Ground rules (read first)
 
@@ -44,7 +46,7 @@ Goal: turn ImpactAI from a local project into a deployed, measurable system, wit
 
 ## M2: Fix the slow `GET /api/players` endpoint
 
-**Why:** it is the one slow endpoint (p50 ≈ 522 ms, p99 ≈ 1.3 s locally on SQLite). A measured before/after fix on PostgreSQL makes a strong resume bullet.
+**Why:** it is the one slow endpoint (p50 ≈ 522 ms, p99 ≈ 1.3 s locally on SQLite).
 
 **Requirements**
 1. Run `EXPLAIN (ANALYZE, BUFFERS)` on the query behind `/api/players` in PostgreSQL. Save the plan to `docs/perf/players_before.txt`.
@@ -56,8 +58,6 @@ Goal: turn ImpactAI from a local project into a deployed, measurable system, wit
 4. Save the new plan to `docs/perf/players_after.txt`.
 5. Re-run the M1 benchmark. **Target:** p99 < 50 ms at concurrency 8 on PostgreSQL.
 6. Add a regression test asserting that the endpoint returns ≤ `limit` rows and that the query uses the intended index (an `EXPLAIN` check on PostgreSQL in CI is acceptable).
-
-**Resume bullet this enables:** "Cut `/api/players` p99 latency from X ms to Y ms on PostgreSQL by [fix], verified with EXPLAIN ANALYZE and a committed load benchmark."
 
 ---
 
@@ -77,8 +77,6 @@ Goal: turn ImpactAI from a local project into a deployed, measurable system, wit
 5. Save a reliability diagram (`docs/figures/calibration.png`) and a table in `docs/results.md`.
 6. Ablation: retrain with each feature group removed (economy, player form, map/side, etc.) and report the change in log loss. Save the top-5 mean |SHAP| features.
 7. If XGBoost does **not** beat B2 with a CI excluding zero, say so plainly in the results. That is still a valid finding.
-
-**Resume bullet this enables:** "Beat an economy-only baseline by X log loss (95% CI [a, b]) on 39,585 chronologically held-out rounds; top drivers were …"
 
 ---
 
@@ -114,8 +112,6 @@ Goal: turn ImpactAI from a local project into a deployed, measurable system, wit
 - Validation before insert: schema checks, row-count sanity checks, and rejecting matches with missing rounds. Log rejected records.
 - Retrain/recalibrate weekly, and promote the new model **only** if held-out log loss doesn't regress. Record each model version's metrics in a `model_versions` table.
 - **Respect the data source's terms of service and rate limits.** If the source forbids automated scraping, stop and tell me.
-
-**Resume bullet this enables:** "Automated daily ingestion of N new matches with idempotent upserts and validation, retraining weekly behind a log-loss regression gate."
 
 ---
 

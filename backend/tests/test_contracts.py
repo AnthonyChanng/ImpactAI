@@ -350,15 +350,17 @@ def test_round_endpoint_rejects_impossible_history(readiness_client, scores, pre
     ],
 )
 def test_round_history_allows_regulation_and_extended_overtime(scores, previous_win):
-    request = RoundRequest(
-        map="Ascent",
-        round_number=sum(scores) + 1,
-        team1_pre_score=scores[0],
-        team2_pre_score=scores[1],
-        team1_side="unknown",
-        previous_win=previous_win,
-    )
-    assert request.round_number == sum(scores) + 1
+    # Sides are known in overtime too, so every round takes a real side.
+    for side in ("attack", "defend", "unknown"):
+        request = RoundRequest(
+            map="Ascent",
+            round_number=sum(scores) + 1,
+            team1_pre_score=scores[0],
+            team2_pre_score=scores[1],
+            team1_side=side,
+            previous_win=previous_win,
+        )
+        assert request.round_number == sum(scores) + 1
 
 
 def test_player_search_interprets_sql_wildcards_as_literal_text(readiness_client):

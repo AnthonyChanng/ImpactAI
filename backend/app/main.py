@@ -559,12 +559,21 @@ def player_trends(player_id: RecordId, request: Request, db: Session = DB, versi
 @app.get("/api/models", response_model=Envelope[dict])
 def models(request: Request, version: str = Version):
     report = request.app.state.report
+    schema = dict(request.app.state.bundle["schema"])
+    if "round_request" in schema:
+        # The version's files describe the endpoint as it was when they were written, before
+        # it followed this contract. That note is no longer true, so it is not served.
+        schema["round_request"] = {
+            key: value
+            for key, value in schema["round_request"].items()
+            if key != "the_endpoint_today"
+        }
     return {
         "data": {
             "version": version,
             "round": report["round"]["selected"],
             "player": report["player"]["selected"],
-            "feature_schema": request.app.state.bundle["schema"],
+            "feature_schema": schema,
             "manifest": request.app.state.manifest,
         },
         "meta": metadata(request),
@@ -649,31 +658,49 @@ def agents(request: Request, map: str | None = None, db: Session = DB, version: 
     }
 
 
+def maps_seen_in_training(bundle):
+    """The maps the served round model was fitted on, or None if the bundle does not say.
+
+    The audit lists every map of the dataset; the model saw only those of its training seasons.
+    """
+    try:
+        encoder = bundle["round_model"].primary.named_steps["pre"].named_transformers_["category"]
+        return {str(name) for name in encoder.categories_[0]}
+    except (AttributeError, KeyError, IndexError, TypeError):
+        return None
+
+
 @app.post("/api/analysis/round", response_model=Envelope[dict])
 def predict_round(body: RoundRequest, request: Request, version: str = Version):
+    """P(Team 1 wins the round), under the active version's round request contract.
+
+    With all four economy values the model that uses them answers; with none, the fallback
+    trained without economy does. `data_quality.economy_used` says which.
+    """
     b = body
-    x = pd.DataFrame(
-        [
-            {
-                "Map": b.map,
-                "Patch": b.patch or "unknown",
-                "RoundNumber": b.round_number,
-                "Team1_PreScore": b.team1_pre_score,
-                "Team2_PreScore": b.team2_pre_score,
-                "ScoreDiff": b.team1_pre_score - b.team2_pre_score,
-                "Team1_Side": b.team1_side,
-                "Phase": "first_half"
-                if b.round_number <= 12
-                else "second_half"
-                if b.round_number <= 24
-                else "overtime",
-                "PreviousWin": b.previous_win,
-            }
-        ]
-    )
+    row = {
+        "Map": b.map,
+        "RoundNumber": b.round_number,
+        "Team1_PreScore": b.team1_pre_score,
+        "Team2_PreScore": b.team2_pre_score,
+        "ScoreDiff": b.team1_pre_score - b.team2_pre_score,
+        "Team1_Side": b.team1_side,
+        "Phase": "first_half"
+        if b.round_number <= 12
+        else "second_half"
+        if b.round_number <= 24
+        else "overtime",
+        "PreviousWin": b.previous_win,
+    }
+    # Economy columns are present only when all four values were sent. Without them the model
+    # sees economy as missing; it is never given zeros.
+    economy = b.economy
+    x = pd.DataFrame([{**row, **(economy or {})}])
     bundle = request.app.state.bundle
     p = probabilities(bundle["round_model"], x, True, bundle["round_temperature"])[0]
+    contract = bundle["schema"].get("round_request", {}).get("economy", {})
     known_maps = request.app.state.audit["profiles"]["rounds"]["categories"]["Map"]
+    trained_maps = maps_seen_in_training(bundle)
     return {
         "data": {
             "team1_probability": float(p),
@@ -682,7 +709,10 @@ def predict_round(body: RoundRequest, request: Request, version: str = Version):
             "data_quality": {
                 "side_known": b.team1_side != "unknown",
                 "map_in_dataset": b.map in known_maps,
-                "economy_used": False,
+                "map_in_training": None if trained_maps is None else b.map in trained_maps,
+                "economy_sent": economy is not None,
+                "economy_used": economy is not None
+                and bool(contract.get("used_by_the_selected_model")),
                 "historical_only": True,
             },
         },

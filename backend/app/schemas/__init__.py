@@ -241,15 +241,40 @@ class CoachRequest(BaseModel):
     use_llm: bool = False
 
 
+# Request field -> model input, for the four buy-phase values a round request may carry.
+ROUND_ECONOMY_FIELDS = {
+    "team1_loadout_value": "Team1_LoadoutValue",
+    "team2_loadout_value": "Team2_LoadoutValue",
+    "team1_remaining_credits": "Team1_RemainingCredits",
+    "team2_remaining_credits": "Team2_RemainingCredits",
+}
+Credits = Annotated[float | None, Field(ge=0, allow_inf_nan=False)]
+
+
 class RoundRequest(BaseModel):
+    """The round request contract of the model version (feature-schema.json, round_request).
+
+    Economy is optional and all-or-none: the four buy-phase values, in credits, or none of
+    them. A value that is not known is left out, never sent as 0, which is a real value.
+    """
+
     model_config = ConfigDict(extra="forbid")
     map: str = Field(min_length=1, max_length=40)
-    patch: str | None = Field(default=None, max_length=300)
     round_number: int = Field(ge=1, le=100)
     team1_pre_score: int = Field(ge=0, le=99)
     team2_pre_score: int = Field(ge=0, le=99)
     team1_side: str = Field(pattern="^(attack|defend|unknown)$")
     previous_win: float = Field(ge=0, le=1)
+    team1_loadout_value: Credits = None
+    team2_loadout_value: Credits = None
+    team1_remaining_credits: Credits = None
+    team2_remaining_credits: Credits = None
+
+    @property
+    def economy(self):
+        """The four values keyed by model input, or None when the request carries none."""
+        values = {column: getattr(self, name) for name, column in ROUND_ECONOMY_FIELDS.items()}
+        return None if None in values.values() else values
 
     @model_validator(mode="after")
     def coherent_history(self):
@@ -269,8 +294,17 @@ class RoundRequest(BaseModel):
             scores[previous_winner] -= 1
             if max(scores) >= 13 and abs(scores[0] - scores[1]) >= 2:
                 raise ValueError("The game would have ended before the previous round")
-        if self.round_number > 24 and self.team1_side != "unknown":
-            raise ValueError("Overtime sides must remain unknown")
+        return self
+
+    @model_validator(mode="after")
+    def economy_all_or_none(self):
+        sent = [name for name in ROUND_ECONOMY_FIELDS if getattr(self, name) is not None]
+        if sent and len(sent) != len(ROUND_ECONOMY_FIELDS):
+            missing = [name for name in ROUND_ECONOMY_FIELDS if name not in sent]
+            # A partial set must not fall back silently to the prediction made without economy.
+            raise ValueError(
+                "Send all four economy values or none of them; missing: " + ", ".join(missing)
+            )
         return self
 
 

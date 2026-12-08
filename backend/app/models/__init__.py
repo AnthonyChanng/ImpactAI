@@ -130,6 +130,27 @@ class ImpactPrediction(Base):
     )
 
 
+class PlayerSummary(Base):
+    """Per-version player totals for the unfiltered GET /api/players listing.
+
+    Observations never change after import and predictions are immutable per version, so the
+    import rebuilds these rows once instead of every request aggregating every player record.
+    `rank` is the listing order: most games first, then player id.
+    """
+
+    __tablename__ = "player_summaries"
+    version: Mapped[str] = mapped_column(ForeignKey("model_versions.id"), primary_key=True)
+    player_id: Mapped[int] = mapped_column(ForeignKey("players.id"), primary_key=True)
+    rank: Mapped[int] = mapped_column(Integer)
+    games: Mapped[int] = mapped_column(Integer)
+    acs: Mapped[float] = mapped_column(Float)
+    adr: Mapped[float] = mapped_column(Float)
+    kills: Mapped[float] = mapped_column(Float)
+    deaths: Mapped[float] = mapped_column(Float)
+    score: Mapped[float] = mapped_column(Float)
+    __table_args__ = (Index("ix_player_summaries_rank", "version", "rank", unique=True),)
+
+
 class RoundPrediction(Base):
     __tablename__ = "round_predictions"
     game_id: Mapped[int] = mapped_column(ForeignKey("games.id"), primary_key=True)

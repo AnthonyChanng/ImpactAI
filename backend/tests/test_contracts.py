@@ -22,11 +22,17 @@ from backend.app.models import (
     Match,
     ModelVersion,
     Player,
+    PlayerSummary,
     Round,
     RoundPrediction,
     Team,
 )
-from backend.app.schemas import RoundRequest
+from backend.app.repositories.analytics import (
+    live_player_list_queries,
+    player_list_queries,
+    rebuild_player_summaries,
+)
+from backend.app.schemas import PlayerOut, RoundRequest
 
 VERSION = "v1-contract-test"
 
@@ -177,6 +183,7 @@ def contract_engine(tmp_path_factory):
                     probability=0.5,
                 ),
             )
+        rebuild_player_summaries(db, VERSION)
     yield engine
     engine.dispose()
 
@@ -358,3 +365,122 @@ def test_search_interprets_sql_wildcards_as_literal_text(readiness_client):
         )
     for event_query in ["TestX", "Test_500", "Test%Cup"]:
         assert client.get("/api/matches", params={"event": event_query}).json()["data"] == []
+
+
+def add_player_game(connection, game_id, player_id, acs):
+    connection.execute(
+        Game.__table__.insert(),
+        dict(
+            id=game_id,
+            match_id=1,
+            map="Bind",
+            team1_id=1,
+            team2_id=2,
+            team1_name="test-1",
+            team2_name="test-2",
+            team1_score=13,
+            team2_score=7,
+            num_rounds=20,
+            winner_side=1,
+            outcome_reliable=True,
+            raw={},
+        ),
+    )
+    connection.execute(
+        GamePlayer.__table__.insert(),
+        dict(
+            game_id=game_id,
+            player_id=player_id,
+            team_id=1,
+            team_side=1,
+            agent="sova",
+            team_won=True,
+            kills=21,
+            deaths=12,
+            assists=4,
+            acs=acs,
+            adr=acs / 2,
+            first_kills=3,
+            first_deaths=1,
+            stats={},
+        ),
+    )
+    connection.execute(
+        ImpactPrediction.__table__.insert(),
+        dict(
+            game_id=game_id,
+            player_id=player_id,
+            version=VERSION,
+            score=72.5,
+            percentile=80,
+            association_probability=0.7,
+            detail={},
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{}, {"q": "test"}, {"q": "test-1"}, {"page": 2, "page_size": 1}, {"page": 3, "page_size": 1}],
+)
+def test_unfiltered_player_listing_matches_live_aggregation(readiness_client, params):
+    client, connection = readiness_client
+    activate_contract_model()
+    add_player_game(connection, 3, 2, acs=301.5)
+    rebuild_player_summaries(connection, VERSION)
+    page, size = params.get("page", 1), params.get("page_size", 20)
+    total, rows = live_player_list_queries(VERSION, params.get("q"))
+    live = connection.execute(rows.offset((page - 1) * size).limit(size)).mappings().all()
+
+    response = client.get("/api/players", params=params)
+    assert response.status_code == 200
+    assert response.json()["meta"]["total"] == connection.scalar(total)
+    assert response.json()["data"] == [PlayerOut.model_validate(dict(r)).model_dump() for r in live]
+    assert len(response.json()["data"]) <= size
+
+
+def test_player_listing_orders_by_games_and_honors_page_size(readiness_client):
+    client, connection = readiness_client
+    activate_contract_model()
+    add_player_game(connection, 3, 2, acs=301.5)
+    rebuild_player_summaries(connection, VERSION)
+    listing = client.get("/api/players").json()
+    assert [row["id"] for row in listing["data"]] == [2, 1]
+    assert listing["data"][0]["games"] == 2
+    assert listing["data"][0]["acs"] == pytest.approx((1 + 301.5) / 2)
+    first = client.get("/api/players", params={"page_size": 1}).json()
+    assert [row["id"] for row in first["data"]] == [2]
+    assert first["meta"]["total"] == 2
+
+
+def test_readiness_rejects_missing_player_summaries(readiness_client):
+    client, connection = readiness_client
+    activate_contract_model()
+    ready = client.get("/ready")
+    assert ready.status_code == 200
+    assert ready.json()["data"]["counts"]["player_summary_games"] == 2
+    connection.execute(delete(PlayerSummary).where(PlayerSummary.player_id == 1))
+    assert client.get("/ready").status_code == 503
+
+
+def test_default_player_page_reads_the_rank_index_not_player_records(readiness_client):
+    _, connection = readiness_client
+    _, rows = player_list_queries(VERSION)
+    sql = str(
+        rows.limit(20).compile(dialect=connection.dialect, compile_kwargs={"literal_binds": True})
+    )
+    if connection.dialect.name == "postgresql":
+        # Tiny fixture tables are cheapest to scan; this checks the index can serve the query.
+        connection.exec_driver_sql("SET LOCAL enable_seqscan = off")
+        plan = "\n".join(connection.exec_driver_sql(f"EXPLAIN {sql}").scalars())
+    else:
+        plan = "\n".join(row[-1] for row in connection.exec_driver_sql(f"EXPLAIN QUERY PLAN {sql}"))
+    assert "ix_player_summaries_rank" in plan, plan
+    assert "game_players" not in plan and "impact_predictions" not in plan, plan
+
+
+def test_filtered_player_listing_keeps_live_aggregation():
+    total, rows = player_list_queries(VERSION, agent="jett", map_name="Ascent")
+    live_total, live_rows = live_player_list_queries(VERSION, agent="jett", map_name="Ascent")
+    assert str(total) == str(live_total) and str(rows) == str(live_rows)
+    assert "player_summaries" not in str(rows)

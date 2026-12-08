@@ -24,6 +24,7 @@ from backend.app.models import (
     RoundPrediction,
     Team,
 )
+from backend.app.repositories.analytics import rebuild_player_summaries
 from backend.app.repositories.release import verified_import_counts
 from ml.models.inference import artifact_directory, load_bundle
 from ml.preprocessing.audit import audit, load_data
@@ -47,6 +48,9 @@ def refresh_query_statistics(connection):
     if connection.dialect.name == "sqlite":
         # Fresh imports need cardinalities so summary joins choose covering indexes.
         connection.execute(text("ANALYZE"))
+    else:
+        # Rebuilt summaries are read right after activation, before autovacuum analyzes them.
+        connection.execute(text("ANALYZE player_summaries"))
 
 
 def activate_version(pointer: Path, version: str):
@@ -91,9 +95,14 @@ def import_version(version, activate=False):
         if existing is not None and existing != manifest:
             raise ValueError("An imported version already has a different artifact manifest")
         if existing is None or verified_import_counts(conn, version, report["counts"]) is None:
-            import_rows(conn, directory, version, frames, report, manifest, metrics)
+            if existing is not None:
+                # The records may be complete with only per-player summaries missing or stale.
+                rebuild_player_summaries(conn, version)
             if verified_import_counts(conn, version, report["counts"]) is None:
-                raise ValueError("Candidate import is incomplete")
+                import_rows(conn, directory, version, frames, report, manifest, metrics)
+                rebuild_player_summaries(conn, version)
+                if verified_import_counts(conn, version, report["counts"]) is None:
+                    raise ValueError("Candidate import is incomplete")
         refresh_query_statistics(conn)
     # A failed commit must leave the serving version untouched. A failure here is safe to retry.
     if activate:

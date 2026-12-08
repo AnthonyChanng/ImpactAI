@@ -101,6 +101,13 @@ same deployment throughout.
 The no-argument import command continues to import or repair the active version. Existing
 `current.json` files and versioned bundles remain compatible.
 
+Each import also rebuilds that version's rows in `player_summaries`, the precomputed per-player
+totals behind the unfiltered `GET /api/players` listing. Agent and map filters still aggregate
+live. Summaries are kept per version, so activation and rollback need no rebuild. `/ready`
+reports 503 until a version's summaries cover every player record. Migration `c4e2a9d7f1b3`
+backfills them for databases imported before the table existed, and rerunning the import
+rebuilds them without reloading records.
+
 ## API latency benchmark
 
 `make bench` runs against PostgreSQL, the source of truth for performance numbers. It requires

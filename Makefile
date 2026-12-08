@@ -25,7 +25,7 @@ bench-down:
 	$(COMPOSE) stop api db
 
 ## Capture EXPLAIN (ANALYZE, BUFFERS) for GET /api/players on the Compose PostgreSQL database.
-## Usage: make explain-players OUT=docs/perf/players_before.txt
+## Usage: make explain-players OUT=docs/perf/players_before.txt [EXPLAIN_ARGS=--compare-live]
 explain-players: bench-up
 	DATABASE_URL="postgresql+psycopg://$(DB_USER):$(DB_PASSWORD)@127.0.0.1:5432/$(DB_NAME)" \
-		$(PYTHON) -m scripts.explain_players $(if $(OUT),--output $(OUT))
+		$(PYTHON) -m scripts.explain_players $(if $(OUT),--output $(OUT)) $(EXPLAIN_ARGS)

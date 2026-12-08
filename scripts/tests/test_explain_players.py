@@ -27,3 +27,16 @@ def test_report_records_provenance_and_both_plans(tmp_path):
     assert report.count("Wall-clock execution:") == 2
     assert "== count query ==" in report and "== page query ==" in report
     assert "'v1-test'" in report  # literal SQL, so the plan can be re-run by hand
+
+
+def test_compare_live_reports_row_order_and_differences(tmp_path):
+    url = f"sqlite:///{tmp_path / 'plans.db'}"
+    engine = create_engine(url)
+    Base.metadata.create_all(engine)
+    engine.dispose()
+    output = tmp_path / "plans.txt"
+    main(["--database-url", url, "--version", "v1-test", "--compare-live", "--output", str(output)])
+    report = output.read_text()
+    assert "== served listing vs live aggregation" in report
+    assert "Rows: served 0, live 0; totals: served 0, live 0" in report
+    assert "Same player order: True" in report

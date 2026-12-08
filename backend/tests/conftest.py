@@ -25,6 +25,7 @@ from backend.app.models import (
     RoundPrediction,
     Team,
 )
+from backend.app.repositories.analytics import rebuild_player_summaries
 
 
 @pytest.fixture(scope="module")
@@ -61,6 +62,7 @@ def client(tmp_path_factory):
             rows = source.execute(select(model.__table__).where(condition)).mappings().all()
             if rows:
                 target.execute(model.__table__.insert(), [dict(r) for r in rows])
+        rebuild_player_summaries(target, version)
 
     def override():
         with Session(engine) as session:

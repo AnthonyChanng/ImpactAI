@@ -10,7 +10,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, delete, select
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateSchema, DropSchema
@@ -18,7 +18,7 @@ from sqlalchemy.schema import CreateSchema, DropSchema
 from backend.app.core.config import settings
 from backend.app.core.database import create_database_engine, get_db
 from backend.app.main import app
-from backend.app.models import ModelVersion, RoundPrediction
+from backend.app.models import ModelVersion, PlayerSummary, RoundPrediction
 from ml import train
 from ml.preprocessing.audit import FILES, STATS
 from scripts import import_data
@@ -149,6 +149,9 @@ def assert_serving(version):
         assert ready.status_code == 200, ready.text
         assert ready.json()["meta"]["model_version"] == version
         assert ready.json()["data"]["counts"]["round_predictions"] == 336
+        players = api.get("/api/players")
+        assert players.status_code == 200, players.text
+        assert players.json()["data"]
         response = api.post(
             "/api/analysis/round",
             json=dict(
@@ -192,6 +195,13 @@ def test_train_import_restart_and_rollback(tmp_path, monkeypatch, release_engine
     assert not pointer.exists()
     run_import("--version", first, "--activate")
     run_import()  # Existing no-argument workflow can repair or repeat the active import.
+    assert_serving(first)
+
+    with release_engine.begin() as db:  # A database imported before player summaries existed.
+        db.execute(delete(PlayerSummary))
+    with monkeypatch.context() as patch:
+        patch.setattr(import_data, "import_rows", lambda *args: pytest.fail("Rows were complete"))
+        run_import()
     assert_serving(first)
 
     quality_file = source / "quality_report.json"

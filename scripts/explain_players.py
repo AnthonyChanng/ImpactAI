@@ -18,7 +18,7 @@ from pathlib import Path
 from sqlalchemy import create_engine, text
 
 from backend.app.core.config import settings
-from backend.app.repositories.analytics import player_list_queries
+from backend.app.repositories.analytics import live_player_list_queries, player_list_queries
 from scripts.bench_api import git_state
 
 
@@ -48,13 +48,35 @@ def plan(connection, sql):
     return "\n".join(row[-1] for row in rows) + f"\nWall-clock execution: {elapsed:.3f} ms"
 
 
+def compare_with_live(connection, version):
+    """Check the served listing against a fresh aggregation of every player record."""
+    served_total, served_rows = player_list_queries(version)
+    live_total, live_rows = live_player_list_queries(version)
+    served = connection.execute(served_rows).mappings().all()
+    live = connection.execute(live_rows).mappings().all()
+    fields = ["games", "acs", "adr", "kills", "deaths", "score"]
+    worst = {
+        field: max((abs(a[field] - b[field]) for a, b in zip(served, live)), default=0.0)
+        for field in fields
+    }
+    same_order = [row["id"] for row in served] == [row["id"] for row in live]
+    totals = (connection.scalar(served_total), connection.scalar(live_total))
+    return [
+        "== served listing vs live aggregation (all players, listing order) ==",
+        f"Rows: served {len(served)}, live {len(live)}; totals: served {totals[0]}, live {totals[1]}",
+        f"Same player order: {same_order}",
+        "Largest absolute difference: "
+        + ", ".join(f"{field} {float(value):.3g}" for field, value in worst.items()),
+    ]
+
+
 def server_version(connection):
     if connection.dialect.name == "postgresql":
         return "PostgreSQL " + connection.scalar(text("SHOW server_version"))
     return "SQLite " + connection.scalar(text("SELECT sqlite_version()"))
 
 
-def report(engine, version, **request):
+def report(engine, version, compare=False, **request):
     git = git_state()
     with engine.connect() as connection:
         lines = [
@@ -70,6 +92,8 @@ def report(engine, version, **request):
         for name, statement in endpoint_statements(version, **request):
             sql = literal_sql(statement, connection.dialect)
             lines += ["", f"== {name} query ==", sql, "", plan(connection, sql)]
+        if compare:
+            lines += [""] + compare_with_live(connection, version)
     return "\n".join(lines) + "\n"
 
 
@@ -83,12 +107,18 @@ def main(argv=None):
     parser.add_argument("--page", type=int, default=1)
     parser.add_argument("--page-size", type=int, default=20)
     parser.add_argument("--output", type=Path, help="Write here instead of standard output")
+    parser.add_argument(
+        "--compare-live",
+        action="store_true",
+        help="Also check every served row against a fresh aggregation of all player records",
+    )
     args = parser.parse_args(argv)
     engine = create_engine(args.database_url)
     try:
         text_report = report(
             engine,
             args.version or active_version(),
+            compare=args.compare_live,
             q=args.q,
             agent=args.agent,
             map_name=args.map_name,

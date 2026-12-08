@@ -1,0 +1,241 @@
+{
+  "version": "v1-4755c6c4a49d",
+  "source_revision": "f79f87ff5c3415492c73e7560953cf3bf18aebc746e5f7ac6ba10fdd725ede72",
+  "round_features": {
+    "Map": "object",
+    "Team1_Side": "object",
+    "Phase": "object",
+    "RoundNumber": "int64",
+    "Team1_PreScore": "int64",
+    "Team2_PreScore": "int64",
+    "ScoreDiff": "int64",
+    "PreviousWin": "float64",
+    "Team1_LoadoutValue": "float64",
+    "Team2_LoadoutValue": "float64",
+    "Team1_RemainingCredits": "float64",
+    "Team2_RemainingCredits": "float64",
+    "LoadoutDiff": "float64",
+    "RemainingCreditsDiff": "float64",
+    "BuyClassDiff": "float64"
+  },
+  "round_selected": {
+    "name": "xgboost_depth5__economy_routed__2021-2024",
+    "kind": "xgboost",
+    "depth": 5,
+    "economy": "economy_routed",
+    "scope": "2021-2024"
+  },
+  "round_model_inputs": [
+    "Map",
+    "Team1_Side",
+    "Phase",
+    "RoundNumber",
+    "Team1_PreScore",
+    "Team2_PreScore",
+    "ScoreDiff",
+    "PreviousWin",
+    "Team1_LoadoutValue",
+    "Team2_LoadoutValue",
+    "Team1_RemainingCredits",
+    "Team2_RemainingCredits",
+    "LoadoutDiff",
+    "RemainingCreditsDiff",
+    "BuyClassDiff"
+  ],
+  "round_request": {
+    "endpoint": "POST /api/analysis/round",
+    "call": "ml.models.inference.probabilities(bundle['round_model'], frame, True, bundle['round_temperature']) on a one-row frame with the columns below",
+    "output": "P(Team 1 wins the round). Swapping the two teams gives one minus it.",
+    "inputs": [
+      {
+        "column": "Map",
+        "type": "string",
+        "required": true,
+        "known_values": [
+          "Abyss",
+          "Ascent",
+          "Bind",
+          "Breeze",
+          "Corrode",
+          "Fracture",
+          "Haven",
+          "Icebox",
+          "Lotus",
+          "Pearl",
+          "Split",
+          "Summit",
+          "Sunset"
+        ],
+        "note": "A map the model was not trained on is accepted and contributes nothing to the prediction."
+      },
+      {
+        "column": "RoundNumber",
+        "type": "integer",
+        "required": true,
+        "minimum": 1
+      },
+      {
+        "column": "Team1_PreScore",
+        "type": "integer",
+        "required": true,
+        "minimum": 0
+      },
+      {
+        "column": "Team2_PreScore",
+        "type": "integer",
+        "required": true,
+        "minimum": 0
+      },
+      {
+        "column": "ScoreDiff",
+        "type": "integer",
+        "required": true,
+        "derived": "Team1_PreScore - Team2_PreScore"
+      },
+      {
+        "column": "Team1_Side",
+        "type": "string",
+        "required": true,
+        "values": [
+          "attack",
+          "defend"
+        ],
+        "note": "Overtime sides are known in this dataset: teams swap every round from round 25, and round 25 is played on the sides of round 1. 'unknown' is still accepted and contributes nothing."
+      },
+      {
+        "column": "Phase",
+        "type": "string",
+        "required": true,
+        "derived": "first_half for rounds 1-12, second_half for 13-24, overtime after"
+      },
+      {
+        "column": "PreviousWin",
+        "type": "number",
+        "required": true,
+        "values": [
+          0,
+          0.5,
+          1
+        ],
+        "note": "1 if Team 1 won the previous round of the map, 0 if it lost it, 0.5 on round 1."
+      },
+      {
+        "column": "Team1_LoadoutValue",
+        "type": "number",
+        "required": false,
+        "unit": "credits",
+        "minimum": 0,
+        "note": "Buy-phase value: known once both teams have bought, before the round is played."
+      },
+      {
+        "column": "Team2_LoadoutValue",
+        "type": "number",
+        "required": false,
+        "unit": "credits",
+        "minimum": 0,
+        "note": "Buy-phase value: known once both teams have bought, before the round is played."
+      },
+      {
+        "column": "Team1_RemainingCredits",
+        "type": "number",
+        "required": false,
+        "unit": "credits",
+        "minimum": 0,
+        "note": "Buy-phase value: known once both teams have bought, before the round is played."
+      },
+      {
+        "column": "Team2_RemainingCredits",
+        "type": "number",
+        "required": false,
+        "unit": "credits",
+        "minimum": 0,
+        "note": "Buy-phase value: known once both teams have bought, before the round is played."
+      }
+    ],
+    "economy": {
+      "used_by_the_selected_model": true,
+      "rule": "Send all four economy values or none of them.",
+      "when_absent": "The fallback model predicts the round. It has the same kind and training scope and no economy input. The answer is a calibrated probability, less sharp than one made with economy.",
+      "when_only_some_are_sent": "Treated as absent: the fallback model predicts the round.",
+      "computed_by_the_model": {
+        "LoadoutDiff": "Team1_LoadoutValue - Team2_LoadoutValue",
+        "RemainingCreditsDiff": "Team1_RemainingCredits - Team2_RemainingCredits",
+        "BuyClassDiff": "buy level of Team 1 minus Team 2, where the level is 0 under 5,000 credits of loadout value, 1 from 5,000, 2 from 10,000 and 3 from 20,000"
+      },
+      "never": "Do not send 0 for a value that is not known. Zero is a real loadout value."
+    },
+    "not_inputs": {
+      "Patch": "Dropped. The dataset has no patches. A Patch column is ignored.",
+      "Season": "Not an input: the model must serve seasons it never saw."
+    },
+    "the_endpoint_today": "Sends Map, Patch, RoundNumber, both pre-scores, ScoreDiff, Team1_Side, Phase and PreviousWin, and no economy. That still returns a prediction, made as described under when_absent. It also forces Team1_Side to 'unknown' in overtime, which this model does not need."
+  },
+  "player_selected": {
+    "name": "xgboost__2023-2024",
+    "cat": [
+      "Agent",
+      "Map",
+      "LengthBand"
+    ],
+    "num": [
+      "KPR",
+      "DPR",
+      "APR",
+      "ADR",
+      "FKPR",
+      "FDPR",
+      "ClutchRate",
+      "ObjectiveRate",
+      "HS_Percent"
+    ],
+    "kind": "xgboost",
+    "scope": "2023-2024"
+  },
+  "player_primary_features": [
+    "Agent",
+    "Map",
+    "LengthBand",
+    "KPR",
+    "DPR",
+    "APR",
+    "ADR",
+    "FKPR",
+    "FDPR",
+    "ClutchRate",
+    "ObjectiveRate",
+    "HS_Percent"
+  ],
+  "player_feature_sets": {
+    "categorical": [
+      "Agent",
+      "Map",
+      "LengthBand"
+    ],
+    "numeric": [
+      "KPR",
+      "DPR",
+      "APR",
+      "ADR",
+      "FKPR",
+      "FDPR",
+      "ClutchRate",
+      "ObjectiveRate",
+      "HS_Percent"
+    ]
+  },
+  "excluded_round": [
+    "WinType_POST_ROUND",
+    "Team1_BuyClass",
+    "Team2_BuyClass"
+  ],
+  "excluded_player": [
+    "KAST_Percent",
+    "Econ",
+    "PlusMinus",
+    "FKFD_PlusMinus",
+    "Rating",
+    "PlayerID",
+    "TeamSide"
+  ],
+  "seed": 42
+}

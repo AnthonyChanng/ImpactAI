@@ -1,0 +1,169 @@
+{
+  "schema_version": "2",
+  "errors": [],
+  "warnings": [
+    "The dataset has no dates. Series are ordered by a sequence built from tournament, stage and round names, with Match ID as the tie-break",
+    "The order of two series from different regions in one league phase is not reliable",
+    "Rounds without economy: 129393 of 559386; left missing, never zero",
+    "Player rows missing a scoreboard input: 62912 of 273800; marked in their prediction records",
+    "Team IDs and names change over time; observations keep the name used in each match"
+  ],
+  "counts": {
+    "games": 27380,
+    "players": 273800,
+    "rounds": 559386
+  },
+  "series": 12757,
+  "unique_players": 15452,
+  "splits": {
+    "train": {
+      "seasons": [
+        2021,
+        2022,
+        2023,
+        2024
+      ],
+      "first_sequence": 1,
+      "last_sequence": 11637,
+      "series": 11637,
+      "games": 24526,
+      "player_rows": 245260,
+      "rounds": 498905,
+      "rounds_with_economy": 384023,
+      "team1_round_win_rate": 0.52911676571692,
+      "team1_round_win_rate_with_economy": 0.531098397752218,
+      "team1_map_win_rate": 0.5768164396966484
+    },
+    "validation": {
+      "seasons": [
+        2025
+      ],
+      "first_sequence": 11638,
+      "last_sequence": 12135,
+      "series": 498,
+      "games": 1267,
+      "player_rows": 12670,
+      "rounds": 26784,
+      "rounds_with_economy": 20677,
+      "team1_round_win_rate": 0.506981780167264,
+      "team1_round_win_rate_with_economy": 0.5090680466218503,
+      "team1_map_win_rate": 0.510655090765588
+    },
+    "test": {
+      "seasons": [
+        2026
+      ],
+      "first_sequence": 12136,
+      "last_sequence": 12757,
+      "series": 622,
+      "games": 1587,
+      "player_rows": 15870,
+      "rounds": 33697,
+      "rounds_with_economy": 25293,
+      "team1_round_win_rate": 0.4956227557349319,
+      "team1_round_win_rate_with_economy": 0.4930613213141976,
+      "team1_map_win_rate": 0.47763074984247006
+    }
+  },
+  "team1_round_win_rate": 0.5260392644792683,
+  "player_rows_missing": {
+    "ACS": 320,
+    "ADR": 3590,
+    "HS_Percent": 3506,
+    "FirstKills": 3450,
+    "FirstDeaths": 3499,
+    "Num_2Ks": 62910,
+    "Num_3Ks": 62910,
+    "Num_4Ks": 62910,
+    "Num_5Ks": 62910,
+    "OnevOne": 62910,
+    "OnevTwo": 62910,
+    "OnevThree": 62910,
+    "OnevFour": 62910,
+    "OnevFive": 62910,
+    "Plants": 62910,
+    "Defuses": 62910
+  },
+  "profiles": {
+    "rounds": {
+      "categories": {
+        "Map": {
+          "Ascent": 121363,
+          "Haven": 104573,
+          "Bind": 95043,
+          "Icebox": 74483,
+          "Split": 71821,
+          "Breeze": 35134,
+          "Fracture": 17343,
+          "Lotus": 16482,
+          "Sunset": 8107,
+          "Pearl": 6956,
+          "Abyss": 3595,
+          "Corrode": 2440,
+          "Summit": 2046
+        }
+      }
+    },
+    "players": {
+      "categories": {
+        "Map": {
+          "Ascent": 60110,
+          "Haven": 51430,
+          "Bind": 46790,
+          "Icebox": 36430,
+          "Split": 34940,
+          "Breeze": 17150,
+          "Fracture": 8320,
+          "Lotus": 7750,
+          "Sunset": 3830,
+          "Pearl": 3260,
+          "Abyss": 1690,
+          "Corrode": 1150,
+          "Summit": 950
+        },
+        "Agent": {
+          "sova": 36886,
+          "jett": 34732,
+          "omen": 24402,
+          "raze": 20284,
+          "killjoy": 19370,
+          "viper": 18090,
+          "cypher": 16102,
+          "sage": 16083,
+          "astra": 14785,
+          "skye": 13074,
+          "breach": 11628,
+          "chamber": 7835,
+          "reyna": 7829,
+          "kayo": 7440,
+          "brimstone": 6358,
+          "phoenix": 4662,
+          "neon": 3529,
+          "fade": 3516,
+          "yoru": 2243,
+          "vyse": 987,
+          "tejo": 898,
+          "waylay": 898,
+          "gekko": 790,
+          "harbor": 729,
+          "deadlock": 314,
+          "iso": 162,
+          "veto": 94,
+          "clove": 77,
+          "miks": 3
+        }
+      }
+    }
+  },
+  "source_revision": "f79f87ff5c3415492c73e7560953cf3bf18aebc746e5f7ac6ba10fdd725ede72",
+  "build_rows": {
+    "tournaments": 255,
+    "stages": 598,
+    "matches": 12757,
+    "teams": 3936,
+    "players": 15452,
+    "games": 27380,
+    "game_players": 273800,
+    "rounds": 559386
+  }
+}

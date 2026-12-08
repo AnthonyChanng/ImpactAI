@@ -56,6 +56,7 @@ from backend.app.schemas import (
     TournamentOut,
     TrendOut,
 )
+from backend.app.services.artifacts import load_serving_bundle
 from backend.app.services.coach import (
     COACH_VERSION,
     evidence_coach,
@@ -63,7 +64,7 @@ from backend.app.services.coach import (
     optional_narration,
 )
 from backend.app.services.peer_ranges import PeerRanges
-from ml.models.inference import artifact_directory, load_bundle, probabilities
+from ml.models.inference import artifact_directory, probabilities
 
 logger = logging.getLogger(__name__)
 
@@ -92,7 +93,7 @@ async def lifespan(app):
     if current.exists():
         version = json.loads(current.read_text())["version"]
         directory = artifact_directory(settings.artifact_dir, version)
-        app.state.bundle, app.state.manifest = load_bundle(directory)
+        app.state.bundle, app.state.manifest = load_serving_bundle(directory)
         app.state.version = version
         app.state.report = json.loads((directory / "metrics.json").read_text())
         app.state.audit = json.loads((directory / "audit.json").read_text())

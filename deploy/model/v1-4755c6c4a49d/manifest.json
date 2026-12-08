@@ -1,0 +1,24 @@
+{
+  "version": "v1-4755c6c4a49d",
+  "source_revision": "f79f87ff5c3415492c73e7560953cf3bf18aebc746e5f7ac6ba10fdd725ede72",
+  "selection_record_sha256": "65aefea728bcb8afb819570a9c13985807c7beedee983c53eabe716d0ec5abd3",
+  "packages": {
+    "numpy": "2.2.6",
+    "pandas": "2.3.3",
+    "scikit-learn": "1.7.2",
+    "xgboost": "3.0.5",
+    "shap": "0.49.1",
+    "joblib": "1.5.2"
+  },
+  "sha256": {
+    "metrics.json": "24351b3b3ecc9babd2ac1673124b853da5ebc38b3629f514b73c7e13179bc213",
+    "feature-schema.json": "336c75e2f81f7c1d434562b69ebd072d3f1fb6330635ce1bb9a09d5d2f901982",
+    "feature-importance.png": "f6ab4d476fab8ef14f1d0ff46e0b31dc2c9d19bc1d126a0bfc3cc1e655e5f381",
+    "audit.json": "2ebf5134501d70211aca7b51fe757927dfbef4bf8b66c31b6d671af5d8236a82",
+    "bundle.joblib": "1bfa6d0483215bf33df975e4c92286a832bfcec769a677fd35872d65e8aa80e1",
+    "player-predictions.jsonl": "778daecfaf3dac373763f850be0decf05b40e826bada4f3999f5f7bf58b8cf74",
+    "round-predictions.parquet": "1253a810b93ca60ade8fab2222eb8584dccd781f90bd429c347ed55db7bd14a8",
+    "calibration.png": "5c8608c96b82917f68445f07ac49b50633ebf1dff9df39c2877ff931aada8207"
+  },
+  "trusted_local_artifacts_only": true
+}

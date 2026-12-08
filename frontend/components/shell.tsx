@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Activity, ArrowUpRight, Bot, ChartNoAxesCombined, ChevronRight, CircleHelp, Crosshair, FlaskConical, LayoutDashboard, Menu, Swords, Users, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { hasSlowRequest, subscribeToSlowRequests } from "@/lib/api";
 
 const links = [
   {href: "/", label: "Overview", icon: LayoutDashboard},
@@ -25,6 +26,15 @@ function Navigation({current, close}: {current?: string; close?: () => void}) {
     <div className="sidebar-bottom"><div className="dataset-status"><span className="status-dot"/> VCT dataset<small>SEASONS 2021 — 2026</small></div>
       <Link className="method-link" href="/models" onClick={close}><CircleHelp size={16}/> Methodology &amp; limitations</Link></div>
   </>;
+}
+
+// One line for every page, shown while any API request has been waiting for several seconds.
+// A hosted API that went to sleep needs about a minute to start; the request keeps waiting.
+// It adds to the page's own loading state and goes away when the answer arrives.
+function WakingNotice() {
+  const slow = useSyncExternalStore(subscribeToSlowRequests, hasSlowRequest, () => false);
+  if (!slow) return null;
+  return <p className="waking-notice" role="status">The API is starting up. On the hosted demo this can take up to a minute; the page will finish loading by itself.</p>;
 }
 
 export function Shell({children}: {children: React.ReactNode}) {
@@ -50,7 +60,7 @@ export function Shell({children}: {children: React.ReactNode}) {
       <button className="mobile-toggle icon-button" type="button" aria-label="Open navigation" aria-controls="mobile-navigation" aria-expanded={open} onClick={() => {dialog.current?.showModal(); setOpen(true);}}><Menu size={20}/></button>
       <ChartNoAxesCombined size={16}/><span>Workspace</span><ChevronRight size={14}/><strong>{current?.label || "Analysis"}</strong>
     </div><Link href="/coach" className="header-coach"><Bot size={16}/> AI Coach <ArrowUpRight size={14}/></Link></header>
-      <main id="main" tabIndex={-1}>{children}</main><footer><span>ImpactAI <span className="muted">/</span> Historical performance intelligence</span><p className="data-credit">Data from the Kaggle dataset <a href="https://www.kaggle.com/datasets/ryanluong1/valorant-champion-tour-2021-2023-data" target="_blank" rel="noopener noreferrer">Valorant Champion Tour 2021-2026 Data</a>, collected from VLR.gg. A non-commercial fan project, not affiliated with or endorsed by Riot Games or VLR.gg.</p></footer>
+      <main id="main" tabIndex={-1}><WakingNotice/>{children}</main><footer><span>ImpactAI <span className="muted">/</span> Historical performance intelligence</span><p className="data-credit">Data from the Kaggle dataset <a href="https://www.kaggle.com/datasets/ryanluong1/valorant-champion-tour-2021-2023-data" target="_blank" rel="noopener noreferrer">Valorant Champion Tour 2021-2026 Data</a>, collected from VLR.gg. A non-commercial fan project, not affiliated with or endorsed by Riot Games or VLR.gg.</p></footer>
     </div>
   </div>;
 }

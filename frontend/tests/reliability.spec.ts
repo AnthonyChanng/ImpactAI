@@ -69,6 +69,37 @@ test("coaching rejects incomplete or unrelated evidence and can be retried", asy
   await expect(page.getByRole("link", {name: "Source match"})).toHaveAttribute("href", "/matches/60894?player=8419");
 });
 
+test("a slow API shows one waiting line, keeps waiting, and clears it when the data arrives", async ({page}) => {
+  await page.clock.install();
+  let release: () => void = () => {};
+  const gate = new Promise<void>(resolve => {release = resolve;});
+  // The fixture's answer to the player list is held back, as a sleeping API's would be.
+  await page.route("**/api/players?**", async route => {
+    await gate;
+    await route.continue();
+  }, {times: 1});
+  await page.goto("/players");
+  const loading = page.getByRole("status").filter({hasText: "Loading historical analysis"});
+  const notice = page.getByText("The API is starting up. On the hosted demo this can take up to a minute");
+  try {
+    await expect(loading).toBeVisible();
+    await page.clock.fastForward(3000);
+    await expect(notice).toHaveCount(0);
+    await page.clock.fastForward(1500);
+    await expect(notice).toBeVisible();
+    // It adds a line; the page's own loading state stays.
+    await expect(loading).toBeVisible();
+    // A minute later the request is still waiting, with no error.
+    await page.clock.fastForward(60000);
+    await expect(notice).toHaveCount(1);
+    await expect(page.getByRole("alert").filter({hasText: "Data is unavailable"})).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page.getByRole("link", {name: `View ${playerName}`, exact: true})).toBeVisible();
+  await expect(notice).toHaveCount(0);
+});
+
 test("a stalled coaching request times out and can be retried", async ({page}) => {
   await page.clock.install();
   let release: () => void = () => {};
@@ -85,7 +116,7 @@ test("a stalled coaching request times out and can be retried", async ({page}) =
   await page.getByRole("button", {name: "Analyze performance"}).click();
   await request;
   try {
-    await page.clock.fastForward(16000);
+    await page.clock.fastForward(91000);
     await expect(page.getByRole("alert").filter({hasText: "Data is unavailable"})).toContainText("Request timed out. Please retry.");
   } finally {
     release();

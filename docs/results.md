@@ -2264,3 +2264,198 @@ called the round model without the economy it was trained on while reporting
      the limit was never hit.
    - It would be wrong with a second worker, a second model loaded, a much longer run that
      leaks, or another architecture. And the importer does not fit: it peaks near 1.2 GB.
+
+## Rebuild stage 3b: the frontend on the VCT API (2026-12-08)
+
+This stage has few numbers. The result is what was checked, what was looked at on real data,
+and what is still wrong.
+
+### Result
+
+Every page renders the stage 3a API with no date, event or patch anywhere in the app code or
+on screen.
+
+| Check | Result |
+|---|---|
+| `npm run lint` | Passes |
+| `npm run typecheck` | Passes |
+| `npm run build` | Passes; 9 routes |
+| `npm run test:e2e` | 76 passed: 38 tests, each on the desktop and the mobile project. Run as `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` with the installed Chrome 158.0.8127.108. Playwright's own Chromium is not installed on this machine, so the plain command was not run to completion here |
+| `pytest -q -m 'not dataset' --ignore=scripts/tests/test_model_release.py` | 477 passed, 33 deselected, on SQLite |
+| `pytest -q scripts/tests/test_model_release.py` | 1 passed, on SQLite |
+| `ruff check`, `ruff format --check` | Pass |
+| `docker compose config --quiet`, `docker compose build` | Pass. The stack was not started |
+
+The only Python change is in `scripts/api_footprint.py`, so the two pytest commands were not
+repeated on PostgreSQL.
+
+#### Pages loaded on real data
+
+One PostgreSQL 17 container held build `f79f87ff5c34` with `v1-4755c6c4a49d` active. The API
+ran natively on port 8123 and a production build of the frontend on port 3100. Eighteen page
+states were loaded at 1440×900 and at iPhone 13 size, 36 loads, each waited to network idle.
+
+| Page | Looked for | Seen |
+|---|---|---|
+| `/` | Six season bars, counts from the API | 27,380 maps in 6 seasons; bars 13,944 / 8,651 / 830 / 1,101 / 1,267 / 1,587 |
+| `/players`, `/players?season=2026` | Season filter, no error panel | Both render |
+| `/players/9801` (572 maps) | Trend in order of play | Axis labelled 380 to 572, under "Latest 200 maps, oldest to newest" |
+| `/players/64849` (no ACS or ADR on any map) | Dash, not 0 | "—" for average ACS and ADR; "Not scored for this map: damage, objectives, and clutches" |
+| `/players/31753?game=278612` (2026, agent and map newer than training) | The one-line notice | "…this map’s scoreboard has no clutches or plants and defuses; the agent is newer than the seasons the model was trained on; the map is newer…" |
+| `/matches`, `/matches?season=2025&tournament_id=2380` | Tournament, season, stage and round name per row; filters from the URL | Render; 27,380 results unfiltered |
+| `/matches/207219` (48 rounds, economy in regulation only) | Buys on round 3; a real side and no buy on round 27 | Round 3: "Full buy" against "Semi-buy" with loadout and credits. Round 27: side "Attack", no buy shown |
+| `/matches/278662` (32 rounds, no economy at all) | Nothing where the buy would be | Four facts, no buy, side shown |
+| `/matches/16453?player=175` (2021, four parts missing) | Parts named, two meters | "Not scored for this map: openings, damage, objectives, and clutches"; two meters; dashes in the scoreboard and the peer table |
+| `/agents` | Dashes and chart with gaps left out | Renders |
+| `/models`, both tabs | Seasons and counts from the response | Training 2021–2024, validation 2025, test 2026; "8,404 of 33,697 test rounds" scored without economy |
+| `/coach` for players 64849 and 9801, report requested | Missing parts named; history grouped by season and tournament | "3 parts" not assessed, with three evidence cards, for 64849; a report for 9801. The grouped list is closed in a screenshot, so the grouping itself is checked by the fixture test only |
+
+Across the 36 loads: no failed request, no response of 400 or above to a request the pages
+made, no page error, no horizontal overflow, and no error panel. One console error, on the
+first load of the desktop session: a resource answered 404. `/favicon.ico` answers 404, because
+the app has no icon file, and no request made by a page did. The API log for the session has
+no 5xx.
+
+### Setup
+
+| Item | Value |
+|---|---|
+| Commits | `fc0fcb6` (app), `c3470c6` (tests and fixtures), `785b235` (fixes from the real data), `141c9c2` (footprint path), `038aab3` (Compose, `.env.example`, Makefile), `dbc1368` (one chart label). The screenshots were taken from the tree that became `785b235`; the four npm checks were run again at `dbc1368` |
+| Machine | Apple M2, 8 GiB, macOS 27.0 |
+| Versions | Node 22.11.0, Next.js 16.4.6, React 19.3.1, Recharts 3.10.1, Playwright 1.64.1, TypeScript 5.9.3 |
+| Browser tests | Fixture API on port 18001 (`frontend/tests/fixture-server.mjs`), `next dev` on port 3100 |
+| Real stack | `postgres:17` on port 55432; observations imported in 58.8 s; model imported and activated with a scratch `ARTIFACT_DIR`; `uvicorn` on 8123; `BACKEND_URL=http://127.0.0.1:8123 npm run build`, then `PORT=3100 npm run start` |
+| Screenshots | 36 full-page images, kept outside the repository and not committed |
+
+The container, its volume and the scratch model directory were removed afterwards.
+`ml/artifacts/current.json` and the Compose database were not touched.
+
+### Still wrong or unfinished
+
+- **The live-data mode of the browser tests does not work.** `E2E_DATASET=1` uses game IDs
+  60894 and 60895 from the old dataset; neither exists in the VCT build. Its two overview
+  counts were updated to 27,380 and 15,452, but the mode was not run.
+- **Buys are shown for the selected round only**, in the round inspector, and in the hover title
+  of each round button. The row of round buttons itself does not mark them.
+- **The coach page names missing parts three times**: in the API's assessment, in the page's
+  "Not assessed" figure, and in the API's limitations.
+- **Model candidates are printed by their identifiers**, so the models page reads "economy nan"
+  where the candidate treats missing economy as missing. The limitations list prints the API's
+  sentences as they come, with counts such as "129393 of 559386" unformatted.
+- **The tournament filter is one list**: 255 options when no season is chosen.
+- **No icon file**, hence the 404 above.
+- **On a phone the scoreboard scrolls sideways inside its card**, as before; first kills and the
+  index are off screen until it is scrolled.
+- **Peer ranges are unavailable for every map** of this build. The page shows the API's reason.
+- **`Settings.data_dir` is still declared** in `backend/app/core/config.py` and read by nothing.
+  No backend file changed in this stage.
+- **The Compose stack has not been started** with its new mounts or on VCT data.
+- **Chart tooltips were checked on fixtures at desktop size only.**
+- **One label changed after the screenshots.** The estimate chart called the model's flag for an
+  absent input "missingindicator FKPR"; it now reads "FKPR missing". The saved images of match
+  16453 still show the old label, and the new one was checked on fixtures only.
+
+### Reproduce
+
+```bash
+cd frontend && npm ci
+npm run lint && npm run typecheck && npm run build
+npx playwright install chromium && npm run test:e2e   # or PLAYWRIGHT_CHANNEL=chrome npm run test:e2e
+```
+
+For the real stack, follow "Setup" in the [development guide](development.md) with a throwaway
+database, then build the frontend with `BACKEND_URL` set to the API's address and start it on a
+free port.
+
+### What changed and why
+
+**Problem.** After stage 3a the API spoke seasons, tournaments and order of play, and returned
+null where the dataset has nothing. The frontend still asked for dates and events, which the
+API rejects, read a patch that is not there, and formatted every statistic as a number.
+
+**What was added.**
+- [`frontend/types/api.ts`](../frontend/types/api.ts) rewritten from
+  [`backend/app/schemas`](../backend/app/schemas/__init__.py), nullable fields included.
+- [`frontend/lib/format.ts`](../frontend/lib/format.ts): `number` and `percent` return a dash
+  for a missing value; `date` is gone.
+- Maps per season on the home page
+  ([`season-activity.tsx`](../frontend/components/season-activity.tsx)); season, tournament and
+  search filters in the URL ([`matches/page.tsx`](../frontend/app/matches/page.tsx)); buys in
+  the round inspector ([`round-review.tsx`](../frontend/components/round-review.tsx)); the
+  wording for unscored parts and thinner estimates
+  ([`impact.tsx`](../frontend/components/impact.tsx)); the data credit in the footer
+  ([`shell.tsx`](../frontend/components/shell.tsx)).
+- [`frontend/tests/dataset.spec.ts`](../frontend/tests/dataset.spec.ts), nine tests, and a
+  fixture API that carries the dataset's gaps.
+- Compose mounts, `.env.example` and the Makefile brought in line with what the API reads.
+
+**Decisions and alternatives.**
+- **The formatter takes the null, not each page.**
+  - `number(value)` accepts `number | null` and prints "—". A page cannot forget the check,
+    and TypeScript refuses arithmetic on the raw field.
+  - The alternative was `value ?? 0` at each use. It is shorter and it is the bug this stage
+    exists to prevent: a player with no recorded damage would show 0 ADR.
+  - It would be the wrong choice if a caller needed to tell "missing" from "not a number";
+    none does.
+- **Only filters in use are sent.**
+  - The old page sent `map=&event=` on every request. The API now answers 422 to a parameter
+    it does not know, so an empty leftover would break the list.
+  - The fixture API rejects `event`, `date_from` and `date_to` the same way, so a page that
+    still sends one fails its test.
+- **The trend is numbered by the map's place in the player's history.**
+  - The API returns the latest 200 maps in order of play. The page numbers them from
+    `maps played − points + 1`, so the last maps of a 572-map career are numbered up to 572,
+    and the tooltip names the season, tournament, map and agent.
+  - `map_sequence` is not shown. It is a position among all maps of the dataset and means
+    nothing to a reader.
+  - This rests on the player's map count and the trend counting the same maps. If they ever
+    differ, the numbers shift; the order stays right.
+- **The validation comparison is a table.**
+  - On real data the bar chart of the best eight of 19 candidates had long names that
+    overlapped, and bars from 0.633 to 0.640 that looked equal. The table shows the same eight
+    and each one's distance from the best.
+- **Compose mounts the model directory read-only.**
+  - The API reads `ml/artifacts` and never writes it; the importer writes `current.json` and
+    runs on the host. Read-only says so. It is wrong if someone runs the importer inside the
+    container with `--activate`; that is not a documented flow.
+
+**What can fail.**
+- **The fixture drifts from the API.** The types and the fixture are both written by hand from
+  the schemas. Nothing generates them, so a new field can be right in one and wrong in the
+  other. Loading the real stack is the only check, and it is manual.
+- **A class name collision.** The first real load showed tournament and stage side by side:
+  the new class name already had a rule in `globals.css` from an older design. All 76 tests
+  passed with it, because they assert text, not layout. The class was renamed.
+- **A split the page has no word for.** The season caption knows train, validation and test. A
+  new split name is left out of the caption, not shown wrongly.
+- **API wording.** The coach page prints the API's assessment and limitations as they come. A
+  change of wording there changes the page with no frontend change.
+
+**Interview questions you should be able to answer**
+
+1. *Why is a missing statistic a dash and not 0, and how is that enforced?*
+   - 0 is a real value: a player can deal no damage. Null means the scoreboard has no such
+     column for that map, which is true of 3,590 player records for ADR in this build.
+   - It is enforced in two places. The type is `number | null`, so `p.adr / rounds` does not
+     compile. The formatter prints "—" for null, so no page chooses.
+   - Averages and charts leave the gap out: the agents chart drops an agent with no recorded
+     damage, and the index is made from the parts that exist, with the missing ones named.
+   - What is not enforced: a new nullable field added to the API but typed `number` here would
+     print "NaN" or crash. Only the real-stack check would show it.
+2. *The browser tests run against a fixture. How do you know the pages work on the real API?*
+   - The fixture follows the response schemas and has the dataset's gaps on purpose: a player
+     with four parts missing, an unseen agent, an overtime map with two rounds without
+     economy, an agent with no damage. It also rejects the removed filters with 422.
+   - Then the real stack was loaded once: 18 page states at two sizes, with console errors,
+     failed requests and status codes recorded. It found five problems the fixtures did not,
+     among them the class collision and the unreadable chart.
+   - The honest limit is that this second step is manual and was done once. A contract test
+     generated from the API's OpenAPI document would close the gap; it does not exist.
+3. *The dataset has no dates. What replaced "performance over time"?*
+   - Order of play. Stage 2 built a sequence from tournament, stage and round names, with the
+     match ID as tie-break, and the API returns a player's maps in that order.
+   - The chart's x axis is the map's place in the player's own history and the tooltip gives
+     the season and tournament. Lists show tournament, stage and round name where the date
+     was, and filters use season and tournament.
+   - The limit is stated on the models page: the order of two series from different regions in
+     the same league phase is not reliable, so two neighbouring points may be swapped.

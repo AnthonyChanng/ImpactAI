@@ -138,7 +138,7 @@ deployment uses.
   [`scripts/tests/test_bench_api.py`](../scripts/tests/test_bench_api.py).
 - The endpoint list, [`bench/endpoints.toml`](../bench/endpoints.toml).
 - The `make bench` / `bench-up` / `bench-down` targets in the [`Makefile`](../Makefile).
-- A usage section in [`development.md`](development.md#api-latency-benchmark).
+- A usage section in [`development.md`](development.md#api-latency-and-footprint).
 - The two raw results under `bench/results/`.
 
 No application code changed.

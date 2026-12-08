@@ -2,6 +2,29 @@
 
 [Back to the project](../README.md) · [API reference](api.md) · [Research guide](research.md)
 
+## Rebuild in progress: the VCT 2021–2026 dataset
+
+The database schema at head holds the VCT dataset, not the one the rest of this guide describes.
+Stage 2 of the rebuild is done: the data can be built and imported. Training (stage 4) and the
+API and frontend (stage 3) still expect the old dataset, so **the quick start below does not
+work at head**. See the stage 2 entry in the [results log](results.md) for what fails.
+
+What works now, from the repo root, with the Kaggle dataset unpacked in `data/vct/`:
+
+```bash
+python -I -m scripts.build_vct data/vct --output data/normalized --report docs/vct-build-report.json
+alembic upgrade head            # needs a new, empty database
+python -m scripts.import_data --observations data/normalized
+```
+
+- The build writes eight CSVs and `quality_report.json` to `data/normalized/` (git-ignored).
+- The migration refuses a database that already holds matches, players or rounds. Rows of one
+  dataset cannot be given the other's columns.
+- Importing the same build again changes nothing. A database holds one build; another build is
+  refused.
+- `python -m scripts.import_data --version ...` needs a model trained on the imported build.
+  None exists until stage 4.
+
 ## Quick start with Docker Compose
 
 Install Docker with a running daemon and Python 3 (only needed to extract the provided archive).

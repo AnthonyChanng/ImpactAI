@@ -603,3 +603,433 @@ The active model is unchanged.
      a post-round value.
    - The evidence comes from training data only, and it remains indirect. That is why the active
      model still excludes the field and only the baseline uses it.
+
+---
+
+## Rebuild stage 2: the VCT 2021–2026 dataset, built and imported (2026-12-08)
+
+**The M1, M2 and M3 numbers above describe the old dataset** (13,228 maps played between July 2020
+and January 2022). They will be replaced when the API (stage 3) and the models (stage 4) run on
+the dataset described here. Until then the app does not run at this commit; see
+[Not working until stages 3 and 4](#not-working-until-stages-3-and-4).
+
+### Result
+
+A build step turns the Kaggle "Valorant Champion Tour 2021-2026 Data" CSVs into eight normalized
+tables, and the importer loads them into PostgreSQL. The audit behind the choices is in
+[data-audit-vct.md](data-audit-vct.md). Rows in PostgreSQL after the import, per season:
+
+| Season | Split | Tournaments | Stages | Series | Maps | Player rows | Rounds | Players in the season |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 2021 | train | 142 | 327 | 7,057 | 13,944 | 139,440 | 281,570 | 11,051 |
+| 2022 | train | 58 | 164 | 3,815 | 8,651 | 86,510 | 176,249 | 7,517 |
+| 2023 | train | 10 | 17 | 331 | 830 | 8,300 | 17,757 | 284 |
+| 2024 | train | 15 | 34 | 434 | 1,101 | 11,010 | 23,329 | 260 |
+| 2025 | validation | 15 | 26 | 498 | 1,267 | 12,670 | 26,784 | 313 |
+| 2026 | test | 15 | 30 | 622 | 1,587 | 15,870 | 33,697 | 385 |
+| **All** | | **255** | **598** | **12,757** | **27,380** | **273,800** | **559,386** | |
+
+The `teams` table has 3,936 rows and `players` has 15,452. All eight tables together have
+893,564 rows.
+
+- **Kept:** 27,380 of 28,166 maps (97.21%) and 12,757 of 12,952 series (98.49%). The 786 excluded
+  maps are counted by cause below. This is 2.07 times the old dataset's 13,228 maps.
+- **Order without dates.** Every series has a `sequence` from 1 to 12,757 and every map one from
+  1 to 27,380. On the 2,027 series of 2021 that have a date in the old dataset, the key puts 14 of
+  3,237 pairs of a team's consecutive series the wrong way round (0.43%). Match ID alone gets 155
+  wrong (4.79%).
+- **Economy:** 429,993 of 559,386 rounds (76.87%) have loadout values and credits. The rest are
+  NULL, never zero.
+- **Import:** 49.8 s for a new database (median of 3 runs, 43.6 to 57.9 s). Importing the same
+  build again takes 4.9 s (3.7 to 5.1 s) and writes nothing. The database is 293 MB.
+- **Deterministic:** a fresh build reproduced the committed report exactly, including the
+  revision hash `f79f87ff5c34`.
+
+### Setup
+
+| Item | Value |
+|---|---|
+| Build | `python -I -m scripts.build_vct data/vct --output data/normalized --report docs/vct-build-report.json` (18.3 s) |
+| Order check | `python -I -m scripts.check_vct_order data/vct --current data/source` |
+| Import | `alembic upgrade head`, then `python -m scripts.import_data --observations data/normalized` |
+| Code | Order key `a729947`, build `21bbd7a`, schema and importer `8026a88` |
+| Date | 2026-12-08 |
+| Machine | Apple M2, 8 GiB RAM, macOS 27.0; Python 3.12.11, pandas 2.3.3, SQLAlchemy 2.0.43, Alembic 1.16.5, psycopg 3.2.10 |
+| Database | **PostgreSQL 17.11** (Debian 17.11-1.pgdg13+2), `postgres:17` image in a throwaway container on `127.0.0.1:55432`, Docker Engine 29.8.0, `--shm-size 256m`, default settings. Each timed run used a new, empty database. The container was removed afterwards. It was not the Compose `db` service |
+| Data | 48 source files, 8 per season. The SHA-256 of each is in the report under `source_files`. No CSV is committed |
+| Build output | Revision `f79f87ff5c3415492c73e7560953cf3bf18aebc746e5f7ac6ba10fdd725ede72`; 57 MB in `data/normalized/` (git-ignored) |
+| Outputs | [`vct-build-report.json`](vct-build-report.json), [`vct-order-check.json`](vct-order-check.json) |
+
+### Evidence
+
+#### Maps kept and excluded
+
+A map is excluded by the first check it fails, in the order of the table, so each excluded map
+is counted once.
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | All |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Map rows in the source file | 14,503 | 8,884 | 830 | 1,104 | 1,277 | 1,588 | 28,186 |
+| Exact duplicate rows dropped | 16 | 4 | 0 | 0 | 0 | 0 | 20 |
+| Maps | 14,487 | 8,880 | 830 | 1,104 | 1,277 | 1,588 | 28,166 |
+| **Kept** | 13,944 | 8,651 | 830 | 1,101 | 1,267 | 1,587 | **27,380** |
+| **Excluded** | 543 | 229 | 0 | 3 | 10 | 1 | **786** |
+| No map name | 20 | 20 | 0 | 0 | 0 | 0 | 40 |
+| Showmatch | 0 | 0 | 0 | 0 | 5 | 0 | 5 |
+| The same series and map occurs more than once | 11 | 0 | 0 | 0 | 0 | 0 | 11 |
+| No single Game ID in the season's ID file | 14 | 4 | 0 | 0 | 1 | 0 | 19 |
+| Final score is not a finished map | 16 | 12 | 0 | 0 | 0 | 0 | 28 |
+| No round rows | 42 | 18 | 0 | 0 | 1 | 0 | 61 |
+| Round winners do not rebuild the final score | 58 | 29 | 0 | 0 | 1 | 0 | 88 |
+| No round tells the sides | 152 | 89 | 0 | 3 | 1 | 1 | 246 |
+| Rounds disagree about the sides | 4 | 1 | 0 | 0 | 1 | 0 | 6 |
+| No scoreboard | 3 | 0 | 0 | 0 | 0 | 0 | 3 |
+| Scoreboard is not ten players, five a side | 222 | 56 | 0 | 0 | 0 | 0 | 278 |
+| A player has no kills, deaths or assists | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+
+Four more checks excluded nothing in any season: an unknown win method, a player without exactly
+one agent, a title that does not name the two teams, and two names sharing one player ID.
+
+A finished map is 13 rounds against 11 or fewer, or an overtime score won by two.
+
+**Series.** The ID files list 12,952 series (7,225 / 3,842 / 331 / 434 / 498 / 622). 12,757 kept
+at least one map (7,057 / 3,815 / 331 / 434 / 498 / 622). 195 lost every map. 401 kept series are
+missing at least one map that was played (239 / 154 / 0 / 3 / 4 / 1). Their remaining maps keep
+their original map numbers, so the gap is visible.
+
+#### Sides
+
+The half-score columns are mislabelled (audit, question 4), so they are not used. A round's win
+method names the winner's side: a spike detonation is an attacking win, a defuse or a time-out
+is a defending win, and an elimination says nothing. One such round in regulation fixes which
+side each team started on. Teams swap after round 12. In overtime they swap every round, and
+round 25 is played on the starting sides.
+
+- Among kept maps, 163,675 of 549,340 regulation rounds name a side.
+- All such rounds in a map must agree. 6 maps were excluded because they did not, and 246 because
+  no round names a side.
+- The overtime rule is checked, not assumed. 2,713 of the 10,046 overtime rounds in kept maps
+  name a side, in 1,625 maps. All 2,713 match the rule; a map with one that did not would be
+  among the 6 excluded.
+- Attackers win 49.65% of all kept rounds.
+
+#### Economy
+
+Economy comes from a separate file per season. A map uses it only if the file agrees with the
+win-method file on who won each round, and it covers every round, or exactly rounds 1 to 24 of a
+map that went to overtime. A round gets all six values (loadout value, remaining credits and buy
+class, for both teams) or none.
+
+| | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | All |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Maps with economy | 8,652 | 8,643 | 771 | 813 | 998 | 1,215 | 21,092 |
+| of those, regulation rounds only | 0 | 0 | 96 | 78 | 120 | 125 | 419 |
+| Maps with no economy rows | 5,292 | 7 | 59 | 288 | 269 | 372 | 6,287 |
+| Maps whose economy disagrees on winners | 0 | 1 | 0 | 0 | 0 | 0 | 1 |
+| **Rounds with economy** | 175,119 | 175,891 | 16,093 | 16,920 | 20,677 | 25,293 | **429,993** |
+| **Rounds without** | 106,451 | 358 | 1,664 | 6,409 | 6,107 | 8,404 | **129,393** |
+| because the map has none | 106,335 | 172 | 1,241 | 6,104 | 5,639 | 7,868 | 127,359 |
+| because the file stops before overtime | 0 | 0 | 412 | 304 | 464 | 536 | 1,716 |
+| because the file has 0 for a team's loadout and credits | 116 | 186 | 11 | 1 | 4 | 0 | 318 |
+| Share of rounds with economy | 62.2% | 99.8% | 90.6% | 72.5% | 77.2% | 75.1% | 76.9% |
+
+**Buy class.** The file's own label changes meaning between seasons: 2021–2022 use four value
+bands, and 2023–2026 use "Pistol", "Eco", "Half Buy" and "Full Buy" with different limits. The
+build recomputes one class from the loadout value in every season: eco under 5,000, semi-eco
+from 5,000, semi-buy from 10,000, full-buy from 20,000.
+
+- In 2021 the recomputed class equals the file's label for 349,568 of 350,238 team-rounds, and
+  in 2022 for 350,546 of 351,782. All of the other 670 and 1,236 have a loadout value exactly on
+  a band edge.
+- In all 42,130 pistol rounds (rounds 1 and 13) with economy, both teams are `eco`.
+- The largest loadout value is 36,200 and the largest remaining credits 45,000.
+
+#### Scoreboard statistics
+
+A kept map has ten players, five a side, each with one agent and with kills, deaths and assists.
+Combat score, damage and first kills are missing for whole maps, mostly in the China league, and
+stay NULL:
+
+| Player rows without | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | All |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Combat score (ACS) | 120 | 20 | 90 | 0 | 10 | 80 | 320 |
+| Damage per round (ADR) | 150 | 30 | 590 | 1,410 | 930 | 480 | 3,590 |
+| First kills | 120 | 20 | 580 | 1,410 | 920 | 400 | 3,450 |
+| First deaths | 150 | 30 | 590 | 1,410 | 919 | 400 | 3,499 |
+| Maps where all ten have all of them | 13,929 | 8,648 | 771 | 960 | 1,174 | 1,539 | 27,021 |
+
+#### Players and teams
+
+The match files name players and teams; only the ID files carry IDs.
+
+- A name gets the ID its own season's ID file gives it. This covers every name in 2022–2026 but
+  one, and 10,662 of 11,051 names in 2021.
+- 39 names in 2021 take the single ID that other seasons give the name.
+- 350 names in 2021 and 1 in 2022 have no usable ID. They get a generated ID, at or above
+  1,000,000,000, derived from the name. The `players` table has 351 such rows (2.27%), with a
+  NULL `source_id`, on 998 scoreboard rows in 436 maps. One team name has a generated ID.
+- Team names come from the match title. The team columns rename a team in 66 / 30 / 66 / 99 maps
+  of 2023–2026.
+- 217 names carry more than one source ID, always in different seasons, and stay separate
+  players (8,816 scoreboard rows). 13 IDs carry more than one name and stay one player, shown
+  under the latest name.
+
+#### Order key
+
+Per season, each name rule becomes a constraint "every series of group A is played before every
+series of group B". The order satisfies every constraint and otherwise follows Match ID. Seasons
+follow each other: 2021 has sequence 1 to 7,057, 2022 from 7,058, 2023 from 10,873, 2024 from
+11,204, 2025 from 11,638 and 2026 from 12,136 to 12,757. Maps of a series are ordered by Game ID.
+No season's rules contradicted each other.
+
+How often a name could not be read, and what decided instead. The rows overlap:
+
+| Series | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 | All |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ordered (every series in the ID file) | 7,225 | 3,842 | 331 | 434 | 498 | 622 | 12,952 |
+| Round name gives a place in the bracket | 6,187 | 3,551 | 297 | 406 | 498 | 572 | 11,511 |
+| Round name gives none: Match ID orders it inside its stage | 1,038 | 291 | 34 | 28 | 0 | 50 | 1,441 |
+| Stage name unread in a tournament with several stages: Match ID orders it among them | 208 | 120 | 0 | 0 | 0 | 0 | 328 |
+| Tournament name unread: Match ID places the tournament in the season | 617 | 463 | 297 | 40 | 40 | 48 | 1,505 |
+| No name rule applies at all: Match ID alone | 36 | 5 | 0 | 0 | 0 | 0 | 41 |
+| Place differs from plain Match ID order | 5,787 | 1,379 | 37 | 252 | 78 | 94 | 7,627 |
+| League series held back to the start of its phase | 0 | 0 | 0 | 123 | 164 | 187 | 474 |
+
+So Match ID alone decides 41 series (0.3%). It is the tie-break inside a stage for 1,441 (11.1%),
+and it places the whole tournament for 1,505 (11.6%). Of the 1,441, 1,423 are kept series.
+
+Checked against the dates the old dataset has for 2,027 of the 7,225 series of 2021. "Wrong" is a
+pair of series the order puts the other way round from their dates:
+
+| Pairs of dated series | Pairs | Match ID alone | + round names | + stage names | + tournament names (the key) |
+|---|---:|---:|---:|---:|---:|
+| All | 2,051,495 | 77,102 (3.76%) | 77,408 (3.77%) | 61,377 (2.99%) | 53,729 (2.62%) |
+| In one tournament | 24,222 | 2,733 (11.28%) | 2,166 (8.94%) | 1,066 (4.40%) | 1,066 (4.40%) |
+| Sharing a team | 28,056 | 473 (1.69%) | 397 (1.42%) | 180 (0.64%) | 41 (0.15%) |
+| One team's consecutive series | 3,237 | 155 (4.79%) | 102 (3.15%) | 39 (1.20%) | 14 (0.43%) |
+
+Each kind of rule against the same dates:
+
+| Rule | Rules in 2021 | Dated pairs they order | Dates disagree | Match ID disagrees |
+|---|---:|---:|---:|---:|
+| Tournament before tournament | 623 | 196,111 | 12 | 1,755 |
+| Stage before stage | 267 | 11,432 | 0 | 1,075 |
+| Bracket round before the next round | 1,008 | 4,539 | 10 | 285 |
+| Upper-bracket round before the lower-bracket round it feeds | 164 | 266 | 3 | 20 |
+
+#### Import
+
+| Run | Database | Importer's timer | Wall clock |
+|---|---|---:|---:|
+| 1 | new, empty | 57.9 s | 59.0 s |
+| 2 | new, empty | 43.6 s | 45.0 s |
+| 3 | new, empty | 49.8 s | 51.2 s |
+| Repeat of each | already imported | prints "Observations already imported" | 5.1, 4.9, 3.7 s |
+
+- The timer includes reading the CSVs and checking them against the report's hashes.
+- **Size:** 307,345,075 bytes (293 MB) straight after the import, the same in runs 2 and 3.
+  Run 1's database was 307,418,803 bytes after a repeat import and the read queries below.
+  The table sizes are from run 1.
+
+| Table | Total | Rows only | Note |
+|---|---:|---:|---|
+| `game_players` | 210 MB | 164 MB | Indexes are 46 MB, of which `ix_game_players_summary` is 32 MB |
+| `rounds` | 65 MB | 52 MB | Primary key 13 MB |
+| `games` | 5,448 kB | 3,328 kB | |
+| `matches` | 2,152 kB | 1,008 kB | |
+| `players` | 1,624 kB | 696 kB | |
+
+- **Counts:** the importer compares the count of every table with the report before it commits.
+  `dataset_revisions` holds the revision and the eight counts.
+- **Content:** 24 sums and counts over the kills, deaths, assists, combat score, damage, first
+  kills, loadout values, credits, sides, buy classes, scores and sequences are the same in
+  PostgreSQL and in the CSVs. The `stats` JSON agrees with the `kills` column on all 273,800 rows.
+- **Order:** `matches.sequence` is 1 to 12,757 and `games.sequence` 1 to 27,380, with no repeats.
+- **Shape:** `matches` has no `date`, `patch` or `event` column. 27 rounds keep a loadout value of
+  0 because the team's remaining credits are not 0 (at least 500).
+
+#### Tests
+
+- 89 new tests: 51 for the order key, 20 for the build, 3 for the two commands, 15 for the
+  importer. They run on a small artificial dataset written by `ml/tests/vct_dataset.py`.
+- Fast suite on SQLite: 320 passed, 4 expected failures, 27 deselected.
+- CI's two commands on PostgreSQL 17.11: 320 passed and 3 expected failures, then 1 expected
+  failure.
+- The 4 expected failures are strict, so each fails the suite once its stage fixes it. They are
+  listed in the next section.
+
+### Not working until stages 3 and 4
+
+The schema changed in place, and the API and training code were left alone on purpose.
+
+**API (stage 3).** `backend.app.main` still imports and starts. These fail when called:
+- `GET /api/overview` reads `Match.date` for its trend and its coverage dates
+  ([`main.py`](../backend/app/main.py) lines 209 and 235–236).
+- `GET /api/matches` filters on `Match.event` and `Match.date` and orders by `Match.date`
+  (lines 264–280).
+- `GET /api/players/{id}/trends` formats `Match.date` (line 461).
+- Every endpoint that returns a game goes through `game_out` in
+  [`analytics.py`](../backend/app/repositories/analytics.py), which reads `date`, `event` and
+  `patch`. `impact_rows` orders by `Match.date` and `earlier_performances` compares it, so the
+  player history, impact, peer-range and coach endpoints fail too.
+- [`schemas/__init__.py`](../backend/app/schemas/__init__.py): `GameOut` requires `date` and
+  `event`, and `PlayerOut.acs` and `adr` are required numbers but can now be NULL.
+- [`peer_ranges.py`](../backend/app/services/peer_ranges.py) matches research rows on a game's
+  patch.
+- `GET /api/matches/{id}/rounds` reads no removed column, but it still reports
+  `unknown_overtime_side`, which is no longer true.
+- `/ready` stays 503 until a model trained on this build is imported.
+
+**Tests.**
+- Stage 3, expected failures: `test_event_search_interprets_sql_wildcards_as_literal_text`,
+  `test_coach_history_excludes_future_other_agent_and_same_series_and_upgrades_cache`,
+  `test_peer_range_endpoint_is_optional_and_checks_performance_exists`.
+- Stage 4, expected failure: the train-to-import test in `scripts/tests/test_model_release.py`.
+- The 20 `dataset`-marked tests in `backend/tests/test_api.py` error on a local SQLite file
+  built from the old dataset (`no such column: games.sequence`). CI does not run them.
+
+**Models (stage 4).** `ml/train.py` and `ml/preprocessing/audit.py` still read the old three
+files in `data/source`. They run, but their artifacts name `source_hashes`, not a build
+revision, so the importer refuses them. No model is trained on this build yet, so no predictions
+or player totals exist for it.
+
+**Frontend (stage 3).** Not changed and not run. Its tests use a fixture server, so the schema
+change does not reach them. Pages and components that show a date, an event or a patch will need
+the season, tournament and stage in their place.
+
+**Operations.** The migration refuses a database that holds observations, so an existing database
+cannot be upgraded in place. Use a new, empty one. [development.md](development.md) still
+describes the old flow below its note.
+
+### Limits
+
+- **The order is not a clock.** `sequence` says which series came first. It cannot give days of
+  rest, or say that two series were played on the same day.
+- **The check against dates is in-sample.** The rules were written while looking at the 2021
+  dates. No dates exist for 2022–2026, so the key is unverified there.
+- **Regions inside a league phase are not ordered reliably in 2024–2026.** The four regional
+  leagues of a phase run at the same time, and their pages were created in blocks. A feature must
+  not depend on the order of two series from different regions in one phase.
+- **2023 tournaments are placed by Match ID.** 297 of its 331 series are in tournaments whose
+  name no rule reads.
+- **883 kept maps have exactly one regulation round that names a side.** One wrong win method
+  there would flip the sides of the whole map. Only 6 maps anywhere have rounds that disagree.
+- **Economy is uneven.** 2021 has it for 62.2% of rounds, 2022 for 99.8%. From 2023 no overtime
+  round has it. A model that uses economy sees a different mix of maps than one that does not.
+- **The importer checks counts, not content.** The content comparison above was run once by hand.
+- **Player totals were not measured at this size.** They need predictions, which need stage 4.
+  Tests cover the new behaviour: an average is over the maps that have the value, and NULL when
+  none does.
+- **Import time was measured on one laptop,** 3 runs, with Docker Desktop.
+- **`game_players.stats` repeats the scoreboard row as JSON,** inside that table's 164 MB. It
+  stays because the API reads it; stage 3 can decide.
+- **Nothing here looked at 2025 or 2026 outcomes to make a choice.** The split is by season, and
+  the filters are the same in every season. Training scope is a stage 4 decision.
+
+### Reproduce
+
+```bash
+git checkout 8026a88
+python -I -m scripts.build_vct data/vct --output data/normalized --report docs/vct-build-report.json
+python -I -m scripts.check_vct_order data/vct --current data/source   # needs the old dataset's dates
+docker run -d --name impactai-stage2-pg --shm-size 256m -p 127.0.0.1:55432:5432 \
+  -e POSTGRES_USER=impactai -e POSTGRES_PASSWORD=throwaway -e POSTGRES_DB=impactai_vct postgres:17
+export DATABASE_URL=postgresql+psycopg://impactai:throwaway@127.0.0.1:55432/impactai_vct
+alembic upgrade head
+time python -m scripts.import_data --observations data/normalized   # again: changes nothing
+docker rm -f -v impactai-stage2-pg
+pytest -q ml/tests/test_vct_order.py ml/tests/test_vct_build.py scripts/tests/test_vct_commands.py \
+  scripts/tests/test_import_data.py
+```
+
+### What changed and why
+
+**Problem.** The old dataset stops in January 2022 and its source is not documented. The VCT
+dataset covers 2021–2026, but it has no dates and no patches, its economy file is incomplete,
+its side columns are mislabelled, and its match files identify players by name only. The app's
+schema assumed all of those.
+
+**What was added.**
+- [`ml/preprocessing/vct_order.py`](../ml/preprocessing/vct_order.py): the order of play.
+- [`ml/preprocessing/vct_build.py`](../ml/preprocessing/vct_build.py) and
+  [`scripts/build_vct.py`](../scripts/build_vct.py): the build and its quality report.
+- [`scripts/check_vct_order.py`](../scripts/check_vct_order.py): the check against 2021 dates.
+- Migration `e5b7c1d09a42` and the models: `tournaments`, `stages`, `dataset_revisions`;
+  `season`, `sequence` and bracket round on `matches`; `sequence`, map number and first side on
+  `games`; six nullable economy columns on `rounds`. `date`, `event`, `patch` and the unused
+  `raw` JSON columns are gone.
+- [`scripts/import_data.py`](../scripts/import_data.py): `--observations` for a build, and
+  `--version` for a model trained on that build.
+
+**Decisions and alternatives.**
+- **Constraints plus a tie-break, not a sort key.**
+  - A sort key of (tournament, stage, round) needs every name to have a rank. Many names say
+    nothing, and two regional tournaments cannot be ranked against each other at all.
+  - A constraint is added only where a name is clear. Everything else falls back to Match ID,
+    and the report counts how often.
+  - Match ID alone was the other option. It is wrong for 11.28% of dated pairs inside one
+    tournament, because match pages are not created in the order the matches are played.
+  - Fetching dates from VLR was ruled out.
+- **Sides from win methods.** The alternative, the half-score columns, is mislabelled. Win
+  methods also allow a check: every round that names a side must agree with the swap rule.
+- **A failed map is dropped; its series stays.** Dropping whole series would lose 401 more
+  series that still have usable maps. The cost is a gap in the map numbers of those series.
+- **Combat score, damage and first kills are nullable.** Requiring them would drop 359 more
+  maps. 341 of those are in 2023–2026, and 333 of the 341 are in China tournaments, so the
+  filter would remove one region, not random maps. Kills, deaths and assists are still
+  required.
+- **Economy is NULL where missing, and all six values or none.** Zero is a real value (27 rounds
+  have a zero loadout), so a zero fill could not be told from data. A CHECK constraint keeps the
+  six values together, so no round has a loadout value without a buy class.
+- **One buy class from the value, not the file's label.** The label's bands change in 2023.
+  A model trained on 2021–2022 labels would read later seasons differently.
+- **The season's source ID first, a generated ID last.** IDs from the source keep two players
+  with the same name apart. Hashing the name gives the same generated ID on every build, and
+  the build stops if two names ever hash to one ID.
+- **One build per database, named by a hash.** The importer refuses a second build, and refuses
+  a model that was not trained on the build in the database. Merging builds would leave rows
+  whose origin nobody could state.
+- **The migration refuses a database with rows.** Old rows have no season, tournament or
+  sequence, and nothing could derive them. Keeping both shapes side by side would double the
+  schema and make every query choose.
+- **Split by season, stored on the series.** 2021–2024 train, 2025 validation, 2026 test. The
+  season comes from the folder a file is in, so the split does not depend on the order key.
+
+**Failure modes.**
+- **A new naming convention.** A name no rule reads falls back to Match ID without an error. The
+  `order` section of the report counts it, so a jump in those counts after a data update is the
+  signal to read.
+- **Contradicting rules.** The build stops; it does not pick a winner.
+- **A changed source file.** The revision changes, and the importer refuses it for a database
+  that holds the earlier build.
+- **An edited build file.** `load` compares each CSV with the report's hash and stops.
+- **An interrupted import.** The import is one transaction, so nothing is left behind. Two
+  imports cannot run at once: the second waits on a table lock.
+- **A Match ID or Tournament ID used in two seasons,** or a source ID in the generated range:
+  the build stops.
+
+**Interview questions you should be able to answer**
+
+1. *The dataset has no dates. How do you split by time and build "recent form" features?*
+   - The split does not need the order: it is by season, and the season is the folder.
+   - Inside a season, tournament, stage and round names give constraints, and Match ID decides
+     the rest.
+   - Against the 2021 dates, a team's consecutive series are in the wrong order 0.43% of the
+     time, down from 4.79% with Match ID alone.
+   - That check is in-sample, and 2022–2026 have no dates to check. Regions inside a league
+     phase are not ordered reliably, so form features should use a team's own history.
+2. *The side columns are wrong. How do you know which side a team played, overtime included?*
+   - A detonation is an attacking win; a defuse or a time-out is a defending win. One such
+     round fixes the starting sides.
+   - Teams swap after round 12 and every round in overtime.
+   - Every round that names a side must agree. 6 maps did not and were excluded, and 246 had no
+     such round. All 2,713 overtime rounds that name a side match the rule.
+   - The weak spot is the 883 maps that rest on a single round.
+3. *A quarter of the rounds have no economy. Why NULL, and what does that cost later?*
+   - Zero is a possible loadout value, so a zero fill would look like a team that bought
+     nothing. Dropping those maps would remove 38% of 2021's rounds and every overtime round
+     from 2023 on.
+   - NULL keeps the choice open: a model can use only rounds with economy, or handle missing
+     values itself.
+   - The cost is that "rounds with economy" is not a random sample. It leans to 2022 and away
+     from overtime, so results on it must be reported next to results on all rounds.

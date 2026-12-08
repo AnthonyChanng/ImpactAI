@@ -183,15 +183,17 @@ Measured on the same laptop, which has 8 GB of memory. Most are single runs.
 | Database size with one model version | 880,088,755 bytes |
 | API start until it reports ready | 5.08 s |
 | API process memory, native on macOS | 188.6 MiB when ready; 192.3 MiB at its highest across the three benchmark runs |
-| API process memory in a Linux container limited to 512 MiB with no swap | 268.2 MiB at its highest; the limit was never reached |
+| API process memory in a Linux container limited to 512 MiB with no swap | 265.2 MiB at its highest; the limit was never reached |
+| API start in that container when it is also held to a tenth of a CPU | 42.7 to 46.8 s over four starts; about a minute before the image compiled its Python files |
 
-The API fits a 512 MB host. The importer does not: importing the data peaked at 1,151,090,688
-bytes of memory, and importing the model version at 1,266,909,184 and 1,380,368,384 bytes in
-its two runs. The macOS figure is the *physical footprint*, which still counts memory the system has
+The API fits a 512 MB host. The importer does not: its physical footprint peaked at
+1,904,511,280 bytes importing the data and at 2,730,707,752 bytes importing the model version.
+The macOS figures are the *physical footprint*, which still counts memory the system has
 compressed. Sources:
 [dataset build](docs/results.md#rebuild-stage-2-the-vct-20212026-dataset-built-and-imported-2026-12-08),
 [training](docs/results.md#rebuild-stage-4-both-models-retrained-on-the-vct-build-and-scored-once-on-2026-2026-12-08),
-[import, size and memory](docs/results.md#rebuild-stage-3a-the-api-on-the-vct-build-and-the-new-model-measured-again-2026-12-08).
+[import, size and memory](docs/results.md#rebuild-stage-3a-the-api-on-the-vct-build-and-the-new-model-measured-again-2026-12-08),
+[the container and the tenth of a CPU](docs/results.md#in-a-container-the-image-512-mb-and-a-tenth-of-a-cpu).
 
 ### Limits of these results
 
@@ -335,7 +337,8 @@ Step 3 uses the committed selection record. With the dataset files this project 
 the build's revision is `f79f87ff5c34` and training prints `v1-4755c6c4a49d`. If the Kaggle files
 have changed since, the build has another revision and step 3 stops before it reads the test
 season. `python -I -m ml.train --development` then writes a new selection record, and step 3
-produces a version with a new name. Training peaked at 1,284,734,976 bytes of memory.
+produces a version with a new name. Training's physical footprint peaked at 2,238,581,376
+bytes.
 
 The [development guide](docs/development.md) covers SQLite, settings, switching between model
 versions, the benchmark scripts and troubleshooting. The Docker Compose files build, but the

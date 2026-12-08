@@ -1702,8 +1702,11 @@ commit built from `backend/Dockerfile` and run as a Linux container with `--memo
 - This is one worker, one model version loaded, no LLM provider, on arm64. A second worker was
   not measured; a second process of this size would not fit under the limit.
 - **The importer needs more than twice the limit.** Importing the observations peaked at
-  1,151,090,688 bytes and importing the model version at 1,266,909,184. On a 512 MB host the
-  import has to be run from another machine against the host's database.
+  1,151,090,688 bytes of resident memory and importing the model version at 1,266,909,184.
+  Their physical footprints peaked higher, at 1,904,511,280 and 2,730,707,752 bytes (the same
+  two logs; added with the
+  [deployment entry](#the-import-and-a-correction-to-the-importers-memory)). On a 512 MB host
+  the import has to be run from another machine against the host's database.
 
 #### Players by season
 
@@ -1752,8 +1755,8 @@ read or write changed.
 | Step | This stage | Stage 4 |
 |---|---:|---:|
 | `alembic upgrade head` on an empty database | 1.26 s | not measured |
-| Import the build | 45.8 s; peak 1,151,090,688 bytes | 51.5 s; 1,011,564,544 |
-| Import the model version and activate it | 67.6 s and 95.8 s (two runs, two commits); peak 1,266,909,184 and 1,380,368,384 | 98.8 s; 1,235,943,424 |
+| Import the build | 45.8 s; peak resident 1,151,090,688 bytes | 51.5 s; 1,011,564,544 |
+| Import the model version and activate it | 67.6 s and 95.8 s (two runs, two commits); peak resident 1,266,909,184 and 1,380,368,384 | 98.8 s; 1,235,943,424 |
 | Import the model version again, three times | 5.95, 1.89, 1.87 s | 7.3, 2.3, 1.8 s |
 | Import the build again, three times | 3.84, 3.50, 3.46 s | not measured |
 | Database with the build alone | 307,369,651 bytes | 307,361,459 |
@@ -2229,7 +2232,7 @@ called the round model without the economy it was trained on while reporting
   0.15 and 0.3 s.
 - **Eight clients ask for round predictions at once:** about 131 requests per second and 60 ms
   each, bounded by one worker's CPU. More workers need more memory than a 512 MB host has.
-- **An import is run on the 512 MB host itself:** it needs about 1.2 GB and would be killed.
+- **An import is run on the 512 MB host itself:** it needs 1.9 to 2.7 GB and would be killed.
 
 **Interview questions you should be able to answer**
 
@@ -2263,7 +2266,8 @@ called the round model without the economy it was trained on while reporting
      process peaked at 268.2 MiB, the memory controller at 321.1 MiB including page cache, and
      the limit was never hit.
    - It would be wrong with a second worker, a second model loaded, a much longer run that
-     leaks, or another architecture. And the importer does not fit: it peaks near 1.2 GB.
+     leaks, or another architecture. And the importer does not fit: its footprint peaks
+     near 2.7 GB.
 
 ## Rebuild stage 3b: the frontend on the VCT API (2026-12-08)
 
@@ -2496,9 +2500,10 @@ items on the list are unchanged.
 
 The repository is made ready for three free hosts: the dashboard on Vercel, the API on Render
 and the database on Neon. **Nothing was deployed and no account was used.** This entry records
-what was changed, what was proved on the development machine, and what could not be proved
-because Docker stopped working part of the way through. The steps for the owner are in the
-[deployment guide](deploy.md).
+what was changed and what was proved on the development machine. Docker stopped working part of
+the way through, so the proofs that need a container were made later the same day; they are in
+[their own section](#in-a-container-the-image-512-mb-and-a-tenth-of-a-cpu), with one change to
+the image that they led to. The steps for the owner are in the [deployment guide](deploy.md).
 
 ### Result
 
@@ -2553,29 +2558,155 @@ time for an import across the internet was measured or estimated.
 | `npm run lint`, `npm run typecheck`, `npm run build` | Pass; 9 routes |
 | `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` | 82 passed: 41 tests, each at desktop and phone size |
 | `docker compose config --quiet` | Passes |
-| `docker compose build` | **Not run.** See below |
+| `docker compose build` | Not run with the checks above. Run later at `eab0f13` and at `6cbfa69`: both images build. See below |
 | `python -I -m ml.train` | `Verified existing candidate: v1-4755c6c4a49d`. No file the version name depends on changed |
 
-### Not done: everything that needs a container
+### In a container: the image, 512 MB, and a tenth of a CPU
 
 The plan was to run the built image as the host would: 512 MB of memory and no swap, a
 `postgres:17` container beside it, and a restart of that container under the API. The first
 attempt started that way. During the model import the laptop's disk, 98% full to begin with,
 ran out; Docker Desktop's virtual machine logged "no space left on device" and the Docker
-engine stopped answering. It was not restarted during this work. The proofs above were then
-made natively, against a PostgreSQL 17.11 installed with Homebrew, on port 55432.
+engine stopped answering. The proofs above were then made natively, against a PostgreSQL 17.11
+installed with Homebrew, on port 55432.
 
-Not measured or not run, as a result:
+Later the same day, with about 10 GB free and Docker Desktop restarted, the container proofs
+were made twice: at `eab0f13`, where only documentation differs from the commit of the native
+proofs, and at `6cbfa69`, which changes the image as described under "A tenth of a CPU"
+below. Each time `docker compose build` built both images, and the API ran with
+`--memory=512m --memory-swap=512m`, the blueprint's settings and `PORT=10000`, on a Docker
+network with a `postgres:17` container that held build `f79f87ff5c34` and `v1-4755c6c4a49d`
+(880,080,563 bytes).
 
-- The backend image was **not built** from the changed `backend/Dockerfile`, so its size is
-  NOT FOUND and `docker compose build` was not run. The repository's CI runs it.
-- The API inside a container limited to 512 MB: time to `/ready`, peak memory, and listening on
-  `0.0.0.0:$PORT`. The `${PORT:-8000}` part of the command was run natively. The earlier image
-  peaked at 268.2 MiB in such a container
-  ([stage 3a](#rebuild-stage-3a-the-api-on-the-vct-build-and-the-new-model-measured-again-2026-12-08));
-  the API loads less now, and that figure has not been taken again.
-- A restart of a database *container*. A native restart closes connections the same way from
-  the API's side, but it is not the same as Neon suspending a database.
+| Proof | `eab0f13` | `6cbfa69`, with the blueprint's two thread settings |
+|---|---|---|
+| Image size | 1,467,965,076 bytes | 1,485,300,064 bytes |
+| What the image holds under `/app` | `backend`, `ml` with an empty `artifacts` directory, `deploy/model` with its 7 files, `pyproject.toml`, `requirements.lock`. No `docs`, `frontend`, `bench`, `scripts`, `data`, `.env` or `.git` | The same, and 76 compiled files for the app's 76 Python files |
+| `/ready` 200, counted from the `docker run` call | 6.32 s. This was the first container started after Docker's restart | 1.67 s |
+| What listens | Process 1 is `uvicorn backend.app.main:app --host 0.0.0.0 --port 10000`. A connection to the container's own network address is accepted | The same |
+| Every benchmark endpoint, once | 23 of 23 answered 200 | 23 of 23 |
+| Cache headers, on the eight requests of the native proof | The same as natively: both headers on the three successful `GET /api` requests, neither on the other five | The same |
+| Coach with storage off | 0 rows before and after. Two requests returned the same 3,273 bytes | The same |
+| One benchmark run | 23,000 measured requests, no error | 23,000, no error |
+| Peak resident memory of the process (`VmHWM`): at ready, after the 23 requests, after the benchmark, at the end | 261,996 kB, 265,460 kB, 273,588 kB, 273,832 kB (267.4 MiB) | 259,064 kB, 263,364 kB, 271,260 kB, 271,548 kB (265.2 MiB) |
+| Anonymous memory at the end | 190,730,240 bytes (181.9 MiB) | 190,296,064 bytes (181.5 MiB) |
+| Peak the memory controller recorded, page cache included | 508,035,072 bytes (484.5 MiB), of which 300,048,384 were file pages at the end | 200,466,432 bytes (191.2 MiB), of which 1,249,280 were file pages at the end |
+| Times the limit was hit; processes killed for memory | 0; 0 | 0; 0 |
+| Database container restarted under the API | Five pooled connections were open. The first request afterwards answered 200 in 0.046 s, then 16 concurrent requests all answered 200, and `/health` and `/ready` 200 | Five connections. 200 in 0.030 s, then 16 of 16, and both 200 |
+| Database container stopped, then started | While it was stopped a data request answered 503 in 0.07 s, and so did `/health` and `/ready`. After the start the next request answered 200 in 0.010 s | 503 in 0.04 s. Afterwards 200 in 0.013 s |
+
+- **The API fits.** What it cannot give back without swap is its anonymous memory, about
+  182 MiB of the 512. The process's peak resident memory, 265 to 267 MiB, also counts the
+  library files it has mapped.
+- **The memory controller's peak depends on who read the files first, and says little here.**
+  It was 484.5 MiB in the first run and 191.2 MiB in the second, and the difference is file
+  pages: 300 MB against 1 MB. The first container was the first to read the image's files after
+  Docker restarted, so the kernel charged those pages to it. Later containers found them in the
+  cache already; one started between the two runs was charged 11,526,144 bytes of file pages.
+  The 321.1 MiB recorded in stage 3a is the same effect at another point. The kernel gives file
+  pages back before it kills anything, and the limit was never hit (`max 0`, `oom_kill 0`).
+- A host that has just started an instance is in the first state, with the files unread. What
+  its own memory meter shows then, and what it does about it, was not seen.
+- The 6.32 s and the 1.67 s differ mostly for the same reason and are not a before and after:
+  the first start read every file from disk.
+- The two benchmark files were kept outside the repository, as before: the runs were made to
+  load the API before its memory was read.
+
+#### A tenth of a CPU
+
+Render's free plan gives a service a tenth of a CPU. The same container was started with
+`--cpus=0.1` added, and the time until `/ready` answered 200 was counted from the `docker run`
+call. Each number is one start of a new container:
+
+| Image and settings | Seconds until `/ready` |
+|---|---|
+| `eab0f13` | 98.40, 59.39, 57.69 |
+| `eab0f13` with `OMP_NUM_THREADS=1` and `OPENBLAS_NUM_THREADS=1` | 59.92, 55.54 |
+| Compiled Python files in the image (the Dockerfile of `6cbfa69`) | 46.15, 50.63, 49.78 |
+| Compiled files and the two thread settings: what the blueprint deploys | 43.10, 42.73, 46.17, 46.79 |
+
+So a start that takes 1.5 s natively took about a minute at a tenth of a CPU, and takes about
+45 s after two changes (`6cbfa69`).
+
+- **Where the minute went.** Timed inside the process at `--cpus=0.1`, one run on the `eab0f13`
+  image: importing the app 40.0 s, the application's startup, which loads the model, 21.1 s,
+  and the first `/ready` 1.6 s. That is 6.3 s of CPU. uvicorn's own start is not in those
+  figures.
+- **Compiled files.** The base image ships Python's standard library with no compiled files (0
+  were found), and the image sets `PYTHONDONTWRITEBYTECODE`, so Python kept none either. Every
+  start compiled the standard-library modules it imports, and the app's 76 files, from source.
+  The installed packages were already compiled (6,714 compiled files for 7,125 sources). The
+  image now compiles the standard library and the app when it is built: 518 and 76 files,
+  17,334,988 bytes more.
+- **Threads.** NumPy and SciPy each start a thread per CPU the machine reports, which is 8 here
+  whatever the limit. The API had 16 threads at ready, and 2 with the two settings.
+- **CPU used by a start with no limit**, timed inside the process over the import, the startup
+  and three requests: 2.55 to 2.98 s as built (four runs); 2.24 to 2.28 s with compiled files
+  (four); 1.30 to 1.38 s with the thread settings alone (two); 0.98 to 1.12 s with both (three).
+- **The thread settings did less under the limit than those figures suggest.** On the
+  uncompiled image two runs showed no gain. On the compiled image the ranges touch: 42.7 to
+  46.8 s with the settings, 46.2 to 50.6 s without. Why CPU time and time under the limit
+  disagree was not found. The settings stay because the API predicts one row at a time and has
+  no use for the threads.
+
+Requests at a tenth of a CPU, one client, on the image and settings the blueprint deploys.
+Each row is 11 requests: the first, then the median and the slowest of the other ten.
+
+| Request | First | Median | Slowest |
+|---|---:|---:|---:|
+| `GET /health` | 0.071 s | 0.097 s | 0.109 s |
+| `GET /api/overview` (cached in the process after the first) | 0.144 s | 0.002 s | 0.049 s |
+| `GET /api/players?season=2026` | 0.091 s | 0.102 s | 0.183 s |
+| `GET /api/matches/207219/players` | 0.399 s | 0.095 s | 4.104 s |
+| `POST /api/analysis/round` | 0.891 s | 0.496 s | 0.788 s |
+| `POST /api/analysis/coach` | 0.298 s | 0.158 s | 0.296 s |
+
+Without the thread settings the same probe gave a median of 0.503 s for the round estimate, so
+one thread does not slow a prediction. The 4.1 s on the match request appeared in both probes
+and was not looked into.
+
+What these figures are not:
+
+- They are Docker's CPU limit on an Apple M2 core. Render's processor, and how it enforces a
+  tenth of one, are different. The time Render needs to start an instance comes on top.
+- The first run took 98.40 s and the next two under 60 s on the same image. The cause was not
+  found, so a start can take much longer than the typical figure.
+- The dashboard gives up on a request after 90 seconds and Vercel after 120. A start of 45 s
+  leaves room under both; a start like the 98 s one does not.
+
+#### The import, and a correction to the importer's memory
+
+The import into the container, from the laptop through a published port: migrations 1.29 s,
+the observations 59.19 s, the model version 73.92 s.
+
+The importer's memory in earlier entries is its peak *resident* memory, and that understates
+it on this machine, for the reason the stage 3a entry gives for the API: the system compresses
+pages when it is short of memory. `/usr/bin/time -l` reports both figures:
+
+| Import | Peak resident memory | Peak physical footprint |
+|---|---:|---:|
+| Observations, stage 3a | 1,151,090,688 bytes | 1,904,511,280 bytes |
+| Model version, stage 3a, first run | 1,266,909,184 bytes | 2,730,707,752 bytes |
+| Observations, this run | 663,289,856 bytes | 1,820,870,936 bytes |
+| Model version, this run | 1,114,963,968 bytes | 2,724,629,264 bytes |
+
+Size the machine that runs an import by the footprint: about 1.9 GB for the observations and
+2.7 GB for a model version. The footprint of the other import runs in this log is NOT FOUND;
+their logs were not kept. Training's figure is resident too: the final run of stage 4 has
+1,284,734,976 bytes resident and a footprint of 2,238,581,376.
+
+This is part of why the disk filled. The two imports took about 3.6 GB of free space while
+they ran, and the database with its write-ahead log is about 1.4 GB of that. Where the rest
+went was not measured. Swap is the likely place: the laptop had about 9 GB of swap in use, and
+swap is stored on the same disk.
+
+#### Still not done
+
+- **The Compose flow on this dataset.** Both images build. `docker compose up` was not run: the
+  local Compose database still holds the previous dataset.
+- **Anything on the hosts.** See Limits.
+- **A suspend.** A restarted or stopped database container closes or refuses connections. It is
+  not Neon suspending a database.
 
 ### Setup
 
@@ -2587,9 +2718,11 @@ Not measured or not run, as a result:
 | API | uvicorn, one worker, Python 3.12.11 |
 | Benchmark | `python -m scripts.bench_api`, 20 warm-up and 500 measured requests per endpoint and concurrency. Its result file was kept outside the repository: the run was made to load the API before reading its memory, not to compare latency |
 | Frontend | Node 22.11.0, Next.js 16.4.6; browser tests against the fixture API with the installed Chrome |
+| Container proofs | Docker Desktop, engine 29.8.0, its virtual machine with 8 CPUs and 4,106,604,544 bytes of memory. Database: `postgres:17` (PostgreSQL 17.11) with `shm_size` 256 MB and `max_wal_size=512MB`. The API's port was published on `127.0.0.1`, and the benchmark and the probes ran on the laptop |
 
-The scratch database and its files were removed afterwards. `ml/artifacts/current.json` was
-not touched.
+The scratch database and its files were removed afterwards, and so were the containers, the
+volume, the network and the images of the container proofs. `ml/artifacts/current.json` was not
+touched.
 
 ### What the hosts' documentation says
 
@@ -2613,9 +2746,9 @@ guide:
 ### Limits
 
 - **No host was used.** Every dashboard step in the guide is from documentation.
-- **A tenth of a CPU.** Start-up took 1.5 s here on a whole M2 core. On Render's free plan it
-  will take longer. How long is not known, and neither is whether Render's health check waits
-  that long without help.
+- **A tenth of a CPU.** Start-up took 1.5 s here on a whole M2 core and 43 to 47 s in a
+  container limited to a tenth of one. Render's own figure is not known, and neither is whether
+  its health check waits that long without help.
 - **Storage is tight.** 880,088,755 bytes of a 1 GB allowance, as PostgreSQL counts it here.
   How Neon counts the same database, and how it counts the changes an import of that size
   makes, has not been tested. A second model version does not fit.
@@ -2641,6 +2774,27 @@ curl -s -o /dev/null -D - http://127.0.0.1:10000/health          # neither
 # The frontend as Vercel builds it
 cd frontend && VERCEL=1 npm run build && ls .next/standalone     # no such directory
 PLAYWRIGHT_CHANNEL=chrome npm run test:e2e
+cd ..
+
+# The image as the host runs it. Check free disk space first: the import needs about 2 GB.
+docker compose build
+docker network create check
+docker run -d --name check-db --network check --shm-size 256m -p 127.0.0.1:55433:5432 \
+  -e POSTGRES_DB=impactai -e POSTGRES_USER=impactai -e POSTGRES_PASSWORD=check \
+  postgres:17 -c max_wal_size=512MB
+export DATABASE_URL=postgresql+psycopg://impactai:check@127.0.0.1:55433/impactai
+alembic upgrade head
+python -m scripts.import_data --observations data/normalized
+python -m scripts.import_data --version v1-4755c6c4a49d
+docker run -d --name check-api --network check --memory=512m --memory-swap=512m --cpus=0.1 \
+  -e PORT=10000 -e ARTIFACT_DIR=/app/deploy/model -e CDN_CACHE_SECONDS=86400 \
+  -e STORE_COACH_REPORTS=false -e OMP_NUM_THREADS=1 -e OPENBLAS_NUM_THREADS=1 \
+  -e DATABASE_URL=postgresql+psycopg://impactai:check@check-db:5432/impactai \
+  -p 127.0.0.1:10000:10000 impactai-api
+until curl -sf http://127.0.0.1:10000/ready >/dev/null; do sleep 1; done   # time this
+docker exec check-api sh -c 'grep VmHWM /proc/1/status; cat /sys/fs/cgroup/memory.peak \
+  /sys/fs/cgroup/memory.events; grep -E "^(anon|file) " /sys/fs/cgroup/memory.stat'
+docker rm -f -v check-api check-db && docker network rm check
 ```
 
 ### What changed and why
@@ -2658,8 +2812,10 @@ from, a database with a 1 GB and 5 GB allowance.
 - Two settings in [`backend/app/core/config.py`](../backend/app/core/config.py):
   `CDN_CACHE_SECONDS` and `STORE_COACH_REPORTS`. Connections are recycled after 240 seconds in
   [`database.py`](../backend/app/core/database.py).
-- [`backend/Dockerfile`](../backend/Dockerfile) listens on `$PORT` and copies `deploy/model`;
-  [`render.yaml`](../render.yaml) describes the service.
+- [`backend/Dockerfile`](../backend/Dockerfile) listens on `$PORT`, copies `deploy/model` and
+  compiles the standard library and the app when it is built;
+  [`render.yaml`](../render.yaml) describes the service and gives the math libraries one
+  thread.
 - The dashboard builds on Vercel without the standalone output
   ([`next.config.ts`](../frontend/next.config.ts)), waits 90 seconds for an answer
   ([`lib/api.ts`](../frontend/lib/api.ts)) and says so after four
@@ -2721,10 +2877,28 @@ from, a database with a 1 GB and 5 GB allowance.
   - One version's predictions and summaries are 573 MB of the 880. Two do not fit in 1 GB, and
     the importer cannot remove a version. Neon's free plan allows many projects, so the guide
     imports the new version into a second one and switches the address.
+- **The image compiles its Python files when it is built, and the host runs one math thread.**
+  - The start was measured at the host's share of a CPU before anything was changed: about a
+    minute, of which 40 s was importing code. Two causes were found by counting compiled files
+    in the image and threads in the process, and each change was timed alone and with the
+    other.
+  - Compiling at build time keeps `PYTHONDONTWRITEBYTECODE`. Dropping that setting instead
+    would let Python write the files at the first start, but a free host does not keep its
+    disk, so every new instance would compile them again.
+  - Importing pandas and SciPy only when first needed was not tried. The model bundle needs
+    them to load, and loading happens at start.
+  - A service that pings the site to keep it awake would hide the start instead of shortening
+    it, and it would use more of Neon's compute hours than the free plan has.
+  - The thread settings are in `render.yaml` and not in the image, so a machine with whole
+    CPUs is not held to one thread by default.
+  - What is not known: 45 s is Docker's limit on this laptop. On the host the figure can be
+    better or worse, and the first measurement to take after deploying is this one.
 
 **What can fail.**
-- **The image.** It was not built after its Dockerfile changed. A mistake in a `COPY` line
-  would show only in CI or on Render.
+- **The image.** It builds and runs on this machine, which is arm64. Render builds it for its
+  own machines, and that build has not been seen. The repository's CI builds it on every push.
+- **A slow start.** One start of three took 98 s at a tenth of a CPU. The dashboard gives up on
+  a request after 90 s and shows its retry control, and the retry finds the API awake.
 - **Stale answers after a release.** Vercel serves the old version's numbers for up to a day
   unless its cache is purged. Nothing does that automatically. The guide lists it as a step.
 - **Traffic that skips Vercel.** The API's address is public. A script that calls it directly
@@ -2775,8 +2949,11 @@ from, a database with a 1 GB and 5 GB allowance.
    - After four seconds the page shows one line saying the API is starting. It keeps waiting
      up to 90 seconds, under the 120 the dashboard's host allows.
    - Seen here: the line, in a browser test with a held response; the API starting from
-     `deploy/model` in 1.5 s; and the API answering 200 on the first request after its database
-     was restarted with six connections open, where an engine without the pre-ping raised an
-     error.
-   - Not seen: any of it on the hosts. The minute it takes Render to start a container, the
-     start-up time on a tenth of a CPU, and Neon's wake-up are from documentation.
+     `deploy/model` in 1.5 s natively and in 43 to 47 s in a 512 MB container held to a tenth
+     of a CPU; and the API answering 200 on the first request after its database was restarted
+     with open connections, where an engine without the pre-ping raised an error.
+   - That start was about a minute before two changes. The image compiled Python's standard
+     library from source at every start, and the math libraries started 14 threads the API
+     never uses.
+   - Not seen: any of it on the hosts. The minute it takes Render to start a container, its
+     processor, and Neon's wake-up are from documentation.

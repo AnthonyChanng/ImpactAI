@@ -31,7 +31,7 @@ answer for a day, so most page loads never reach Render or Neon.
   [README](../README.md#run-locally) as far as training. You need the built tables in
   `data/normalized/` and the trained version in `ml/artifacts/v1-4755c6c4a49d/`, with its
   prediction files. The import runs from this machine and not on the host: importing needed up
-  to 1,380,368,384 bytes of memory here, and the free API host has 512 MB.
+  to 2.7 GB of memory here (2,730,707,752 bytes), and the free API host has 512 MB.
 - **The code on GitHub**, on the branch you want to deploy, including `render.yaml` and
   `deploy/model/`. Render and Vercel both build from a GitHub repository.
 - **Accounts** at Neon, Render and Vercel. The free plan of each is what this guide assumes.
@@ -152,6 +152,7 @@ The file sets the other values. You do not type them, but this is what they do:
 | `ARTIFACT_DIR` | `/app/deploy/model` | The API serves the model version committed in `deploy/model/` |
 | `CDN_CACHE_SECONDS` | `86400` | Successful `GET /api/*` answers carry headers that let Vercel keep them for a day and a browser for a minute |
 | `STORE_COACH_REPORTS` | `false` | A coaching report is computed and returned, and nothing is written to the database |
+| `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` | `1` | The math libraries use one thread instead of one per CPU the machine reports. The API predicts one row at a time and has a tenth of a CPU |
 | `healthCheckPath` | `/health` | Render treats the service as up when `/health` answers |
 
 Render also sets `PORT`, and the image listens on it.
@@ -205,9 +206,11 @@ Vercel keeps answers from another server this way for projects created on or aft
 
 ## 5. What a visitor sees after a quiet period
 
-Render stops the API after 15 minutes without a request, and starting it again takes about a
-minute. Neon suspends the database after five minutes without a connection and wakes it on the
-next one. So:
+Render stops the API after 15 minutes without a request, and its documentation says starting it
+again takes about a minute. The API's own start is part of that wait. In a 512 MB container
+held to a tenth of a CPU on the development machine it took 43 to 47 seconds in four starts;
+an earlier image once took 98. Neon suspends the database after five minutes without a
+connection and wakes it on the next one. So:
 
 - The page's frame, navigation and headings appear at once. Vercel serves them without the API.
 - Data that Vercel has kept appears at once as well, and the API stays asleep. That covers any
@@ -226,7 +229,8 @@ opened that day.
 
 The API recovers by itself from a database that has gone to sleep: before each use it tests the
 connection and replaces one the server has closed, and it retires connections after four
-minutes. This was tested by restarting the local database under a running API.
+minutes. This was tested by restarting the local database under a running API, and by
+restarting and by stopping a database container under the API's container.
 
 ## 6. Releasing a new model version
 
@@ -268,7 +272,7 @@ release goes into a new Neon project, and the old one is deleted afterwards.
 | **Neon data transfer: 5 GB out per month** | Every answer the API computes pulls rows out of Neon. The day-long copies at Vercel are what keep this low: a repeated page load costs nothing. How many bytes a typical page pulls has not been measured |
 | **Neon compute: 100 CU-hours per project per month** | Neon's plans page gives this as 400 hours of its smallest compute. The database is awake whenever the API is, because Render's health check asks `/health`, and `/health` asks the database. Do not add a service that pings the site to keep it awake: a month has more than 400 hours |
 | **Render: sleeps after 15 minutes, about a minute to wake** | See [section 5](#5-what-a-visitor-sees-after-a-quiet-period) |
-| **Render: 512 MB of memory, a tenth of a CPU** | The API's memory peaked at 198.1 MiB on the development machine after a benchmark run, and at 268.2 MiB in an earlier measurement inside a Linux container limited to 512 MiB. Natively the API was ready 1.5 s after starting. With a tenth of a CPU it will be slower; that has not been measured |
+| **Render: 512 MB of memory, a tenth of a CPU** | Measured on the development machine in a container with that memory limit and no swap: the API's memory peaked at 265.2 MiB after a benchmark run and the limit was never hit. Held to a tenth of a CPU as well, it was ready 43 to 47 seconds after starting, and a request for a season's players then took about 0.1 s and a round estimate about 0.5 s. That is Docker's limit on a laptop's processor, not Render's machine |
 | **Render: the filesystem is not kept** | The API writes no files, and with `STORE_COACH_REPORTS=false` it writes nothing to the database either |
 
 ## 8. Known gaps
@@ -286,7 +290,7 @@ These are not done. Decide whether they matter before sharing the address widely
   Render's dashboards.
 - **No backup.** The database can be rebuilt from the Kaggle files with step 2.
 - **The API's own documentation page**, `/docs`, is public on the API's address.
-- **Not tried on the hosts.** No account was used to write this guide. The backend image has
-  also not been built since its Dockerfile changed for hosting, because Docker was not running
-  on the development machine. The repository's CI builds it; let that pass before you create
-  the Render service.
+- **Not tried on the hosts.** No account was used to write this guide. The backend image was
+  built and run on the development machine, in a container with Render's memory limit and
+  share of a CPU, but not on Render. The repository's CI builds it too; let that pass before
+  you create the Render service.

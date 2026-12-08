@@ -1,0 +1,725 @@
+{
+  "schema_version": 1,
+  "environment": {
+    "command": "python -m ml.train --development",
+    "git_sha": "e69ac4977db15cd9b0369cddca898a863ed56669",
+    "git_dirty": false,
+    "run_at": "2026-12-08T08:57:39+00:00",
+    "machine": "arm64",
+    "cpu": "Apple M2",
+    "memory_bytes": 8589934592,
+    "os": "macOS-27.0-arm64-arm-64bit",
+    "python": "3.12.11",
+    "packages": {
+      "numpy": "2.2.6",
+      "pandas": "2.3.3",
+      "scikit-learn": "1.7.2",
+      "xgboost": "3.0.5",
+      "shap": "0.49.1",
+      "joblib": "1.5.2",
+      "scipy": "1.18.1"
+    }
+  },
+  "source_revision": "f79f87ff5c3415492c73e7560953cf3bf18aebc746e5f7ac6ba10fdd725ede72",
+  "candidates_sha256": "86609a97cbce722ddb9d565c9c188b075452bda53251238cc146ae8040a14bb3",
+  "test_rows_read": 0,
+  "protocol": "Train on the training seasons (2021-2024, or 2023-2024 for candidates of that scope). The first half of the validation series (2025, in order of play) selects one candidate per model by minimum log loss; the second half fits one temperature. Both are frozen in a committed selection record before any test row (2026) is read. The test season is then scored once. The served model is the evaluated model: nothing is refitted afterwards.",
+  "splits": {
+    "train": {
+      "seasons": [
+        2021,
+        2022,
+        2023,
+        2024
+      ],
+      "first_sequence": 1,
+      "last_sequence": 11637,
+      "series": 11637,
+      "games": 24526,
+      "player_rows": 245260,
+      "rounds": 498905,
+      "rounds_with_economy": 384023,
+      "team1_round_win_rate": 0.52911676571692,
+      "team1_round_win_rate_with_economy": 0.531098397752218,
+      "team1_map_win_rate": 0.5768164396966484
+    },
+    "validation": {
+      "seasons": [
+        2025
+      ],
+      "first_sequence": 11638,
+      "last_sequence": 12135,
+      "series": 498,
+      "games": 1267,
+      "player_rows": 12670,
+      "rounds": 26784,
+      "rounds_with_economy": 20677,
+      "team1_round_win_rate": 0.506981780167264,
+      "team1_round_win_rate_with_economy": 0.5090680466218503,
+      "team1_map_win_rate": 0.510655090765588
+    }
+  },
+  "peer_context": "ContextIndex fitted on every training row (2021-2024), whatever scope the selected player model was trained on",
+  "round": {
+    "selected": "xgboost_depth5__economy_routed__2021-2024",
+    "selected_candidate": {
+      "kind": "xgboost",
+      "depth": 5,
+      "economy": "economy_routed",
+      "scope": "2021-2024"
+    },
+    "temperature": 1.144977771052413,
+    "selection_series": 249,
+    "calibration_series": 249,
+    "ranking": [
+      "xgboost_depth5__economy_routed__2021-2024",
+      "xgboost_depth5__economy_routed__2023-2024",
+      "xgboost_depth3__economy_routed__2023-2024",
+      "xgboost_depth3__economy_routed__2021-2024",
+      "xgboost_depth5__economy_nan__2021-2024",
+      "xgboost_depth5__economy_nan__2023-2024",
+      "xgboost_depth3__economy_nan__2023-2024",
+      "xgboost_depth3__economy_nan__2021-2024",
+      "logistic__economy_routed__2023-2024",
+      "logistic__economy_nan__2023-2024",
+      "logistic__economy_routed__2021-2024",
+      "logistic__economy_nan__2021-2024",
+      "xgboost_depth5__base__2023-2024",
+      "xgboost_depth5__base__2021-2024",
+      "xgboost_depth3__base__2023-2024",
+      "xgboost_depth3__base__2021-2024",
+      "logistic__base__2023-2024",
+      "logistic__base__2021-2024",
+      "prior"
+    ],
+    "validation_selection": {
+      "prior": {
+        "n": 13353,
+        "log_loss": 0.6931471805599453,
+        "brier": 0.25,
+        "roc_auc": 0.5,
+        "accuracy": 0.5052048228862428
+      },
+      "logistic__base__2021-2024": {
+        "n": 13353,
+        "log_loss": 0.6735479206381311,
+        "brier": 0.24022634313759766,
+        "roc_auc": 0.6133857594100464,
+        "accuracy": 0.5964202800868719
+      },
+      "xgboost_depth3__base__2021-2024": {
+        "n": 13353,
+        "log_loss": 0.6552044989815913,
+        "brier": 0.2321790738829948,
+        "roc_auc": 0.6471299990832567,
+        "accuracy": 0.6042087920317532
+      },
+      "xgboost_depth5__base__2021-2024": {
+        "n": 13353,
+        "log_loss": 0.647100369974964,
+        "brier": 0.22876778864023933,
+        "roc_auc": 0.6556990804432552,
+        "accuracy": 0.6036845652662323
+      },
+      "logistic__economy_nan__2021-2024": {
+        "n": 13353,
+        "log_loss": 0.6456180196039653,
+        "brier": 0.2278761007415869,
+        "roc_auc": 0.6614110235615578,
+        "accuracy": 0.6090017224593725
+      },
+      "xgboost_depth3__economy_nan__2021-2024": {
+        "n": 13353,
+        "log_loss": 0.6398024068962798,
+        "brier": 0.22551253583185724,
+        "roc_auc": 0.6675184271898777,
+        "accuracy": 0.609076611997304
+      },
+      "xgboost_depth5__economy_nan__2021-2024": {
+        "n": 13353,
+        "log_loss": 0.6368498840964371,
+        "brier": 0.224210551113052,
+        "roc_auc": 0.6717669241101275,
+        "accuracy": 0.6094510596869618
+      },
+      "logistic__economy_routed__2021-2024": {
+        "n": 13353,
+        "log_loss": 0.6452397039524405,
+        "brier": 0.22760533049258241,
+        "roc_auc": 0.6652987463412723,
+        "accuracy": 0.6089268329214409
+      },
+      "xgboost_depth3__economy_routed__2021-2024": {
+        "n": 13353,
+        "log_loss": 0.6358368442063583,
+        "brier": 0.2237803583950453,
+        "roc_auc": 0.673620737800169,
+        "accuracy": 0.6117726353628398
+      },
+      "xgboost_depth5__economy_routed__2021-2024": {
+        "n": 13353,
+        "log_loss": 0.6329884009403132,
+        "brier": 0.22254006124215742,
+        "roc_auc": 0.6770481482257608,
+        "accuracy": 0.6128210888938815
+      },
+      "logistic__base__2023-2024": {
+        "n": 13353,
+        "log_loss": 0.6722882507913346,
+        "brier": 0.23965979568761137,
+        "roc_auc": 0.6147134890175461,
+        "accuracy": 0.5958211637834194
+      },
+      "xgboost_depth3__base__2023-2024": {
+        "n": 13353,
+        "log_loss": 0.6517920023925831,
+        "brier": 0.23067905174064923,
+        "roc_auc": 0.6499304859129591,
+        "accuracy": 0.6011383209765596
+      },
+      "xgboost_depth5__base__2023-2024": {
+        "n": 13353,
+        "log_loss": 0.6464853273343916,
+        "brier": 0.22849090780845693,
+        "roc_auc": 0.6560835359958135,
+        "accuracy": 0.604733018797274
+      },
+      "logistic__economy_nan__2023-2024": {
+        "n": 13353,
+        "log_loss": 0.6442616952535318,
+        "brier": 0.22732182341520865,
+        "roc_auc": 0.6589134366873468,
+        "accuracy": 0.6024863326593275
+      },
+      "xgboost_depth3__economy_nan__2023-2024": {
+        "n": 13353,
+        "log_loss": 0.6390073351388883,
+        "brier": 0.22525194846947774,
+        "roc_auc": 0.666663473247139,
+        "accuracy": 0.6066052572455628
+      },
+      "xgboost_depth5__economy_nan__2023-2024": {
+        "n": 13353,
+        "log_loss": 0.6379349115573272,
+        "brier": 0.22477799739860713,
+        "roc_auc": 0.6675750000751614,
+        "accuracy": 0.6066052572455628
+      },
+      "logistic__economy_routed__2023-2024": {
+        "n": 13353,
+        "log_loss": 0.6435903351455304,
+        "brier": 0.22691480062629993,
+        "roc_auc": 0.6632185401471842,
+        "accuracy": 0.6052572455627949
+      },
+      "xgboost_depth3__economy_routed__2023-2024": {
+        "n": 13353,
+        "log_loss": 0.6342342301896694,
+        "brier": 0.22312996362905183,
+        "roc_auc": 0.6732795168103473,
+        "accuracy": 0.6098255073766194
+      },
+      "xgboost_depth5__economy_routed__2023-2024": {
+        "n": 13353,
+        "log_loss": 0.633105107025815,
+        "brier": 0.22264303382314007,
+        "roc_auc": 0.675015529217747,
+        "accuracy": 0.6122968621283607
+      }
+    },
+    "calibration_validation_before": {
+      "n": 13431,
+      "log_loss": 0.63215199477544,
+      "brier": 0.2220546667307916,
+      "roc_auc": 0.6788127060397788,
+      "accuracy": 0.6142506142506142
+    },
+    "calibration_validation_after": {
+      "n": 13431,
+      "log_loss": 0.6312289093259063,
+      "brier": 0.22173657392897733,
+      "roc_auc": 0.6788127060397788,
+      "accuracy": 0.6142506142506142
+    },
+    "validation_selection_with_economy": {
+      "prior": {
+        "n": 9759,
+        "log_loss": 0.6931471805599453,
+        "brier": 0.25,
+        "roc_auc": 0.5,
+        "accuracy": 0.5096833691976637
+      },
+      "logistic__base__2021-2024": {
+        "n": 9759,
+        "log_loss": 0.6711954584778829,
+        "brier": 0.23906105963594013,
+        "roc_auc": 0.61852298619488,
+        "accuracy": 0.6023158110462138
+      },
+      "xgboost_depth3__base__2021-2024": {
+        "n": 9759,
+        "log_loss": 0.6532336556113856,
+        "brier": 0.23127342964473818,
+        "roc_auc": 0.6511122413351937,
+        "accuracy": 0.6095911466338764
+      },
+      "xgboost_depth5__base__2021-2024": {
+        "n": 9759,
+        "log_loss": 0.6456201710585483,
+        "brier": 0.22808290629344946,
+        "roc_auc": 0.6591093960275776,
+        "accuracy": 0.6074392868121734
+      },
+      "logistic__economy_nan__2021-2024": {
+        "n": 9759,
+        "log_loss": 0.6331354175366293,
+        "brier": 0.2222163165343877,
+        "roc_auc": 0.6844817082265607,
+        "accuracy": 0.621580079926222
+      },
+      "xgboost_depth3__economy_nan__2021-2024": {
+        "n": 9759,
+        "log_loss": 0.6274546973284295,
+        "brier": 0.22005481331456805,
+        "roc_auc": 0.6864331094313207,
+        "accuracy": 0.6191208115585614
+      },
+      "xgboost_depth5__economy_nan__2021-2024": {
+        "n": 9759,
+        "log_loss": 0.6265900076955206,
+        "brier": 0.2196571849633927,
+        "roc_auc": 0.6876642763897869,
+        "accuracy": 0.6198380981657957
+      },
+      "logistic__economy_routed__2021-2024": {
+        "n": 9759,
+        "log_loss": 0.6324620208916522,
+        "brier": 0.22179203803035674,
+        "roc_auc": 0.6851231419053057,
+        "accuracy": 0.6194282201045189
+      },
+      "xgboost_depth3__economy_routed__2021-2024": {
+        "n": 9759,
+        "log_loss": 0.6267333692896636,
+        "brier": 0.2197816735313465,
+        "roc_auc": 0.6870137042821207,
+        "accuracy": 0.6199405676811148
+      },
+      "xgboost_depth5__economy_routed__2021-2024": {
+        "n": 9759,
+        "log_loss": 0.6263111104458124,
+        "brier": 0.21956165985973822,
+        "roc_auc": 0.6879728821848534,
+        "accuracy": 0.6199405676811148
+      },
+      "logistic__base__2023-2024": {
+        "n": 9759,
+        "log_loss": 0.670188039077536,
+        "brier": 0.23862299250597802,
+        "roc_auc": 0.6207946525695371,
+        "accuracy": 0.6006762988011066
+      },
+      "xgboost_depth3__base__2023-2024": {
+        "n": 9759,
+        "log_loss": 0.650208714027759,
+        "brier": 0.22997396094572364,
+        "roc_auc": 0.653026227501083,
+        "accuracy": 0.604570140383236
+      },
+      "xgboost_depth5__base__2023-2024": {
+        "n": 9759,
+        "log_loss": 0.6453691719950791,
+        "brier": 0.22797590932457362,
+        "roc_auc": 0.6587162545130183,
+        "accuracy": 0.6056973050517471
+      },
+      "logistic__economy_nan__2023-2024": {
+        "n": 9759,
+        "log_loss": 0.6304857386588503,
+        "brier": 0.22107567746956805,
+        "roc_auc": 0.6815749105379321,
+        "accuracy": 0.609898555179834
+      },
+      "xgboost_depth3__economy_nan__2023-2024": {
+        "n": 9759,
+        "log_loss": 0.626255716150338,
+        "brier": 0.2196650680382228,
+        "roc_auc": 0.6846462629707919,
+        "accuracy": 0.6154319090070703
+      },
+      "xgboost_depth5__economy_nan__2023-2024": {
+        "n": 9759,
+        "log_loss": 0.6273770459686199,
+        "brier": 0.2201204955460404,
+        "roc_auc": 0.682720470374894,
+        "accuracy": 0.6154319090070703
+      },
+      "logistic__economy_routed__2023-2024": {
+        "n": 9759,
+        "log_loss": 0.6309213859759454,
+        "brier": 0.22118432880542557,
+        "roc_auc": 0.6816867565047757,
+        "accuracy": 0.613587457731325
+      },
+      "xgboost_depth3__economy_routed__2023-2024": {
+        "n": 9759,
+        "log_loss": 0.6261848455755094,
+        "brier": 0.21964472910289543,
+        "roc_auc": 0.6845553408549956,
+        "accuracy": 0.6164566041602623
+      },
+      "xgboost_depth5__economy_routed__2023-2024": {
+        "n": 9759,
+        "log_loss": 0.6270613451910603,
+        "brier": 0.219974406985611,
+        "roc_auc": 0.6836439558851273,
+        "accuracy": 0.6160467260989856
+      }
+    },
+    "validation_selection_without_economy": {
+      "prior": {
+        "n": 3594,
+        "log_loss": 0.6931471805599454,
+        "brier": 0.25,
+        "roc_auc": 0.5,
+        "accuracy": 0.49304396215915414
+      },
+      "logistic__base__2021-2024": {
+        "n": 3594,
+        "log_loss": 0.6799356997761005,
+        "brier": 0.24339050610161428,
+        "roc_auc": 0.59768678776826,
+        "accuracy": 0.5804117974401781
+      },
+      "xgboost_depth3__base__2021-2024": {
+        "n": 3594,
+        "log_loss": 0.6605560461295701,
+        "brier": 0.23463822305415402,
+        "roc_auc": 0.6351578586773645,
+        "accuracy": 0.5895937673900946
+      },
+      "xgboost_depth5__base__2021-2024": {
+        "n": 3594,
+        "log_loss": 0.6511196413231273,
+        "brier": 0.23062749003765787,
+        "roc_auc": 0.6454550973429838,
+        "accuracy": 0.5934891485809682
+      },
+      "logistic__economy_nan__2021-2024": {
+        "n": 3594,
+        "log_loss": 0.6795127646165228,
+        "brier": 0.24324444633926534,
+        "roc_auc": 0.5935918037133308,
+        "accuracy": 0.5748469671675014
+      },
+      "xgboost_depth3__economy_nan__2021-2024": {
+        "n": 3594,
+        "log_loss": 0.6733308703555588,
+        "brier": 0.24033221141511413,
+        "roc_auc": 0.6122374390754585,
+        "accuracy": 0.5818030050083473
+      },
+      "xgboost_depth5__economy_nan__2021-2024": {
+        "n": 3594,
+        "log_loss": 0.6647091311182909,
+        "brier": 0.23657457455615857,
+        "roc_auc": 0.6247232532899871,
+        "accuracy": 0.5812465219810796
+      },
+      "logistic__economy_routed__2021-2024": {
+        "n": 3594,
+        "log_loss": 0.6799356997761005,
+        "brier": 0.24339050610161428,
+        "roc_auc": 0.59768678776826,
+        "accuracy": 0.5804117974401781
+      },
+      "xgboost_depth3__economy_routed__2021-2024": {
+        "n": 3594,
+        "log_loss": 0.6605560461295701,
+        "brier": 0.23463822305415402,
+        "roc_auc": 0.6351578586773645,
+        "accuracy": 0.5895937673900946
+      },
+      "xgboost_depth5__economy_routed__2021-2024": {
+        "n": 3594,
+        "log_loss": 0.6511196413231273,
+        "brier": 0.23062749003765787,
+        "roc_auc": 0.6454550973429838,
+        "accuracy": 0.5934891485809682
+      },
+      "logistic__base__2023-2024": {
+        "n": 3594,
+        "log_loss": 0.6779910794265493,
+        "brier": 0.24247508846712157,
+        "roc_auc": 0.5965536284637476,
+        "accuracy": 0.5826377295492488
+      },
+      "xgboost_depth3__base__2023-2024": {
+        "n": 3594,
+        "log_loss": 0.656091198595231,
+        "brier": 0.23259362632820596,
+        "roc_auc": 0.6404787671623225,
+        "accuracy": 0.5918196994991652
+      },
+      "xgboost_depth5__base__2023-2024": {
+        "n": 3594,
+        "log_loss": 0.6495160897039934,
+        "brier": 0.22988931354140563,
+        "roc_auc": 0.6482465687744224,
+        "accuracy": 0.6021146355036171
+      },
+      "logistic__economy_nan__2023-2024": {
+        "n": 3594,
+        "log_loss": 0.6816683620335809,
+        "brier": 0.24428235159648476,
+        "roc_auc": 0.5982899933840966,
+        "accuracy": 0.5823594880356149
+      },
+      "xgboost_depth3__economy_nan__2023-2024": {
+        "n": 3594,
+        "log_loss": 0.6736325576512039,
+        "brier": 0.2404223341480023,
+        "roc_auc": 0.6138279196081008,
+        "accuracy": 0.5826377295492488
+      },
+      "xgboost_depth5__economy_nan__2023-2024": {
+        "n": 3594,
+        "log_loss": 0.6666033061817553,
+        "brier": 0.23742478665269687,
+        "roc_auc": 0.6211365415922274,
+        "accuracy": 0.5826377295492488
+      },
+      "logistic__economy_routed__2023-2024": {
+        "n": 3594,
+        "log_loss": 0.6779910794265493,
+        "brier": 0.24247508846712157,
+        "roc_auc": 0.5965536284637476,
+        "accuracy": 0.5826377295492488
+      },
+      "xgboost_depth3__economy_routed__2023-2024": {
+        "n": 3594,
+        "log_loss": 0.656091198595231,
+        "brier": 0.23259362632820596,
+        "roc_auc": 0.6404787671623225,
+        "accuracy": 0.5918196994991652
+      },
+      "xgboost_depth5__economy_routed__2023-2024": {
+        "n": 3594,
+        "log_loss": 0.6495160897039934,
+        "brier": 0.22988931354140563,
+        "roc_auc": 0.6482465687744224,
+        "accuracy": 0.6021146355036171
+      }
+    }
+  },
+  "player": {
+    "selected": "xgboost__2023-2024",
+    "selected_candidate": {
+      "cat": [
+        "Agent",
+        "Map",
+        "LengthBand"
+      ],
+      "num": [
+        "KPR",
+        "DPR",
+        "APR",
+        "ADR",
+        "FKPR",
+        "FDPR",
+        "ClutchRate",
+        "ObjectiveRate",
+        "HS_Percent"
+      ],
+      "kind": "xgboost",
+      "scope": "2023-2024"
+    },
+    "temperature": 0.90468443567284,
+    "selection_series": 249,
+    "calibration_series": 249,
+    "ranking": [
+      "xgboost__2023-2024",
+      "xgboost__2021-2024",
+      "logistic__2023-2024",
+      "no_openings__2023-2024",
+      "conservative__2023-2024",
+      "logistic__2021-2024",
+      "no_openings__2021-2024",
+      "conservative__2021-2024",
+      "kd_only__2023-2024",
+      "kd_only__2021-2024",
+      "acs_context__2023-2024",
+      "acs_context__2021-2024",
+      "acs_only__2023-2024",
+      "acs_only__2021-2024",
+      "adr_only__2023-2024",
+      "adr_only__2021-2024",
+      "prior"
+    ],
+    "validation_selection": {
+      "prior": {
+        "n": 6340,
+        "log_loss": 0.6931471805599452,
+        "brier": 0.25,
+        "roc_auc": 0.5,
+        "accuracy": 0.5
+      },
+      "kd_only__2021-2024": {
+        "n": 6340,
+        "log_loss": 0.529310538008949,
+        "brier": 0.17784297624555204,
+        "roc_auc": 0.8104220859994626,
+        "accuracy": 0.7304416403785489
+      },
+      "acs_only__2021-2024": {
+        "n": 6340,
+        "log_loss": 0.6474086343022245,
+        "brier": 0.22820413174987503,
+        "roc_auc": 0.6691481654708475,
+        "accuracy": 0.6220820189274447
+      },
+      "adr_only__2021-2024": {
+        "n": 6340,
+        "log_loss": 0.6565083295207312,
+        "brier": 0.23238692751975593,
+        "roc_auc": 0.6495876663117357,
+        "accuracy": 0.6014195583596215
+      },
+      "acs_context__2021-2024": {
+        "n": 6340,
+        "log_loss": 0.6443916989529584,
+        "brier": 0.22672062230997042,
+        "roc_auc": 0.6750811034043527,
+        "accuracy": 0.624763406940063
+      },
+      "logistic__2021-2024": {
+        "n": 6340,
+        "log_loss": 0.4273900804906517,
+        "brier": 0.13940948571938244,
+        "roc_auc": 0.8851477276119776,
+        "accuracy": 0.7929022082018927
+      },
+      "xgboost__2021-2024": {
+        "n": 6340,
+        "log_loss": 0.41480016117514906,
+        "brier": 0.13713786018530308,
+        "roc_auc": 0.8887561822687061,
+        "accuracy": 0.7919558359621451
+      },
+      "no_openings__2021-2024": {
+        "n": 6340,
+        "log_loss": 0.4327204442377903,
+        "brier": 0.1409694510261295,
+        "roc_auc": 0.8819071739195335,
+        "accuracy": 0.7938485804416404
+      },
+      "conservative__2021-2024": {
+        "n": 6340,
+        "log_loss": 0.4332760527341333,
+        "brier": 0.1412028293536411,
+        "roc_auc": 0.8816168933913164,
+        "accuracy": 0.7929022082018927
+      },
+      "diagnostic_controls_only__2021-2024": {
+        "n": 6340,
+        "log_loss": 0.14538187706919886,
+        "brier": 0.04392933816807191,
+        "roc_auc": 0.9871680482440863,
+        "accuracy": 0.9408517350157729
+      },
+      "diagnostic_controls_plus_player__2021-2024": {
+        "n": 6340,
+        "log_loss": 0.13950701612664182,
+        "brier": 0.04218666870617022,
+        "roc_auc": 0.9881559175631165,
+        "accuracy": 0.943217665615142
+      },
+      "kd_only__2023-2024": {
+        "n": 6340,
+        "log_loss": 0.5270793024997876,
+        "brier": 0.17729899361340917,
+        "roc_auc": 0.8104220859994626,
+        "accuracy": 0.7304416403785489
+      },
+      "acs_only__2023-2024": {
+        "n": 6340,
+        "log_loss": 0.6465413462478604,
+        "brier": 0.22777818657167476,
+        "roc_auc": 0.6691546338405199,
+        "accuracy": 0.6241324921135647
+      },
+      "adr_only__2023-2024": {
+        "n": 6340,
+        "log_loss": 0.6562504145856276,
+        "brier": 0.2322898058472383,
+        "roc_auc": 0.6495876663117357,
+        "accuracy": 0.6014195583596215
+      },
+      "acs_context__2023-2024": {
+        "n": 6340,
+        "log_loss": 0.6434632527632894,
+        "brier": 0.2263419967866358,
+        "roc_auc": 0.6749303406342982,
+        "accuracy": 0.625236593059937
+      },
+      "logistic__2023-2024": {
+        "n": 6340,
+        "log_loss": 0.41617463001809846,
+        "brier": 0.13560455247234982,
+        "roc_auc": 0.8888741056235011,
+        "accuracy": 0.8006309148264984
+      },
+      "xgboost__2023-2024": {
+        "n": 6340,
+        "log_loss": 0.4119768425811085,
+        "brier": 0.1347617306991665,
+        "roc_auc": 0.8908009831921903,
+        "accuracy": 0.794794952681388
+      },
+      "no_openings__2023-2024": {
+        "n": 6340,
+        "log_loss": 0.4215919806748797,
+        "brier": 0.1372416283034309,
+        "roc_auc": 0.8860664351322035,
+        "accuracy": 0.799211356466877
+      },
+      "conservative__2023-2024": {
+        "n": 6340,
+        "log_loss": 0.42310194019037484,
+        "brier": 0.13789151964404245,
+        "roc_auc": 0.8852121127685617,
+        "accuracy": 0.7976340694006309
+      },
+      "diagnostic_controls_only__2023-2024": {
+        "n": 6340,
+        "log_loss": 0.14527897441724755,
+        "brier": 0.04356710754216428,
+        "roc_auc": 0.9871754122341749,
+        "accuracy": 0.9443217665615142
+      },
+      "diagnostic_controls_plus_player__2023-2024": {
+        "n": 6340,
+        "log_loss": 0.13970619802199835,
+        "brier": 0.04199080742230214,
+        "roc_auc": 0.9880998915304163,
+        "accuracy": 0.9443217665615142
+      }
+    },
+    "calibration_validation_before": {
+      "n": 6330,
+      "log_loss": 0.4216146214463568,
+      "brier": 0.13879567147532965,
+      "roc_auc": 0.8844148953427722,
+      "accuracy": 0.7913112164296998
+    },
+    "calibration_validation_after": {
+      "n": 6330,
+      "log_loss": 0.4204801686118861,
+      "brier": 0.13878424069488957,
+      "roc_auc": 0.8844148953427721,
+      "accuracy": 0.7913112164296998
+    }
+  },
+  "wall_seconds": 35.3,
+  "peak_memory_bytes": 1530150912
+}

@@ -130,3 +130,15 @@ def test_first_requests_record_status_latency_and_memory(server):
     assert rows[2]["repeat_statuses"] == ["404"]
     assert len(_Handler.seen) == 3 * 4
     assert "repeat_median_ms" not in first_requests(server, endpoints[:1], os.getpid(), 0)[0]
+
+
+def test_the_recorded_command_never_holds_an_absolute_interpreter_path():
+    from scripts.api_footprint import ROOT, recorded_command
+
+    arguments = ["-m", "uvicorn", "backend.app.main:app", "--port", "8123"]
+    inside = recorded_command([str(ROOT / ".venv" / "bin" / "python"), *arguments])
+    assert inside == ".venv/bin/python -m uvicorn backend.app.main:app --port 8123"
+    outside = recorded_command(["/home/someone/tools/python3.12", *arguments])
+    assert outside == "python3.12 -m uvicorn backend.app.main:app --port 8123"
+    # The interpreter that runs this test, whatever it is, is recorded without its directory.
+    assert not recorded_command([sys.executable, *arguments]).startswith("/")

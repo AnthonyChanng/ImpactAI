@@ -4,7 +4,7 @@
     "sha": "4e38a5b62c90df5ac599d5c473b5eea56f62c01e",
     "dirty": false
   },
-  "command": "/Users/anthonychanng/GitHub/ImpactAI/.venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8123",
+  "command": ".venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8123",
   "server_pid": 77390,
   "hardware": {
     "platform": "macOS-27.0-arm64-arm-64bit",

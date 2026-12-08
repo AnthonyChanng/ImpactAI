@@ -161,6 +161,21 @@ def stop(process):
         process.kill()
 
 
+def recorded_command(command):
+    """The command as the result file records it.
+
+    The interpreter is written relative to the repository, or as its file name when it is
+    outside it. Its absolute path would put the home directory of whoever ran the
+    measurement into a committed file.
+    """
+    interpreter = Path(command[0])
+    try:
+        shown = interpreter.relative_to(ROOT)
+    except ValueError:
+        shown = Path(interpreter.name)
+    return " ".join([str(shown), *command[1:]])
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--memory", type=int, metavar="PID", help="Print one reading and exit")
@@ -207,7 +222,7 @@ def main(argv=None):
     result = {
         "started_at": started_at.isoformat(),
         "git": git,
-        "command": " ".join(command),
+        "command": recorded_command(command),
         "server_pid": process.pid,
         "hardware": hardware(),
         "model_version": meta.get("meta", {}).get("model_version"),

@@ -4,6 +4,10 @@ On PostgreSQL each statement runs once to warm caches, then under EXPLAIN (ANALY
 SETTINGS). On SQLite the script records EXPLAIN QUERY PLAN and a wall-clock time instead.
 
     python -m scripts.explain_players --output docs/perf/players_before.txt
+    python -m scripts.explain_players --season 2024 --compare-live
+
+`--compare-live` checks the precomputed listings against a fresh aggregation of every player
+record: all time, then each season in the database.
 
 `make explain-players OUT=...` runs it against the Docker Compose PostgreSQL database.
 """
@@ -15,9 +19,10 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, select, text
 
 from backend.app.core.config import settings
+from backend.app.models import Match
 from backend.app.repositories.analytics import live_player_list_queries, player_list_queries
 from scripts.bench_api import git_state
 
@@ -30,9 +35,11 @@ def literal_sql(statement, dialect):
     return str(statement.compile(dialect=dialect, compile_kwargs={"literal_binds": True}))
 
 
-def endpoint_statements(version, q=None, agent=None, map_name=None, page=1, page_size=20):
+def endpoint_statements(
+    version, q=None, agent=None, map_name=None, page=1, page_size=20, season=None
+):
     """The two statements GET /api/players runs for one request, in execution order."""
-    total, rows = player_list_queries(version, q, agent, map_name)
+    total, rows = player_list_queries(version, q, agent, map_name, season)
     return [("count", total), ("page", rows.offset((page - 1) * page_size).limit(page_size))]
 
 
@@ -48,26 +55,59 @@ def plan(connection, sql):
     return "\n".join(row[-1] for row in rows) + f"\nWall-clock execution: {elapsed:.3f} ms"
 
 
-def compare_with_live(connection, version):
-    """Check the served listing against a fresh aggregation of every player record."""
-    served_total, served_rows = player_list_queries(version)
-    live_total, live_rows = live_player_list_queries(version)
+FIELDS = ["games", "acs", "adr", "kills", "deaths", "score"]
+
+
+def compare_listing(connection, version, season=None):
+    """One served listing against a fresh aggregation of every player record it covers.
+
+    An average is NULL when none of a player's maps has the value, so NULL must meet NULL.
+    Differences are taken where both sides have a number; a NULL on one side only is counted
+    as a mismatch.
+    """
+    served_total, served_rows = player_list_queries(version, season=season)
+    live_total, live_rows = live_player_list_queries(version, season=season)
     served = connection.execute(served_rows).mappings().all()
     live = connection.execute(live_rows).mappings().all()
-    fields = ["games", "acs", "adr", "kills", "deaths", "score"]
-    worst = {
-        field: max((abs(a[field] - b[field]) for a, b in zip(served, live)), default=0.0)
-        for field in fields
+    pairs = {field: [(a[field], b[field]) for a, b in zip(served, live)] for field in FIELDS}
+    return {
+        "rows": (len(served), len(live)),
+        "totals": (connection.scalar(served_total), connection.scalar(live_total)),
+        "same_order": [row["id"] for row in served] == [row["id"] for row in live],
+        "worst": {
+            field: max((abs(a - b) for a, b in values if None not in (a, b)), default=0.0)
+            for field, values in pairs.items()
+        },
+        "null_both": {
+            field: sum(a is None and b is None for a, b in values)
+            for field, values in pairs.items()
+        },
+        "null_one_side": sum((a is None) != (b is None) for v in pairs.values() for a, b in v),
     }
-    same_order = [row["id"] for row in served] == [row["id"] for row in live]
-    totals = (connection.scalar(served_total), connection.scalar(live_total))
+
+
+def comparison_lines(result):
+    rows, totals = result["rows"], result["totals"]
+    nulls = {field: count for field, count in result["null_both"].items() if count}
     return [
-        "== served listing vs live aggregation (all players, listing order) ==",
-        f"Rows: served {len(served)}, live {len(live)}; totals: served {totals[0]}, live {totals[1]}",
-        f"Same player order: {same_order}",
+        f"Rows: served {rows[0]}, live {rows[1]}; totals: served {totals[0]}, live {totals[1]}",
+        f"Same player order: {result['same_order']}",
         "Largest absolute difference: "
-        + ", ".join(f"{field} {float(value):.3g}" for field, value in worst.items()),
+        + ", ".join(f"{field} {float(value):.3g}" for field, value in result["worst"].items()),
+        "NULL in both served and live: "
+        + (", ".join(f"{field} {count}" for field, count in nulls.items()) or "none"),
+        f"NULL on one side only: {result['null_one_side']}",
     ]
+
+
+def compare_with_live(connection, version):
+    """Check every precomputed listing: all time, then each season in the database."""
+    lines = ["== served listing vs live aggregation (all players, listing order) =="]
+    lines += comparison_lines(compare_listing(connection, version))
+    for season in connection.scalars(select(Match.season).distinct().order_by(Match.season)):
+        lines += ["", f"== season {season}: served listing vs live aggregation =="]
+        lines += comparison_lines(compare_listing(connection, version, season))
+    return lines
 
 
 def server_version(connection):
@@ -104,6 +144,7 @@ def main(argv=None):
     parser.add_argument("--q")
     parser.add_argument("--agent")
     parser.add_argument("--map", dest="map_name")
+    parser.add_argument("--season", type=int, help="Plans for the listing of one season")
     parser.add_argument("--page", type=int, default=1)
     parser.add_argument("--page-size", type=int, default=20)
     parser.add_argument("--output", type=Path, help="Write here instead of standard output")
@@ -122,6 +163,7 @@ def main(argv=None):
             q=args.q,
             agent=args.agent,
             map_name=args.map_name,
+            season=args.season,
             page=args.page,
             page_size=args.page_size,
         )

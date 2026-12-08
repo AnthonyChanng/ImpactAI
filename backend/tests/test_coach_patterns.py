@@ -1,7 +1,6 @@
 """Behavior tests for descriptive patterns, chronology, and report cache upgrades."""
 
 from copy import deepcopy
-from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -21,7 +20,9 @@ from backend.app.models import (
     Match,
     ModelVersion,
     Player,
+    Stage,
     Team,
+    Tournament,
 )
 from backend.app.services.coach import COACH_VERSION, evidence_coach
 from ml.features.build import COMPONENTS
@@ -79,16 +80,24 @@ def pattern_client(tmp_path, monkeypatch):
                 Team(id=1, name="One"),
                 Team(id=2, name="Two"),
                 ModelVersion(id="v1-pattern-test", metrics={}, manifest={}),
+                Tournament(id=1, season=2021, name="test"),
+                Stage(id=1, tournament_id=1, name="test"),
             ]
         )
-        # Target game 10; older same-series map 11, later 12, other agent 13, tied time 14 excluded.
+        # Target game 10. Excluded: map 11 of the same series, the later series 12 and 14, and
+        # series 13 on another agent. A series has one place in the order, so no two can tie.
         for game_id in range(1, 15):
             match_id = 10 if game_id == 11 else game_id
             if game_id != 11:
-                day = 10 if game_id == 14 else min(game_id, 12)
                 db.add(
                     Match(
-                        id=match_id, date=datetime(2021, 1, day), event="test", split="validation"
+                        id=match_id,
+                        season=2021,
+                        tournament_id=1,
+                        stage_id=1,
+                        bracket_round="test",
+                        sequence=match_id,
+                        split="validation",
                     )
                 )
             db.add(
@@ -105,7 +114,9 @@ def pattern_client(tmp_path, monkeypatch):
                     num_rounds=20,
                     winner_side=1,
                     outcome_reliable=True,
-                    raw={},
+                    sequence=game_id,
+                    map_number=2 if game_id == 11 else 1,
+                    team1_first_side="attack",
                 )
             )
             detail = performance(game_id)["impact"]
@@ -162,6 +173,15 @@ def pattern_client(tmp_path, monkeypatch):
         engine.dispose()
 
 
+NEEDS_ORDER_BY_SEQUENCE = pytest.mark.xfail(
+    strict=True,
+    raises=AttributeError,
+    reason="Stage 3: analytics.impact_rows and earlier_performances still order and compare by "
+    "Match.date, which the VCT schema does not have. They move to Match.sequence.",
+)
+
+
+@NEEDS_ORDER_BY_SEQUENCE
 def test_coach_history_excludes_future_other_agent_and_same_series_and_upgrades_cache(
     pattern_client,
 ):
@@ -186,6 +206,7 @@ def test_coach_history_excludes_future_other_agent_and_same_series_and_upgrades_
         assert db.scalar(select(CoachingReport)).report["history_signature"] != old_signature
 
 
+@NEEDS_ORDER_BY_SEQUENCE
 def test_peer_range_endpoint_is_optional_and_checks_performance_exists(pattern_client):
     client, _ = pattern_client
     response = client.get("/api/players/1/peer-ranges?game_id=10")

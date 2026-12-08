@@ -169,6 +169,14 @@ def assert_serving(version):
         assert 0 < prediction["data"]["team1_probability"] < 1
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=ValueError,
+    reason="Stage 4: ml.train still reads the old three-CSV layout. There is no build of that "
+    "layout to import as observations, and its artifacts carry no source_revision, so the "
+    "importer refuses them. scripts/tests/test_import_data.py covers import, repair, "
+    "activation and player totals on the new shape until training is ported.",
+)
 def test_train_import_restart_and_rollback(tmp_path, monkeypatch, release_engine):
     monkeypatch.chdir(tmp_path)
     source, artifacts = tmp_path / "source", tmp_path / "artifacts"

@@ -1,7 +1,6 @@
 """Tiny artificial database fixtures test constraints, never product analytics or ML quality."""
 
 import os
-from datetime import datetime
 
 import pytest
 from alembic import command
@@ -25,7 +24,9 @@ from backend.app.models import (
     PlayerSummary,
     Round,
     RoundPrediction,
+    Stage,
     Team,
+    Tournament,
 )
 from backend.app.repositories.analytics import (
     live_player_list_queries,
@@ -103,9 +104,19 @@ def contract_engine(tmp_path_factory):
 
     with engine.begin() as db:
         assert db.execute(select(Game.id)).first() is None, "Use an empty test database"
+        db.execute(Tournament.__table__.insert(), dict(id=1, season=2021, name="test"))
+        db.execute(Stage.__table__.insert(), dict(id=1, tournament_id=1, name="test"))
         db.execute(
             Match.__table__.insert(),
-            dict(id=1, date=datetime(2021, 1, 1), event="test", split="train"),
+            dict(
+                id=1,
+                season=2021,
+                tournament_id=1,
+                stage_id=1,
+                bracket_round="test",
+                sequence=1,
+                split="train",
+            ),
         )
         db.execute(Team.__table__.insert(), [dict(id=i, name=f"test-{i}") for i in (1, 2)])
         db.execute(Player.__table__.insert(), [dict(id=i, name=f"test-{i}") for i in (1, 2)])
@@ -125,7 +136,9 @@ def contract_engine(tmp_path_factory):
                     num_rounds=13,
                     winner_side=1,
                     outcome_reliable=True,
-                    raw={},
+                    sequence=i,
+                    map_number=i,
+                    team1_first_side="attack",
                 ),
             )
             db.execute(
@@ -157,7 +170,6 @@ def contract_engine(tmp_path_factory):
                     team1_side="attack",
                     team1_won=True,
                     win_type="elim",
-                    raw={},
                 ),
             )
         db.execute(ModelVersion.__table__.insert(), dict(id=VERSION, metrics={}, manifest={}))
@@ -348,17 +360,28 @@ def test_round_history_allows_regulation_and_extended_overtime(scores, previous_
     assert request.round_number == sum(scores) + 1
 
 
-def test_search_interprets_sql_wildcards_as_literal_text(readiness_client):
+def test_player_search_interprets_sql_wildcards_as_literal_text(readiness_client):
     client, connection = readiness_client
     activate_contract_model()
     connection.execute(Player.__table__.update().where(Player.id == 1).values(name="test_50%"))
     connection.execute(Player.__table__.update().where(Player.id == 2).values(name="testX500"))
-    connection.execute(Match.__table__.update().values(event="Test_50% Cup"))
     for query in ["_", "%", "TEST_50%"]:
         response = client.get("/api/players", params={"q": query})
         assert response.status_code == 200
         assert [row["id"] for row in response.json()["data"]] == [1]
     assert client.get("/api/players", params={"q": "test"}).json()["meta"]["total"] == 2
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AttributeError,
+    reason="Stage 3: GET /api/matches still filters by Match.event and orders by Match.date, "
+    "which the VCT schema does not have. The event search moves to the tournament name.",
+)
+def test_event_search_interprets_sql_wildcards_as_literal_text(readiness_client):
+    client, connection = readiness_client
+    activate_contract_model()
+    connection.execute(Tournament.__table__.update().values(name="Test_50% Cup"))
     for event_query in ["_", "%", "test_50%"]:
         assert (
             client.get("/api/matches", params={"event": event_query}).json()["meta"]["total"] == 2
@@ -383,7 +406,9 @@ def add_player_game(connection, game_id, player_id, acs):
             num_rounds=20,
             winner_side=1,
             outcome_reliable=True,
-            raw={},
+            sequence=game_id,
+            map_number=game_id,
+            team1_first_side="attack",
         ),
     )
     connection.execute(

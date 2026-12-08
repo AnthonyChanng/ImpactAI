@@ -1,9 +1,6 @@
-from datetime import datetime
-
 from sqlalchemy import (
     JSON,
     CheckConstraint,
-    DateTime,
     Float,
     ForeignKey,
     ForeignKeyConstraint,
@@ -19,25 +16,89 @@ class Base(DeclarativeBase):
     pass
 
 
+SIDES = "('attack', 'defend')"
+WIN_TYPES = "('elim', 'boom', 'defuse', 'time')"
+BUY_CLASSES = "('eco', 'semi-eco', 'semi-buy', 'full-buy')"
+ECONOMY = (
+    "team1_loadout_value",
+    "team2_loadout_value",
+    "team1_remaining_credits",
+    "team2_remaining_credits",
+    "team1_buy_class",
+    "team2_buy_class",
+)
+# A round has all six economy values or none of them.
+ECONOMY_TOGETHER = " AND ".join(
+    f"({ECONOMY[0]} IS NULL) = ({column} IS NULL)" for column in ECONOMY[1:]
+)
+
+
+class DatasetRevision(Base):
+    """The normalized build the observations came from (scripts.build_vct). A database holds
+    one: observations of another build are refused, never merged."""
+
+    __tablename__ = "dataset_revisions"
+    revision: Mapped[str] = mapped_column(String(64), primary_key=True)
+    rows: Mapped[dict] = mapped_column(JSON)
+    table_hashes: Mapped[dict] = mapped_column(JSON)
+
+
+class Tournament(Base):
+    __tablename__ = "tournaments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    season: Mapped[int] = mapped_column(Integer, index=True)
+    name: Mapped[str] = mapped_column(String(200))
+
+
+class Stage(Base):
+    """A stage of one tournament. `source_id` is the dataset's stage ID, which several
+    tournaments can share, so it is not the key."""
+
+    __tablename__ = "stages"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tournament_id: Mapped[int] = mapped_column(
+        ForeignKey("tournaments.id", name="fk_stages_tournament"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(200))
+    source_id: Mapped[int | None] = mapped_column(Integer)
+    __table_args__ = (UniqueConstraint("tournament_id", "name", name="uq_stages_name"),)
+
+
 class Match(Base):
+    """A series. The dataset has no dates: `sequence` is the order of play, 1 for the first
+    series, built from season, tournament, stage and round names (ml.preprocessing.vct_order).
+    """
+
     __tablename__ = "matches"
     id: Mapped[int] = mapped_column(primary_key=True)
-    date: Mapped[datetime] = mapped_column(DateTime, index=True)
-    event: Mapped[str] = mapped_column(String(500), index=True)
-    patch: Mapped[str | None] = mapped_column(String(300), index=True)
+    season: Mapped[int] = mapped_column(Integer, index=True)
+    tournament_id: Mapped[int] = mapped_column(
+        ForeignKey("tournaments.id", name="fk_matches_tournament"), index=True
+    )
+    stage_id: Mapped[int] = mapped_column(
+        ForeignKey("stages.id", name="fk_matches_stage"), index=True
+    )
+    bracket_round: Mapped[str] = mapped_column(String(100))
+    sequence: Mapped[int] = mapped_column(Integer, index=True, unique=True)
     split: Mapped[str] = mapped_column(String(16), index=True)
 
 
 class Team(Base):
+    """`source_id` is NULL when the dataset has no ID for the name and `id` was generated."""
+
     __tablename__ = "teams"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
+    source_id: Mapped[int | None] = mapped_column(Integer)
 
 
 class Player(Base):
+    """`source_id` is NULL when the dataset has no ID for the name and `id` was generated."""
+
     __tablename__ = "players"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200), index=True)
+    source_id: Mapped[int | None] = mapped_column(Integer)
 
 
 class Game(Base):
@@ -54,7 +115,11 @@ class Game(Base):
     num_rounds: Mapped[int] = mapped_column(Integer)
     winner_side: Mapped[int | None] = mapped_column(Integer)
     outcome_reliable: Mapped[bool]
-    raw: Mapped[dict] = mapped_column(JSON)
+    # Order of play over all maps, and this map's number among the maps its series played.
+    sequence: Mapped[int] = mapped_column(Integer, index=True, unique=True)
+    map_number: Mapped[int] = mapped_column(Integer)
+    team1_first_side: Mapped[str] = mapped_column(String(16))
+    __table_args__ = (CheckConstraint(f"team1_first_side IN {SIDES}", name="ck_game_first_side"),)
 
 
 class GamePlayer(Base):
@@ -68,10 +133,12 @@ class GamePlayer(Base):
     kills: Mapped[float] = mapped_column(Float)
     deaths: Mapped[float] = mapped_column(Float)
     assists: Mapped[float] = mapped_column(Float)
-    acs: Mapped[float] = mapped_column(Float)
-    adr: Mapped[float] = mapped_column(Float)
-    first_kills: Mapped[float] = mapped_column(Float)
-    first_deaths: Mapped[float] = mapped_column(Float)
+    # The dataset has no combat score, damage or first kills for some maps, mostly in the
+    # China league. They stay NULL; nothing is filled in.
+    acs: Mapped[float | None] = mapped_column(Float)
+    adr: Mapped[float | None] = mapped_column(Float)
+    first_kills: Mapped[float | None] = mapped_column(Float)
+    first_deaths: Mapped[float | None] = mapped_column(Float)
     stats: Mapped[dict] = mapped_column(JSON)
     __table_args__ = (
         Index(
@@ -95,10 +162,26 @@ class Round(Base):
     number: Mapped[int] = mapped_column(Integer, primary_key=True)
     team1_pre_score: Mapped[int] = mapped_column(Integer)
     team2_pre_score: Mapped[int] = mapped_column(Integer)
-    team1_side: Mapped[str | None] = mapped_column(String(16))
+    team1_side: Mapped[str] = mapped_column(String(16))
     team1_won: Mapped[bool]
     win_type: Mapped[str] = mapped_column(String(20))
-    raw: Mapped[dict] = mapped_column(JSON)
+    # Buy-phase values, known before the round is played. NULL where the dataset has none:
+    # whole maps, and overtime rounds from 2023. Never zero-filled.
+    team1_loadout_value: Mapped[int | None] = mapped_column(Integer)
+    team2_loadout_value: Mapped[int | None] = mapped_column(Integer)
+    team1_remaining_credits: Mapped[int | None] = mapped_column(Integer)
+    team2_remaining_credits: Mapped[int | None] = mapped_column(Integer)
+    team1_buy_class: Mapped[str | None] = mapped_column(String(16))
+    team2_buy_class: Mapped[str | None] = mapped_column(String(16))
+    __table_args__ = (
+        CheckConstraint(f"team1_side IN {SIDES}", name="ck_round_side"),
+        CheckConstraint(f"win_type IN {WIN_TYPES}", name="ck_round_win_type"),
+        CheckConstraint(ECONOMY_TOGETHER, name="ck_round_economy"),
+        CheckConstraint(
+            f"team1_buy_class IN {BUY_CLASSES} AND team2_buy_class IN {BUY_CLASSES}",
+            name="ck_round_buy_class",
+        ),
+    )
 
 
 class ModelVersion(Base):
@@ -143,8 +226,9 @@ class PlayerSummary(Base):
     player_id: Mapped[int] = mapped_column(ForeignKey("players.id"), primary_key=True)
     rank: Mapped[int] = mapped_column(Integer)
     games: Mapped[int] = mapped_column(Integer)
-    acs: Mapped[float] = mapped_column(Float)
-    adr: Mapped[float] = mapped_column(Float)
+    # Averages over the games that have the value; NULL when none of a player's games does.
+    acs: Mapped[float | None] = mapped_column(Float)
+    adr: Mapped[float | None] = mapped_column(Float)
     kills: Mapped[float] = mapped_column(Float)
     deaths: Mapped[float] = mapped_column(Float)
     score: Mapped[float] = mapped_column(Float)

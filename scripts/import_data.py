@@ -1,19 +1,33 @@
-"""Validated, transactional, idempotent imports. No source data is replaced or fabricated."""
+"""Validated, transactional, idempotent imports. No source data is replaced or fabricated.
+
+Two things are imported, in this order:
+
+    python -m scripts.import_data --observations data/normalized
+    python -m scripts.import_data --version v1-... [--activate]
+
+Observations are the tables scripts.build_vct wrote from the VCT dataset. A database holds the
+observations of one build: importing the same build again changes nothing, and another build
+is refused. A model version brings the predictions made for those observations; it is refused
+unless it was trained on the same build. With no arguments the active version is imported
+again, which repairs or repeats an earlier import.
+"""
 
 import argparse
 import json
 import os
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pandas as pd
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from backend.app.core.config import settings
 from backend.app.core.database import engine
 from backend.app.models import (
+    DatasetRevision,
     Game,
     GamePlayer,
     ImpactPrediction,
@@ -22,35 +36,124 @@ from backend.app.models import (
     Player,
     Round,
     RoundPrediction,
+    Stage,
     Team,
+    Tournament,
 )
 from backend.app.repositories.analytics import rebuild_player_summaries
 from backend.app.repositories.release import verified_import_counts
 from ml.models.inference import artifact_directory, load_bundle
-from ml.preprocessing.audit import audit, load_data
+from ml.preprocessing.vct_build import load
+
+# Build table -> database table, parents before the tables that refer to them.
+OBSERVATIONS = {
+    "tournaments": Tournament,
+    "stages": Stage,
+    "matches": Match,
+    "teams": Team,
+    "players": Player,
+    "games": Game,
+    "game_players": GamePlayer,
+    "rounds": Round,
+}
+# Build column -> database column, for the tables that are copied column by column.
+COPIED = {
+    "tournaments": {"TournamentID": "id", "Season": "season", "Tournament": "name"},
+    "stages": {
+        "StageID": "id",
+        "TournamentID": "tournament_id",
+        "Stage": "name",
+        "SourceStageID": "source_id",
+    },
+    "matches": {
+        "MatchID": "id",
+        "Season": "season",
+        "TournamentID": "tournament_id",
+        "StageID": "stage_id",
+        "MatchType": "bracket_round",
+        "Sequence": "sequence",
+        "Split": "split",
+    },
+    "teams": {"TeamID": "id", "Team": "name", "SourceTeamID": "source_id"},
+    "players": {"PlayerID": "id", "PlayerName": "name", "SourcePlayerID": "source_id"},
+    "games": {
+        "GameID": "id",
+        "MatchID": "match_id",
+        "Map": "map",
+        "Team1ID": "team1_id",
+        "Team2ID": "team2_id",
+        "Team1": "team1_name",
+        "Team2": "team2_name",
+        "Team1_Rounds": "team1_score",
+        "Team2_Rounds": "team2_score",
+        "NumRounds": "num_rounds",
+        "GameWinnerSide": "winner_side",
+        "Sequence": "sequence",
+        "MapNumber": "map_number",
+        "Team1_FirstSide": "team1_first_side",
+    },
+    "rounds": {
+        "GameID": "game_id",
+        "RoundNumber": "number",
+        "Team1_PreScore": "team1_pre_score",
+        "Team2_PreScore": "team2_pre_score",
+        "Team1_Side": "team1_side",
+        "Team1_RoundWon": "team1_won",
+        "WinType_POST_ROUND": "win_type",
+        "Team1_LoadoutValue": "team1_loadout_value",
+        "Team2_LoadoutValue": "team2_loadout_value",
+        "Team1_RemainingCredits": "team1_remaining_credits",
+        "Team2_RemainingCredits": "team2_remaining_credits",
+        "Team1_BuyClass": "team1_buy_class",
+        "Team2_BuyClass": "team2_buy_class",
+    },
+}
+PLAYER_COLUMNS = {
+    "GameID": "game_id",
+    "PlayerID": "player_id",
+    "TeamSide": "team_side",
+    "Agent": "agent",
+    "Kills": "kills",
+    "Deaths": "deaths",
+    "Assists": "assists",
+    "ACS": "acs",
+    "ADR": "adr",
+    "FirstKills": "first_kills",
+    "FirstDeaths": "first_deaths",
+}
 
 
 def upsert(connection, model, records):
     if not records:
         return
-    table = model.__table__
     insert = pg_insert if connection.dialect.name == "postgresql" else sqlite_insert
-    for start in range(0, len(records), 500):
-        statement = insert(table).values(records[start : start + 500])
-        connection.execute(statement.on_conflict_do_nothing())
+    statement = insert(model.__table__).on_conflict_do_nothing()
+    for start in range(0, len(records), 5000):
+        connection.execute(statement, records[start : start + 5000])
 
 
 def clean_records(frame):
+    """Rows as plain Python values; a missing value becomes None, never NaN or zero."""
     return json.loads(frame.to_json(orient="records", date_format="iso"))
 
 
-def refresh_query_statistics(connection):
-    if connection.dialect.name == "sqlite":
-        # Fresh imports need cardinalities so summary joins choose covering indexes.
+def lock_imports(connection):
+    # Imports run one at a time, so two cannot both find the database empty.
+    if connection.dialect.name == "postgresql":
+        connection.execute(text("LOCK TABLE dataset_revisions IN SHARE ROW EXCLUSIVE MODE"))
+        connection.execute(text("LOCK TABLE model_versions IN SHARE ROW EXCLUSIVE MODE"))
+    else:
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
+
+
+def refresh_query_statistics(connection, tables=None):
+    if connection.dialect.name == "sqlite" or tables is None:
+        # Fresh imports need cardinalities so joins choose the covering indexes.
         connection.execute(text("ANALYZE"))
     else:
-        # Rebuilt summaries are read right after activation, before autovacuum analyzes them.
-        connection.execute(text("ANALYZE player_summaries"))
+        # Rebuilt rows are read right after activation, before autovacuum analyzes them.
+        for table in tables:
+            connection.execute(text(f"ANALYZE {table}"))
 
 
 def activate_version(pointer: Path, version: str):
@@ -64,46 +167,118 @@ def activate_version(pointer: Path, version: str):
         temporary.replace(pointer)
 
 
+def observation_counts(connection):
+    return {
+        name: connection.scalar(select(func.count()).select_from(model))
+        for name, model in OBSERVATIONS.items()
+    }
+
+
+def observation_records(tables):
+    """{build table: rows for its database table}. Nothing is derived except what follows
+    from the build: a player's team, and the outcome every kept map is known to have."""
+    records = {}
+    for name, columns in COPIED.items():
+        frame = tables[name][list(columns)].rename(columns=columns)
+        if name == "rounds":
+            frame = frame.assign(team1_won=frame.team1_won.astype(bool))
+        if name == "games":
+            # The build keeps only maps whose final score is a finished map.
+            frame = frame.assign(outcome_reliable=True)
+        records[name] = clean_records(frame)
+    games = tables["games"].set_index("GameID")
+    board = tables["game_players"]
+    team1 = board.GameID.map(games.Team1ID)
+    team2 = board.GameID.map(games.Team2ID)
+    rows = board[list(PLAYER_COLUMNS)].rename(columns=PLAYER_COLUMNS)
+    rows = rows.assign(
+        team_id=team1.where(board.TeamSide == 1, team2), team_won=board.TeamWon.astype(bool)
+    )
+    records["game_players"] = [
+        {**row, "stats": stats}
+        for row, stats in zip(clean_records(rows), clean_records(board), strict=True)
+    ]
+    return {name: records[name] for name in OBSERVATIONS}
+
+
+def import_observations(directory):
+    """Import one build's tables, or confirm they are already there. Returns the row counts."""
+    started = time.perf_counter()
+    tables, report = load(directory)
+    with engine.begin() as conn:
+        lock_imports(conn)
+        recorded = conn.scalars(select(DatasetRevision.revision)).all()
+        counts = observation_counts(conn)
+        if recorded and recorded != [report["revision"]]:
+            raise ValueError(
+                "Database holds observations of another dataset build. Use a new database; "
+                "observations will not be silently overwritten."
+            )
+        if not recorded and any(counts.values()):
+            raise ValueError("Database has observations but no record of where they came from")
+        if recorded and counts == report["rows"]:
+            print(f"Observations already imported: build {report['revision'][:12]}")
+            return counts
+        for name, records in observation_records(tables).items():
+            upsert(conn, OBSERVATIONS[name], records)
+            print(f"Imported {name}: {len(records)} rows", flush=True)
+        upsert(
+            conn,
+            DatasetRevision,
+            [
+                {
+                    "revision": report["revision"],
+                    "rows": report["rows"],
+                    "table_hashes": report["table_hashes"],
+                }
+            ],
+        )
+        counts = observation_counts(conn)
+        if counts != report["rows"]:
+            raise ValueError("Observation import is incomplete")
+        refresh_query_statistics(conn)
+    print(
+        f"Verified observations: build {report['revision'][:12]} "
+        f"in {time.perf_counter() - started:.1f} s"
+    )
+    return counts
+
+
 def import_version(version, activate=False):
     directory = artifact_directory(settings.artifact_dir, version)
     _, manifest = load_bundle(directory)
-    frames = load_data(settings.data_dir)
-    report = audit(frames, settings.data_dir)
-    if report["errors"]:
-        raise ValueError(report["errors"])
     artifact_audit = json.loads((directory / "audit.json").read_text())
-    if (
-        manifest["source_hashes"] != report["source_hashes"]
-        or artifact_audit["counts"] != report["counts"]
-    ):
-        raise ValueError("Training artifacts do not match the source dataset")
     metrics = json.loads((directory / "metrics.json").read_text())
     if metrics["version"] != version:
         raise ValueError("Metrics version does not match candidate")
     with engine.begin() as conn:
-        # Serialize source-revision checks even on an initially empty database.
-        if conn.dialect.name == "postgresql":
-            conn.execute(text("LOCK TABLE model_versions IN SHARE ROW EXCLUSIVE MODE"))
-        else:
-            conn.exec_driver_sql("BEGIN IMMEDIATE")
-        prior_manifests = conn.execute(select(ModelVersion.manifest)).scalars().all()
-        if any(m["source_hashes"] != report["source_hashes"] for m in prior_manifests):
+        lock_imports(conn)
+        revision = conn.scalar(select(DatasetRevision.revision))
+        if revision is None:
             raise ValueError(
-                "Database contains another source revision. Use a new database or an explicit source migration; observations will not be silently overwritten."
+                "No observations. Run python -m scripts.import_data --observations first."
             )
+        counts = observation_counts(conn)
+        expected = {
+            "games": counts["games"],
+            "players": counts["game_players"],
+            "rounds": counts["rounds"],
+        }
+        if manifest.get("source_revision") != revision or artifact_audit["counts"] != expected:
+            raise ValueError("Training artifacts do not match the imported dataset")
         existing = conn.scalar(select(ModelVersion.manifest).where(ModelVersion.id == version))
         if existing is not None and existing != manifest:
             raise ValueError("An imported version already has a different artifact manifest")
-        if existing is None or verified_import_counts(conn, version, report["counts"]) is None:
+        if existing is None or verified_import_counts(conn, version, expected) is None:
             if existing is not None:
                 # The records may be complete with only per-player summaries missing or stale.
                 rebuild_player_summaries(conn, version)
-            if verified_import_counts(conn, version, report["counts"]) is None:
-                import_rows(conn, directory, version, frames, report, manifest, metrics)
+            if verified_import_counts(conn, version, expected) is None:
+                import_predictions(conn, directory, version, manifest, metrics)
                 rebuild_player_summaries(conn, version)
-                if verified_import_counts(conn, version, report["counts"]) is None:
+                if verified_import_counts(conn, version, expected) is None:
                     raise ValueError("Candidate import is incomplete")
-        refresh_query_statistics(conn)
+        refresh_query_statistics(conn, ["player_summaries"])
     # A failed commit must leave the serving version untouched. A failure here is safe to retry.
     if activate:
         activate_version(settings.artifact_dir / "current.json", version)
@@ -112,103 +287,7 @@ def import_version(version, activate=False):
         print(f"Verified import: {version}")
 
 
-def import_rows(conn, directory, version, frames, report, manifest, metrics):
-    g, p, r = (frames[k] for k in ["games", "players", "rounds"])
-    unreliable = set(report["unreliable_outcome_game_ids"])
-    games_by_id = g.set_index("GameID")
-    upsert(
-        conn,
-        Match,
-        [
-            {
-                "id": int(row.MatchID),
-                "date": row.Date.to_pydatetime(),
-                "patch": None if pd.isna(row.Patch) else row.Patch,
-                "event": row.EventName,
-                "split": row.Split,
-            }
-            for row in g.drop_duplicates("MatchID").itertuples()
-        ],
-    )
-    teams = {}
-    for row in g.sort_values("Date").itertuples():
-        teams[int(row.Team1ID)] = {"id": int(row.Team1ID), "name": row.Team1}
-        teams[int(row.Team2ID)] = {"id": int(row.Team2ID), "name": row.Team2}
-    upsert(conn, Team, list(teams.values()))
-    upsert(
-        conn,
-        Player,
-        [
-            {"id": int(row.PlayerID), "name": row.PlayerName}
-            for row in p.sort_values("Date").drop_duplicates("PlayerID", keep="last").itertuples()
-        ],
-    )
-    upsert(
-        conn,
-        Game,
-        [
-            {
-                "id": row["GameID"],
-                "match_id": row["MatchID"],
-                "map": row["Map"],
-                "team1_id": row["Team1ID"],
-                "team2_id": row["Team2ID"],
-                "team1_name": row["Team1"],
-                "team2_name": row["Team2"],
-                "team1_score": row["Team1_Rounds"],
-                "team2_score": row["Team2_Rounds"],
-                "num_rounds": row["NumRounds"],
-                "winner_side": None if row["GameID"] in unreliable else row["GameWinnerSide"],
-                "outcome_reliable": row["GameID"] not in unreliable,
-                "raw": row,
-            }
-            for row in clean_records(g)
-        ],
-    )
-    player_rows = []
-    for row in clean_records(p):
-        player_rows.append(
-            {
-                "game_id": row["GameID"],
-                "player_id": row["PlayerID"],
-                "team_id": int(games_by_id.loc[row["GameID"], f"Team{row['TeamSide']}ID"]),
-                "team_side": row["TeamSide"],
-                "agent": row["Agent"],
-                "team_won": None if row["GameID"] in unreliable else bool(row["TeamWon"]),
-                **{
-                    a: row[b]
-                    for a, b in {
-                        "kills": "Kills",
-                        "deaths": "Deaths",
-                        "assists": "Assists",
-                        "acs": "ACS",
-                        "adr": "ADR",
-                        "first_kills": "FirstKills",
-                        "first_deaths": "FirstDeaths",
-                    }.items()
-                },
-                "stats": row,
-            }
-        )
-    upsert(conn, GamePlayer, player_rows)
-    print("Imported games and players", flush=True)
-    upsert(
-        conn,
-        Round,
-        [
-            {
-                "game_id": row["GameID"],
-                "number": row["RoundNumber"],
-                "team1_pre_score": row["Team1_PreScore"],
-                "team2_pre_score": row["Team2_PreScore"],
-                "team1_side": row["Team1_Side"],
-                "team1_won": bool(row["Team1_RoundWon"]),
-                "win_type": row["WinType_POST_ROUND"],
-                "raw": row,
-            }
-            for row in clean_records(r)
-        ],
-    )
+def import_predictions(conn, directory, version, manifest, metrics):
     upsert(conn, ModelVersion, [{"id": version, "metrics": metrics, "manifest": manifest}])
     predictions = []
     with (directory / "player-predictions.jsonl").open() as handle:
@@ -239,7 +318,10 @@ def import_rows(conn, directory, version, frames, report, manifest, metrics):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--observations", type=Path, help="Import the tables scripts.build_vct wrote here."
+    )
     parser.add_argument("--version", help="Import this candidate; defaults to the active version.")
     parser.add_argument(
         "--activate", action="store_true", help="Switch to --version after verified import."
@@ -247,8 +329,12 @@ def main():
     args = parser.parse_args()
     if args.activate and not args.version:
         parser.error("--activate requires an explicit --version")
+    if args.observations:
+        import_observations(args.observations)
     version = args.version
     if version is None:
+        if args.observations:
+            return
         pointer = settings.artifact_dir / "current.json"
         if not pointer.exists():
             parser.error("No active version. Use --version VERSION --activate after training.")

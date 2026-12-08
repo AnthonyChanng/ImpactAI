@@ -1,0 +1,120 @@
+Status code of one request per endpoint, and per documented refusal, on the real import
+Server: native uvicorn at commit 4e38a5b, PostgreSQL 17.11, build f79f87ff5c34, model v1-4755c6c4a49d
+Requested with curl after the benchmark of 2026-12-08, 10:41 UTC. Format: status | request
+
+# every endpoint
+200 | GET /health
+200 | GET /ready
+200 | GET /api/overview
+200 | GET /api/matches
+200 | GET /api/matches?season=2026&page_size=5
+200 | GET /api/matches?tournament_id=2380
+200 | GET /api/matches?tournament=champions&map=Ascent
+200 | GET /api/matches?player=9801&agent=jett
+200 | GET /api/tournaments
+200 | GET /api/tournaments?season=2025
+200 | GET /api/matches/207219
+200 | GET /api/matches/207219/players
+200 | GET /api/matches/207219/rounds
+200 | GET /api/players
+200 | GET /api/players?season=2021
+200 | GET /api/players?season=2026&q=a
+200 | GET /api/players?season=2025&agent=jett&map=Ascent
+200 | GET /api/players?agent=jett
+200 | GET /api/players/9801
+200 | GET /api/players/9801/matches
+200 | GET /api/players/9801/matches?page=29&page_size=20
+200 | GET /api/players/9801/impact
+200 | GET /api/players/1139/impact?game_id=207219
+200 | GET /api/players/9801/trends
+200 | GET /api/players/1139/peer-ranges?game_id=207219
+200 | GET /api/players/41694
+200 | GET /api/agents
+200 | GET /api/agents?map=Ascent
+200 | GET /api/models
+200 | GET /api/models/metrics
+200 | GET /api/analysis/global-features
+200 | POST /api/analysis/round {"map":"Ascent","round_number":13,"team1_pre_score":7,"team2_pre_score":5,"team1_side":"defend","previous_win":1}
+200 | POST /api/analysis/round {"map":"Ascent","round_number":13,"team1_pre_score":7,"team2_pre_score":5,"team1_side":"defend","previous_win":1,"team1_loadout_value":21000,"team2_loadout_value":9500,"team1_remaining_credits":3200,"team2_remaining_credits":700}
+200 | POST /api/analysis/round {"map":"Ascent","round_number":25,"team1_pre_score":12,"team2_pre_score":12,"team1_side":"attack","previous_win":0}
+200 | POST /api/analysis/round {"map":"Corrode","round_number":1,"team1_pre_score":0,"team2_pre_score":0,"team1_side":"defend","previous_win":0.5}
+200 | POST /api/analysis/coach {"player_id":1139,"game_id":207219}
+# refusals
+422 | GET /api/matches?event=Champions
+422 | GET /api/matches?date_from=2021-01-01
+422 | GET /api/matches?date_to=2026-01-01
+422 | GET /api/matches?season=0
+422 | GET /api/matches?page_size=999
+422 | GET /api/players?season=abc
+404 | GET /api/matches/99999999
+404 | GET /api/players/-1
+404 | GET /api/players/9801/impact?game_id=99
+422 | GET /api/players/9801/peer-ranges
+404 | GET /api/players/9801/peer-ranges?game_id=99
+422 | POST /api/analysis/round {"map":"Ascent","round_number":13,"team1_pre_score":7,"team2_pre_score":5,"team1_side":"defend","previous_win":1,"patch":"Patch 3.0"}
+422 | POST /api/analysis/round {"map":"Ascent","round_number":13,"team1_pre_score":7,"team2_pre_score":5,"team1_side":"defend","previous_win":1,"team1_loadout_value":21000}
+422 | POST /api/analysis/round {"map":"Ascent","round_number":13,"team1_pre_score":7,"team2_pre_score":5,"team1_side":"defend","previous_win":1,"team1_loadout_value":21000,"team2_loadout_value":9500,"team1_remaining_credits":3200}
+422 | POST /api/analysis/round {"map":"Ascent","round_number":13,"team1_pre_score":7,"team2_pre_score":5,"team1_side":"defend","previous_win":1,"WinType_POST_ROUND":"elim"}
+422 | POST /api/analysis/round {"map":"Ascent","round_number":25,"team1_pre_score":3,"team2_pre_score":1,"team1_side":"attack","previous_win":1}
+404 | POST /api/analysis/coach {"player_id":1,"game_id":99}
+# a performance with four missing components, and a player with no ACS or ADR
+200 | GET /api/players/175/impact?game_id=16453
+200 | GET /api/matches/16453/players
+200 | GET /api/players/64849
+200 | GET /api/players/64849/trends
+200 | POST /api/analysis/coach {"player_id":175,"game_id":16453}
+
+# the same 53 requests against the Linux container limited to 512 MiB (10:44 UTC)
+200 | GET /health
+200 | GET /ready
+200 | GET /api/overview
+200 | GET /api/matches
+200 | GET /api/matches?season=2026&page_size=5
+200 | GET /api/matches?tournament_id=2380
+200 | GET /api/matches?tournament=champions&map=Ascent
+200 | GET /api/matches?player=9801&agent=jett
+200 | GET /api/tournaments
+200 | GET /api/tournaments?season=2025
+200 | GET /api/matches/207219
+200 | GET /api/matches/207219/players
+200 | GET /api/matches/207219/rounds
+200 | GET /api/players
+200 | GET /api/players?season=2021
+200 | GET /api/players?season=2026&q=a
+200 | GET /api/players?season=2025&agent=jett&map=Ascent
+200 | GET /api/players?agent=jett
+200 | GET /api/players/9801
+200 | GET /api/players/9801/matches
+200 | GET /api/players/9801/matches?page=29&page_size=20
+200 | GET /api/players/9801/impact
+200 | GET /api/players/1139/impact?game_id=207219
+200 | GET /api/players/9801/trends
+200 | GET /api/players/1139/peer-ranges?game_id=207219
+200 | GET /api/players/41694
+200 | GET /api/agents
+200 | GET /api/agents?map=Ascent
+200 | GET /api/models
+200 | GET /api/models/metrics
+200 | GET /api/analysis/global-features
+200 | POST /api/analysis/round {"map":"Ascent","round_number":13,"team1_pre_score":7,"team2_pre_score":5,"team1_side":"defend","previous_win":1}
+200 | POST /api/analysis/round {"map":"Ascent","round_number":13,"team1_pre_score":7,"team2_pre_score":5,"team1_side":"defend","previous_win":1,"team1_loadout_value":21000,"team2_loadout_value":9500,"team1_remaining_credits":3200,"team2_remaining_credits":700}
+200 | POST /api/analysis/round {"map":"Ascent","round_number":25,"team1_pre_score":12,"team2_pre_score":12,"team1_side":"attack","previous_win":0}
+200 | POST /api/analysis/round {"map":"Corrode","round_number":1,"team1_pre_score":0,"team2_pre_score":0,"team1_side":"defend","previous_win":0.5}
+200 | POST /api/analysis/coach {"player_id":1139,"game_id":207219}
+422 | GET /api/matches?event=Champions
+422 | GET /api/matches?date_from=2021-01-01
+422 | GET /api/matches?date_to=2026-01-01
+422 | GET /api/matches?season=0
+422 | GET /api/matches?page_size=999
+422 | GET /api/players?season=abc
+404 | GET /api/matches/99999999
+404 | GET /api/players/-1
+404 | GET /api/players/9801/impact?game_id=99
+422 | GET /api/players/9801/peer-ranges
+404 | GET /api/players/9801/peer-ranges?game_id=99
+422 | POST /api/analysis/round {"map":"Ascent","round_number":13,"team1_pre_score":7,"team2_pre_score":5,"team1_side":"defend","previous_win":1,"patch":"Patch 3.0"}
+422 | POST /api/analysis/round {"map":"Ascent","round_number":13,"team1_pre_score":7,"team2_pre_score":5,"team1_side":"defend","previous_win":1,"team1_loadout_value":21000}
+422 | POST /api/analysis/round {"map":"Ascent","round_number":13,"team1_pre_score":7,"team2_pre_score":5,"team1_side":"defend","previous_win":1,"team1_loadout_value":21000,"team2_loadout_value":9500,"team1_remaining_credits":3200}
+422 | POST /api/analysis/round {"map":"Ascent","round_number":13,"team1_pre_score":7,"team2_pre_score":5,"team1_side":"defend","previous_win":1,"WinType_POST_ROUND":"elim"}
+422 | POST /api/analysis/round {"map":"Ascent","round_number":25,"team1_pre_score":3,"team2_pre_score":1,"team1_side":"attack","previous_win":1}
+404 | POST /api/analysis/coach {"player_id":1,"game_id":99}

@@ -1,0 +1,448 @@
+{
+  "started_at": "2026-12-08T10:35:21.832092+00:00",
+  "git": {
+    "sha": "4e38a5b62c90df5ac599d5c473b5eea56f62c01e",
+    "dirty": false
+  },
+  "command": "/Users/anthonychanng/GitHub/ImpactAI/.venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8123",
+  "server_pid": 77390,
+  "hardware": {
+    "platform": "macOS-27.0-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cpus": 8,
+    "cpu": "Apple M2",
+    "memory_bytes": 8589934592,
+    "power_source": "AC Power",
+    "low_power_mode": false
+  },
+  "model_version": "v1-4755c6c4a49d",
+  "data_counts": {
+    "games": 27380,
+    "player_records": 273800,
+    "rounds": 559386,
+    "impact_predictions": 273800,
+    "round_predictions": 559386,
+    "player_summary_games": 273800,
+    "player_season_summary_games": 273800
+  },
+  "seconds_to_ready": 5.082,
+  "memory_at_ready": {
+    "rss_bytes": 245809152,
+    "footprint_bytes": 197788632,
+    "footprint_peak_bytes": 199181272
+  },
+  "memory_after_settle": {
+    "rss_bytes": 222920704,
+    "footprint_bytes": 197772248,
+    "footprint_peak_bytes": 199181272
+  },
+  "settle_seconds": 2.0,
+  "repeat": 20,
+  "requests": [
+    {
+      "endpoint": "GET /health",
+      "method": "GET",
+      "path": "/health",
+      "status": 200,
+      "first_ms": 7.111,
+      "memory_after": {
+        "rss_bytes": 222953472,
+        "footprint_bytes": 197788632,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 2.268,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /ready",
+      "method": "GET",
+      "path": "/ready",
+      "status": 200,
+      "first_ms": 112.913,
+      "memory_after": {
+        "rss_bytes": 223100928,
+        "footprint_bytes": 197854168,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 50.0,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/overview (cached)",
+      "method": "GET",
+      "path": "/api/overview",
+      "status": 200,
+      "first_ms": 153.825,
+      "memory_after": {
+        "rss_bytes": 219054080,
+        "footprint_bytes": 193233880,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 2.879,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/matches",
+      "method": "GET",
+      "path": "/api/matches",
+      "status": 200,
+      "first_ms": 10.736,
+      "memory_after": {
+        "rss_bytes": 212090880,
+        "footprint_bytes": 193381336,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 4.101,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/matches?season=2021&tournament=challengers",
+      "method": "GET",
+      "path": "/api/matches?season=2021&tournament=challengers",
+      "status": 200,
+      "first_ms": 26.139,
+      "memory_after": {
+        "rss_bytes": 201424896,
+        "footprint_bytes": 193496024,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 15.389,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/tournaments",
+      "method": "GET",
+      "path": "/api/tournaments",
+      "status": 200,
+      "first_ms": 28.238,
+      "memory_after": {
+        "rss_bytes": 192757760,
+        "footprint_bytes": 193790936,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 20.585,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/matches/207219",
+      "method": "GET",
+      "path": "/api/matches/207219",
+      "status": 200,
+      "first_ms": 5.744,
+      "memory_after": {
+        "rss_bytes": 226672640,
+        "footprint_bytes": 193938392,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 2.233,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/matches/207219/players",
+      "method": "GET",
+      "path": "/api/matches/207219/players",
+      "status": 200,
+      "first_ms": 13.24,
+      "memory_after": {
+        "rss_bytes": 226967552,
+        "footprint_bytes": 194118616,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 4.84,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/matches/207219/rounds",
+      "method": "GET",
+      "path": "/api/matches/207219/rounds",
+      "status": 200,
+      "first_ms": 5.412,
+      "memory_after": {
+        "rss_bytes": 227098624,
+        "footprint_bytes": 194216920,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 3.962,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/players",
+      "method": "GET",
+      "path": "/api/players",
+      "status": 200,
+      "first_ms": 6.723,
+      "memory_after": {
+        "rss_bytes": 227131392,
+        "footprint_bytes": 194249688,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 3.856,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/players?season=2021",
+      "method": "GET",
+      "path": "/api/players?season=2021",
+      "status": 200,
+      "first_ms": 16.57,
+      "memory_after": {
+        "rss_bytes": 227164160,
+        "footprint_bytes": 194266072,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 3.511,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/players?season=2026",
+      "method": "GET",
+      "path": "/api/players?season=2026",
+      "status": 200,
+      "first_ms": 3.849,
+      "memory_after": {
+        "rss_bytes": 227180544,
+        "footprint_bytes": 194266072,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 2.893,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/players/9801",
+      "method": "GET",
+      "path": "/api/players/9801",
+      "status": 200,
+      "first_ms": 56.696,
+      "memory_after": {
+        "rss_bytes": 227246080,
+        "footprint_bytes": 194331608,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 6.214,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/players/9801/matches",
+      "method": "GET",
+      "path": "/api/players/9801/matches",
+      "status": 200,
+      "first_ms": 22.328,
+      "memory_after": {
+        "rss_bytes": 227934208,
+        "footprint_bytes": 195003352,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 11.055,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/players/9801/impact",
+      "method": "GET",
+      "path": "/api/players/9801/impact",
+      "status": 200,
+      "first_ms": 6.494,
+      "memory_after": {
+        "rss_bytes": 227999744,
+        "footprint_bytes": 195085272,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 6.171,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/players/9801/trends",
+      "method": "GET",
+      "path": "/api/players/9801/trends",
+      "status": 200,
+      "first_ms": 10.845,
+      "memory_after": {
+        "rss_bytes": 222396416,
+        "footprint_bytes": 195183576,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 7.925,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/players/1139/peer-ranges",
+      "method": "GET",
+      "path": "/api/players/1139/peer-ranges?game_id=207219",
+      "status": 200,
+      "first_ms": 7.134,
+      "memory_after": {
+        "rss_bytes": 222183424,
+        "footprint_bytes": 195232728,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 3.172,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/players/41694",
+      "method": "GET",
+      "path": "/api/players/41694",
+      "status": 200,
+      "first_ms": 4.788,
+      "memory_after": {
+        "rss_bytes": 221364224,
+        "footprint_bytes": 195232728,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 3.95,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/agents",
+      "method": "GET",
+      "path": "/api/agents",
+      "status": 200,
+      "first_ms": 315.065,
+      "memory_after": {
+        "rss_bytes": 219201536,
+        "footprint_bytes": 195380184,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 2.249,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/models",
+      "method": "GET",
+      "path": "/api/models",
+      "status": 200,
+      "first_ms": 2.104,
+      "memory_after": {
+        "rss_bytes": 219185152,
+        "footprint_bytes": 195396568,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 1.854,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/models/metrics",
+      "method": "GET",
+      "path": "/api/models/metrics",
+      "status": 200,
+      "first_ms": 2.651,
+      "memory_after": {
+        "rss_bytes": 219201536,
+        "footprint_bytes": 195396568,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 2.308,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "GET /api/analysis/global-features",
+      "method": "GET",
+      "path": "/api/analysis/global-features",
+      "status": 200,
+      "first_ms": 1.788,
+      "memory_after": {
+        "rss_bytes": 219201536,
+        "footprint_bytes": 195396568,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 1.75,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "POST /api/analysis/round",
+      "method": "POST",
+      "path": "/api/analysis/round",
+      "status": 200,
+      "first_ms": 18.811,
+      "memory_after": {
+        "rss_bytes": 223002624,
+        "footprint_bytes": 195609584,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 8.375,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "POST /api/analysis/round (with economy)",
+      "method": "POST",
+      "path": "/api/analysis/round",
+      "status": 200,
+      "first_ms": 8.592,
+      "memory_after": {
+        "rss_bytes": 223444992,
+        "footprint_bytes": 195740656,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 7.925,
+      "repeat_statuses": [
+        "200"
+      ]
+    },
+    {
+      "endpoint": "POST /api/analysis/coach",
+      "method": "POST",
+      "path": "/api/analysis/coach",
+      "status": 200,
+      "first_ms": 29.417,
+      "memory_after": {
+        "rss_bytes": 223936512,
+        "footprint_bytes": 196051952,
+        "footprint_peak_bytes": 199181272
+      },
+      "repeat_median_ms": 8.473,
+      "repeat_statuses": [
+        "200"
+      ]
+    }
+  ],
+  "memory_after_requests": {
+    "rss_bytes": 223936512,
+    "footprint_bytes": 196051952,
+    "footprint_peak_bytes": 199181272
+  }
+}

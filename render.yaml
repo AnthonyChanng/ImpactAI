@@ -1,0 +1,27 @@
+# Render blueprint for the ImpactAI API. docs/deploy.md explains each value and the order
+# of the steps. The database is created separately (Neon) and must already hold the import.
+services:
+  - type: web
+    name: impactai-api
+    runtime: docker
+    plan: free
+    # Choose the region closest to the database's. See docs/deploy.md, "Regions".
+    region: oregon
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      # Typed into the Render dashboard, never committed: the database's direct connection
+      # string, in the form postgresql+psycopg://USER:PASSWORD@HOST/DBNAME?sslmode=require
+      - key: DATABASE_URL
+        sync: false
+      # The model version committed in deploy/model and copied into the image.
+      - key: ARTIFACT_DIR
+        value: /app/deploy/model
+      # A CDN in front of the API may keep a successful GET /api response for a day.
+      - key: CDN_CACHE_SECONDS
+        value: "86400"
+      # Coaching reports are computed and returned, not stored.
+      - key: STORE_COACH_REPORTS
+        value: "false"

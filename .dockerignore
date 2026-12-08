@@ -4,8 +4,11 @@
 data
 ml/artifacts/*
 ml/data/*
-frontend/node_modules
-frontend/.next
+# The backend image is built from the repository root and copies backend, ml and
+# deploy/model. deploy/model must not be listed here: the hosted API serves from it.
+docs
+bench
+frontend
 *.egg-info
 .env
 **/__pycache__

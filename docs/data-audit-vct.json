@@ -1,0 +1,3284 @@
+{
+  "dataset": {
+    "csv_files": 136,
+    "name": "Valorant Champion Tour 2021-2026 Data (Kaggle, ryanluong1)",
+    "seasons": [
+      2021,
+      2022,
+      2023,
+      2024,
+      2025,
+      2026
+    ],
+    "seasons_whose_round_outcomes_were_studied": [
+      2021,
+      2022,
+      2023,
+      2024
+    ],
+    "source": "scraped from VLR.gg"
+  },
+  "q1_keys_and_joins": {
+    "2021": {
+      "all_ids_rows_for_the_season": 14489,
+      "exact_duplicate_rows": 16,
+      "files": {
+        "eco_rounds": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 62.31,
+          "usable_maps_with_rows": 9008
+        },
+        "kills_stats": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 62.28,
+          "usable_maps_with_rows": 9003
+        },
+        "overview": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 99.8,
+          "usable_maps_with_rows": 14427
+        },
+        "player_loadouts": null,
+        "rounds_kills": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 62.28,
+          "usable_maps_with_rows": 9003
+        },
+        "win_loss_rounds": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 99.66,
+          "usable_maps_with_rows": 14407
+        }
+      },
+      "ids_distinct_match_ids": 7225,
+      "ids_keys_absent_from_maps_scores": 6,
+      "ids_rows": 14489,
+      "ids_rows_sharing_a_key": 39,
+      "keys_naming_more_than_one_map": 6,
+      "maps_scores_rows": 14503,
+      "of_those_listed_in_maps_played": 0,
+      "percent_of_usable_maps_with_a_game_id": 99.9,
+      "rows_with_such_a_key": 13,
+      "rows_without_a_map_name": 20,
+      "season_game_ids_found_in_all_ids": 14489,
+      "series_checked": 7220,
+      "series_in_scores": 7224,
+      "series_whose_score_equals_maps_recorded": 5576,
+      "series_with_other_mismatches": 38,
+      "showmatch_rows": 0,
+      "single_map_series_scored_in_rounds": 1606,
+      "tournaments_absent_from_all_ids": [],
+      "tournaments_in_the_season_ids_file": 142,
+      "usable_maps": 14456,
+      "usable_maps_whose_score_parts_add_up": 14429,
+      "usable_maps_with_exactly_one_game_id": 14442
+    },
+    "2022": {
+      "all_ids_rows_for_the_season": 8864,
+      "exact_duplicate_rows": 4,
+      "files": {
+        "eco_rounds": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 99.57,
+          "usable_maps_with_rows": 8822
+        },
+        "kills_stats": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 99.57,
+          "usable_maps_with_rows": 8822
+        },
+        "overview": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 99.84,
+          "usable_maps_with_rows": 8846
+        },
+        "player_loadouts": null,
+        "rounds_kills": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 99.57,
+          "usable_maps_with_rows": 8822
+        },
+        "win_loss_rounds": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 99.72,
+          "usable_maps_with_rows": 8835
+        }
+      },
+      "ids_distinct_match_ids": 3842,
+      "ids_keys_absent_from_maps_scores": 0,
+      "ids_rows": 8864,
+      "ids_rows_sharing_a_key": 8,
+      "keys_naming_more_than_one_map": 0,
+      "maps_scores_rows": 8884,
+      "of_those_listed_in_maps_played": 0,
+      "percent_of_usable_maps_with_a_game_id": 99.95,
+      "rows_with_such_a_key": 0,
+      "rows_without_a_map_name": 20,
+      "season_game_ids_found_in_all_ids": 8864,
+      "series_checked": 3842,
+      "series_in_scores": 3842,
+      "series_whose_score_equals_maps_recorded": 3762,
+      "series_with_other_mismatches": 25,
+      "showmatch_rows": 0,
+      "single_map_series_scored_in_rounds": 55,
+      "tournaments_absent_from_all_ids": [],
+      "tournaments_in_the_season_ids_file": 58,
+      "usable_maps": 8860,
+      "usable_maps_whose_score_parts_add_up": 8850,
+      "usable_maps_with_exactly_one_game_id": 8856
+    },
+    "2023": {
+      "all_ids_rows_for_the_season": 830,
+      "exact_duplicate_rows": 0,
+      "files": {
+        "eco_rounds": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 92.89,
+          "usable_maps_with_rows": 771
+        },
+        "kills_stats": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 92.89,
+          "usable_maps_with_rows": 771
+        },
+        "overview": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 100.0,
+          "usable_maps_with_rows": 830
+        },
+        "player_loadouts": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 37.59,
+          "usable_maps_with_rows": 312
+        },
+        "rounds_kills": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 92.89,
+          "usable_maps_with_rows": 771
+        },
+        "win_loss_rounds": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 100.0,
+          "usable_maps_with_rows": 830
+        }
+      },
+      "ids_distinct_match_ids": 331,
+      "ids_keys_absent_from_maps_scores": 204,
+      "ids_rows": 1034,
+      "ids_rows_sharing_a_key": 0,
+      "keys_naming_more_than_one_map": 0,
+      "maps_scores_rows": 830,
+      "of_those_listed_in_maps_played": 204,
+      "percent_of_usable_maps_with_a_game_id": 100.0,
+      "rows_with_such_a_key": 0,
+      "rows_without_a_map_name": 0,
+      "season_game_ids_found_in_all_ids": 830,
+      "series_checked": 331,
+      "series_in_scores": 331,
+      "series_whose_score_equals_maps_recorded": 331,
+      "series_with_other_mismatches": 0,
+      "showmatch_rows": 0,
+      "single_map_series_scored_in_rounds": 0,
+      "tournaments_absent_from_all_ids": [],
+      "tournaments_in_the_season_ids_file": 10,
+      "usable_maps": 830,
+      "usable_maps_whose_score_parts_add_up": 830,
+      "usable_maps_with_exactly_one_game_id": 830
+    },
+    "2024": {
+      "all_ids_rows_for_the_season": 1104,
+      "exact_duplicate_rows": 0,
+      "files": {
+        "eco_rounds": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 73.82,
+          "usable_maps_with_rows": 815
+        },
+        "kills_stats": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 73.82,
+          "usable_maps_with_rows": 815
+        },
+        "overview": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 100.0,
+          "usable_maps_with_rows": 1104
+        },
+        "player_loadouts": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 28.99,
+          "usable_maps_with_rows": 320
+        },
+        "rounds_kills": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 73.82,
+          "usable_maps_with_rows": 815
+        },
+        "win_loss_rounds": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 100.0,
+          "usable_maps_with_rows": 1104
+        }
+      },
+      "ids_distinct_match_ids": 434,
+      "ids_keys_absent_from_maps_scores": 250,
+      "ids_rows": 1354,
+      "ids_rows_sharing_a_key": 0,
+      "keys_naming_more_than_one_map": 0,
+      "maps_scores_rows": 1104,
+      "of_those_listed_in_maps_played": 250,
+      "percent_of_usable_maps_with_a_game_id": 100.0,
+      "rows_with_such_a_key": 0,
+      "rows_without_a_map_name": 0,
+      "season_game_ids_found_in_all_ids": 1104,
+      "series_checked": 434,
+      "series_in_scores": 434,
+      "series_whose_score_equals_maps_recorded": 434,
+      "series_with_other_mismatches": 0,
+      "showmatch_rows": 0,
+      "single_map_series_scored_in_rounds": 0,
+      "tournaments_absent_from_all_ids": [],
+      "tournaments_in_the_season_ids_file": 15,
+      "usable_maps": 1104,
+      "usable_maps_whose_score_parts_add_up": 1104,
+      "usable_maps_with_exactly_one_game_id": 1104
+    },
+    "2025": {
+      "all_ids_rows_for_the_season": 1277,
+      "exact_duplicate_rows": 0,
+      "files": {
+        "eco_rounds": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 78.54,
+          "usable_maps_with_rows": 999
+        },
+        "kills_stats": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 78.54,
+          "usable_maps_with_rows": 999
+        },
+        "overview": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 100.0,
+          "usable_maps_with_rows": 1272
+        },
+        "player_loadouts": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 30.66,
+          "usable_maps_with_rows": 390
+        },
+        "rounds_kills": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 78.54,
+          "usable_maps_with_rows": 999
+        },
+        "win_loss_rounds": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 99.92,
+          "usable_maps_with_rows": 1271
+        }
+      },
+      "ids_distinct_match_ids": 498,
+      "ids_keys_absent_from_maps_scores": 281,
+      "ids_rows": 1554,
+      "ids_rows_sharing_a_key": 2,
+      "keys_naming_more_than_one_map": 0,
+      "maps_scores_rows": 1277,
+      "of_those_listed_in_maps_played": 281,
+      "percent_of_usable_maps_with_a_game_id": 99.92,
+      "rows_with_such_a_key": 0,
+      "rows_without_a_map_name": 0,
+      "season_game_ids_found_in_all_ids": 1272,
+      "series_checked": 503,
+      "series_in_scores": 503,
+      "series_whose_score_equals_maps_recorded": 498,
+      "series_with_other_mismatches": 5,
+      "showmatch_rows": 5,
+      "single_map_series_scored_in_rounds": 0,
+      "tournaments_absent_from_all_ids": [],
+      "tournaments_in_the_season_ids_file": 15,
+      "usable_maps": 1272,
+      "usable_maps_whose_score_parts_add_up": 1271,
+      "usable_maps_with_exactly_one_game_id": 1271
+    },
+    "2026": {
+      "all_ids_rows_for_the_season": 886,
+      "exact_duplicate_rows": 0,
+      "files": {
+        "eco_rounds": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 76.57,
+          "usable_maps_with_rows": 1216
+        },
+        "kills_stats": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 76.45,
+          "usable_maps_with_rows": 1214
+        },
+        "overview": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 100.0,
+          "usable_maps_with_rows": 1588
+        },
+        "player_loadouts": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 30.1,
+          "usable_maps_with_rows": 478
+        },
+        "rounds_kills": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 76.45,
+          "usable_maps_with_rows": 1214
+        },
+        "win_loss_rounds": {
+          "map_keys_absent_from_maps_scores": 0,
+          "percent_of_usable_maps": 100.0,
+          "usable_maps_with_rows": 1588
+        }
+      },
+      "ids_distinct_match_ids": 622,
+      "ids_keys_absent_from_maps_scores": 346,
+      "ids_rows": 1934,
+      "ids_rows_sharing_a_key": 0,
+      "keys_naming_more_than_one_map": 0,
+      "maps_scores_rows": 1588,
+      "of_those_listed_in_maps_played": 346,
+      "percent_of_usable_maps_with_a_game_id": 100.0,
+      "rows_with_such_a_key": 0,
+      "rows_without_a_map_name": 0,
+      "season_game_ids_found_in_all_ids": 886,
+      "series_checked": 622,
+      "series_in_scores": 622,
+      "series_whose_score_equals_maps_recorded": 622,
+      "series_with_other_mismatches": 0,
+      "showmatch_rows": 0,
+      "single_map_series_scored_in_rounds": 0,
+      "tournaments_absent_from_all_ids": [
+        "VCT 2026: Americas Stage 2",
+        "VCT 2026: China Stage 2",
+        "VCT 2026: EMEA Stage 2",
+        "VCT 2026: Pacific Stage 2",
+        "Valorant Champions 2026"
+      ],
+      "tournaments_in_the_season_ids_file": 15,
+      "usable_maps": 1588,
+      "usable_maps_whose_score_parts_add_up": 1588,
+      "usable_maps_with_exactly_one_game_id": 1588
+    }
+  },
+  "q2_rounds_and_sides": {
+    "2021": {
+      "economy_file": {
+        "agreeing_and_covering_every_round": 8958,
+        "agreeing_and_covering_regulation_only": 0,
+        "maps_with_usable_economy": 8958,
+        "of_those_agreeing_on_every_winner": 8958,
+        "overtime_maps_with_overtime_economy": 772,
+        "rebuilt_maps_with_economy_rounds": 8959,
+        "rounds_in_both_files": 181384,
+        "rounds_with_the_same_winner": 181384,
+        "rounds_with_usable_economy": 180475
+      },
+      "half_scores": {
+        "rebuilt_maps": 14331,
+        "team_a_attacker_column_equals_its_first_half_wins": 14331,
+        "team_a_defender_column_equals_its_second_half_wins": 14331,
+        "team_b_attacker_column_equals_its_second_half_wins": 14331,
+        "team_b_defender_column_equals_its_first_half_wins": 14331
+      },
+      "sides": {
+        "loadouts": null,
+        "maps_with_conflicting_rounds": 4,
+        "maps_with_two_or_more_telling_rounds": 13624,
+        "maps_with_winner_and_side_for_every_round": 14175,
+        "of_those_on_the_side_the_overtime_rule_gives": 1399,
+        "of_those_with_all_rounds_agreeing": 13620,
+        "overtime_rounds_with_a_telling_method": 1399,
+        "percent_of_usable_maps": 98.06,
+        "rebuilt_maps_with_a_telling_round": 14179,
+        "rebuilt_maps_with_no_telling_round": 152,
+        "rounds_in_those_maps": 285754,
+        "team_a_started_on_attack": 6687,
+        "team_a_started_on_defense": 7488
+      },
+      "win_method_file": {
+        "failed_only_overtime_split": 0,
+        "failed_rounds_missing_or_malformed": 15,
+        "failed_wins_differ_from_score": 61,
+        "maps_rebuilt": 14331,
+        "maps_with_rounds": 14407,
+        "overtime_maps_among_usable": 1243,
+        "overtime_maps_rebuilt": 1230,
+        "percent_of_usable_maps": 99.14,
+        "rounds_in_rebuilt_maps": 288149,
+        "usable_maps": 14456
+      }
+    },
+    "2022": {
+      "economy_file": {
+        "agreeing_and_covering_every_round": 8787,
+        "agreeing_and_covering_regulation_only": 0,
+        "maps_with_usable_economy": 8787,
+        "of_those_agreeing_on_every_winner": 8787,
+        "overtime_maps_with_overtime_economy": 790,
+        "rebuilt_maps_with_economy_rounds": 8788,
+        "rounds_in_both_files": 179200,
+        "rounds_with_the_same_winner": 179200,
+        "rounds_with_usable_economy": 178617
+      },
+      "half_scores": {
+        "rebuilt_maps": 8800,
+        "team_a_attacker_column_equals_its_first_half_wins": 8800,
+        "team_a_defender_column_equals_its_second_half_wins": 8800,
+        "team_b_attacker_column_equals_its_second_half_wins": 8800,
+        "team_b_defender_column_equals_its_first_half_wins": 8800
+      },
+      "sides": {
+        "loadouts": null,
+        "maps_with_conflicting_rounds": 1,
+        "maps_with_two_or_more_telling_rounds": 8402,
+        "maps_with_winner_and_side_for_every_round": 8710,
+        "of_those_on_the_side_the_overtime_rule_gives": 794,
+        "of_those_with_all_rounds_agreeing": 8401,
+        "overtime_rounds_with_a_telling_method": 794,
+        "percent_of_usable_maps": 98.31,
+        "rebuilt_maps_with_a_telling_round": 8711,
+        "rebuilt_maps_with_no_telling_round": 89,
+        "rounds_in_those_maps": 177454,
+        "team_a_started_on_attack": 4319,
+        "team_a_started_on_defense": 4391
+      },
+      "win_method_file": {
+        "failed_only_overtime_split": 0,
+        "failed_rounds_missing_or_malformed": 4,
+        "failed_wins_differ_from_score": 31,
+        "maps_rebuilt": 8800,
+        "maps_with_rounds": 8835,
+        "overtime_maps_among_usable": 793,
+        "overtime_maps_rebuilt": 790,
+        "percent_of_usable_maps": 99.32,
+        "rounds_in_rebuilt_maps": 178863,
+        "usable_maps": 8860
+      }
+    },
+    "2023": {
+      "economy_file": {
+        "agreeing_and_covering_every_round": 675,
+        "agreeing_and_covering_regulation_only": 96,
+        "maps_with_usable_economy": 771,
+        "of_those_agreeing_on_every_winner": 771,
+        "overtime_maps_with_overtime_economy": 0,
+        "rebuilt_maps_with_economy_rounds": 771,
+        "rounds_in_both_files": 16104,
+        "rounds_with_the_same_winner": 16104,
+        "rounds_with_usable_economy": 16104
+      },
+      "half_scores": {
+        "rebuilt_maps": 830,
+        "team_a_attacker_column_equals_its_first_half_wins": 830,
+        "team_a_defender_column_equals_its_second_half_wins": 830,
+        "team_b_attacker_column_equals_its_second_half_wins": 830,
+        "team_b_defender_column_equals_its_first_half_wins": 830
+      },
+      "sides": {
+        "loadouts": {
+          "loadout_maps_per_series": {
+            "1": 312
+          },
+          "maps_compared": 312,
+          "maps_where_round_1_side_matches_win_methods": 312,
+          "maps_with_loadouts": 312,
+          "of_those_with_every_round_listed": 312,
+          "of_those_with_five_players_on_one_side": 13298,
+          "overtime_rounds_compared": 148,
+          "overtime_rounds_following_the_side_rule": 148,
+          "rounds_compared": 6649,
+          "rounds_following_the_side_rule_from_round_1": 6649,
+          "rounds_matching_sides_from_win_methods": 6649,
+          "team_rounds_listed": 13298
+        },
+        "maps_with_conflicting_rounds": 0,
+        "maps_with_two_or_more_telling_rounds": 821,
+        "maps_with_winner_and_side_for_every_round": 830,
+        "of_those_on_the_side_the_overtime_rule_gives": 121,
+        "of_those_with_all_rounds_agreeing": 821,
+        "overtime_rounds_with_a_telling_method": 121,
+        "percent_of_usable_maps": 100.0,
+        "rebuilt_maps_with_a_telling_round": 830,
+        "rebuilt_maps_with_no_telling_round": 0,
+        "rounds_in_those_maps": 17757,
+        "team_a_started_on_attack": 401,
+        "team_a_started_on_defense": 429
+      },
+      "win_method_file": {
+        "failed_only_overtime_split": 0,
+        "failed_rounds_missing_or_malformed": 0,
+        "failed_wins_differ_from_score": 0,
+        "maps_rebuilt": 830,
+        "maps_with_rounds": 830,
+        "overtime_maps_among_usable": 103,
+        "overtime_maps_rebuilt": 103,
+        "percent_of_usable_maps": 100.0,
+        "rounds_in_rebuilt_maps": 17757,
+        "usable_maps": 830
+      }
+    },
+    "2024": {
+      "economy_file": {
+        "agreeing_and_covering_every_round": 737,
+        "agreeing_and_covering_regulation_only": 78,
+        "maps_with_usable_economy": 815,
+        "of_those_agreeing_on_every_winner": 815,
+        "overtime_maps_with_overtime_economy": 0,
+        "rebuilt_maps_with_economy_rounds": 815,
+        "rounds_in_both_files": 16953,
+        "rounds_with_the_same_winner": 16953,
+        "rounds_with_usable_economy": 16953
+      },
+      "half_scores": {
+        "rebuilt_maps": 1104,
+        "team_a_attacker_column_equals_its_first_half_wins": 1104,
+        "team_a_defender_column_equals_its_second_half_wins": 1104,
+        "team_b_attacker_column_equals_its_second_half_wins": 1104,
+        "team_b_defender_column_equals_its_first_half_wins": 1104
+      },
+      "sides": {
+        "loadouts": {
+          "loadout_maps_per_series": {
+            "1": 320
+          },
+          "maps_compared": 319,
+          "maps_where_round_1_side_matches_win_methods": 319,
+          "maps_with_loadouts": 320,
+          "of_those_with_every_round_listed": 319,
+          "of_those_with_five_players_on_one_side": 13536,
+          "overtime_rounds_compared": 142,
+          "overtime_rounds_following_the_side_rule": 142,
+          "rounds_compared": 6754,
+          "rounds_following_the_side_rule_from_round_1": 6754,
+          "rounds_matching_sides_from_win_methods": 6754,
+          "team_rounds_listed": 13536
+        },
+        "maps_with_conflicting_rounds": 0,
+        "maps_with_two_or_more_telling_rounds": 1091,
+        "maps_with_winner_and_side_for_every_round": 1101,
+        "of_those_on_the_side_the_overtime_rule_gives": 124,
+        "of_those_with_all_rounds_agreeing": 1091,
+        "overtime_rounds_with_a_telling_method": 124,
+        "percent_of_usable_maps": 99.73,
+        "rebuilt_maps_with_a_telling_round": 1101,
+        "rebuilt_maps_with_no_telling_round": 3,
+        "rounds_in_those_maps": 23329,
+        "team_a_started_on_attack": 536,
+        "team_a_started_on_defense": 565
+      },
+      "win_method_file": {
+        "failed_only_overtime_split": 0,
+        "failed_rounds_missing_or_malformed": 0,
+        "failed_wins_differ_from_score": 0,
+        "maps_rebuilt": 1104,
+        "maps_with_rounds": 1104,
+        "overtime_maps_among_usable": 112,
+        "overtime_maps_rebuilt": 112,
+        "percent_of_usable_maps": 100.0,
+        "rounds_in_rebuilt_maps": 23377,
+        "usable_maps": 1104
+      }
+    },
+    "2025": {
+      "economy_file": {
+        "agreeing_and_covering_every_round": 879,
+        "agreeing_and_covering_regulation_only": 120,
+        "maps_with_usable_economy": 999,
+        "of_those_agreeing_on_every_winner": 999,
+        "overtime_maps_with_overtime_economy": 0,
+        "rebuilt_maps_with_economy_rounds": 999,
+        "rounds_in_both_files": 20701,
+        "rounds_with_the_same_winner": 20701,
+        "rounds_with_usable_economy": 20701
+      },
+      "half_scores": {
+        "rebuilt_maps": 1270,
+        "team_a_attacker_column_equals_its_first_half_wins": 1270,
+        "team_a_defender_column_equals_its_second_half_wins": 1270,
+        "team_b_attacker_column_equals_its_second_half_wins": 1270,
+        "team_b_defender_column_equals_its_first_half_wins": 1270
+      },
+      "sides": {
+        "loadouts": {
+          "loadout_maps_per_series": {
+            "1": 390
+          },
+          "maps_compared": 390,
+          "maps_where_round_1_side_matches_win_methods": 390,
+          "maps_with_loadouts": 390,
+          "of_those_with_every_round_listed": 390,
+          "of_those_with_five_players_on_one_side": 16410,
+          "overtime_rounds_compared": 184,
+          "overtime_rounds_following_the_side_rule": 184,
+          "rounds_compared": 8205,
+          "rounds_following_the_side_rule_from_round_1": 8205,
+          "rounds_matching_sides_from_win_methods": 8205,
+          "team_rounds_listed": 16410
+        },
+        "maps_with_conflicting_rounds": 1,
+        "maps_with_two_or_more_telling_rounds": 1253,
+        "maps_with_winner_and_side_for_every_round": 1268,
+        "of_those_on_the_side_the_overtime_rule_gives": 129,
+        "of_those_with_all_rounds_agreeing": 1252,
+        "overtime_rounds_with_a_telling_method": 129,
+        "percent_of_usable_maps": 99.69,
+        "rebuilt_maps_with_a_telling_round": 1269,
+        "rebuilt_maps_with_no_telling_round": 1,
+        "rounds_in_those_maps": 26804,
+        "team_a_started_on_attack": 632,
+        "team_a_started_on_defense": 636
+      },
+      "win_method_file": {
+        "failed_only_overtime_split": 0,
+        "failed_rounds_missing_or_malformed": 0,
+        "failed_wins_differ_from_score": 1,
+        "maps_rebuilt": 1270,
+        "maps_with_rounds": 1271,
+        "overtime_maps_among_usable": 145,
+        "overtime_maps_rebuilt": 145,
+        "percent_of_usable_maps": 99.84,
+        "rounds_in_rebuilt_maps": 26848,
+        "usable_maps": 1272
+      }
+    },
+    "2026": {
+      "economy_file": {
+        "agreeing_and_covering_every_round": 1091,
+        "agreeing_and_covering_regulation_only": 125,
+        "maps_with_usable_economy": 1216,
+        "of_those_agreeing_on_every_winner": 1216,
+        "overtime_maps_with_overtime_economy": 0,
+        "rebuilt_maps_with_economy_rounds": 1216,
+        "rounds_in_both_files": 25310,
+        "rounds_with_the_same_winner": 25310,
+        "rounds_with_usable_economy": 25310
+      },
+      "half_scores": {
+        "rebuilt_maps": 1588,
+        "team_a_attacker_column_equals_its_first_half_wins": 1588,
+        "team_a_defender_column_equals_its_second_half_wins": 1588,
+        "team_b_attacker_column_equals_its_second_half_wins": 1588,
+        "team_b_defender_column_equals_its_first_half_wins": 1588
+      },
+      "sides": {
+        "loadouts": {
+          "loadout_maps_per_series": {
+            "1": 478
+          },
+          "maps_compared": 478,
+          "maps_where_round_1_side_matches_win_methods": 478,
+          "maps_with_loadouts": 478,
+          "of_those_with_every_round_listed": 478,
+          "of_those_with_five_players_on_one_side": 20178,
+          "overtime_rounds_compared": 164,
+          "overtime_rounds_following_the_side_rule": 164,
+          "rounds_compared": 10089,
+          "rounds_following_the_side_rule_from_round_1": 10089,
+          "rounds_matching_sides_from_win_methods": 10089,
+          "team_rounds_listed": 20178
+        },
+        "maps_with_conflicting_rounds": 0,
+        "maps_with_two_or_more_telling_rounds": 1574,
+        "maps_with_winner_and_side_for_every_round": 1587,
+        "of_those_on_the_side_the_overtime_rule_gives": 178,
+        "of_those_with_all_rounds_agreeing": 1574,
+        "overtime_rounds_with_a_telling_method": 178,
+        "percent_of_usable_maps": 99.94,
+        "rebuilt_maps_with_a_telling_round": 1587,
+        "rebuilt_maps_with_no_telling_round": 1,
+        "rounds_in_those_maps": 33697,
+        "team_a_started_on_attack": 804,
+        "team_a_started_on_defense": 783
+      },
+      "win_method_file": {
+        "failed_only_overtime_split": 0,
+        "failed_rounds_missing_or_malformed": 0,
+        "failed_wins_differ_from_score": 0,
+        "maps_rebuilt": 1588,
+        "maps_with_rounds": 1588,
+        "overtime_maps_among_usable": 166,
+        "overtime_maps_rebuilt": 166,
+        "percent_of_usable_maps": 100.0,
+        "rounds_in_rebuilt_maps": 33714,
+        "usable_maps": 1588
+      }
+    }
+  },
+  "q3_time_order": {
+    "against_real_dates": {
+      "bracket_order_against_dates": {
+        "pairs": 7930,
+        "wrong_by_date": 13,
+        "wrong_by_id": 555
+      },
+      "days_out_of_place_when_sorted_by_id": {
+        "max": 48.63,
+        "median": 2.51,
+        "p90": 8.17,
+        "p99": 24.58,
+        "series_more_than_1_day_out": 1481,
+        "series_more_than_7_days_out": 321
+      },
+      "different_tournament_pairs": 2035381,
+      "different_tournament_pairs_wrong": 74369,
+      "different_tournament_percent_wrong": 3.65,
+      "linked_maps_by_season_folder": {
+        "2021": {
+          "first": "2021-01-21 16:00:00",
+          "last": "2021-12-12 12:30:00",
+          "maps": 4672
+        },
+        "2022": {
+          "first": "2021-12-26 03:00:00",
+          "last": "2021-12-28 07:00:00",
+          "maps": 9
+        }
+      },
+      "maps_in_the_current_dataset": 13228,
+      "maps_linked_by_game_id_and_match_id": 4681,
+      "of_those_with_id_ranges_apart_and_in_order": 8792,
+      "of_those_with_lowest_ids_in_order": 8837,
+      "pairs_where_the_lower_id_was_played_later": 77102,
+      "percent_wrong": 3.74,
+      "rank_correlation_of_match_id_and_date": 0.988,
+      "rank_correlation_of_match_id_and_lowest_game_id": 1.0,
+      "same_tournament_pairs": 24228,
+      "same_tournament_pairs_wrong": 2733,
+      "same_tournament_percent_wrong": 11.28,
+      "series": 2031,
+      "series_pairs_with_different_dates": 2059609,
+      "series_sharing_a_team": {
+        "consecutive_series_of_a_team_by_id": 3243,
+        "of_those_played_in_the_other_order": 155,
+        "pairs": 28617,
+        "percent_wrong": 1.68,
+        "same_tournament_pairs": 4258,
+        "same_tournament_percent_wrong": 7.52,
+        "same_tournament_wrong": 320,
+        "wrong": 480
+      },
+      "series_whose_maps_share_one_timestamp": 2031,
+      "split_at_an_id_threshold": {
+        "first_70_percent": {
+          "early_series_played_after_the_boundary_date": 21,
+          "latest_such_series_days_after_the_boundary": 18.8,
+          "series_on_the_wrong_side_by_date": 42
+        },
+        "first_85_percent": {
+          "early_series_played_after_the_boundary_date": 38,
+          "latest_such_series_days_after_the_boundary": 11.4,
+          "series_on_the_wrong_side_by_date": 76
+        }
+      },
+      "tournament_pairs_where_one_ended_before_the_other_began": 8958,
+      "tournaments": 141
+    },
+    "bracket_rounds": {
+      "2021": {
+        "all_tracks": {
+          "pairs": 122287,
+          "pairs_in_the_wrong_id_order": 5363,
+          "same_team_pairs": 8150,
+          "same_team_pairs_in_the_wrong_id_order": 343
+        },
+        "by_track": {
+          "group": {
+            "pairs": 392,
+            "pairs_in_the_wrong_id_order": 6,
+            "same_team_pairs": 385,
+            "same_team_pairs_in_the_wrong_id_order": 6
+          },
+          "knockout": {
+            "pairs": 117076,
+            "pairs_in_the_wrong_id_order": 5095,
+            "same_team_pairs": 5231,
+            "same_team_pairs_in_the_wrong_id_order": 231
+          },
+          "lower numbered": {
+            "pairs": 1697,
+            "pairs_in_the_wrong_id_order": 181,
+            "same_team_pairs": 824,
+            "same_team_pairs_in_the_wrong_id_order": 71
+          },
+          "numbered round": {
+            "pairs": 1317,
+            "pairs_in_the_wrong_id_order": 28,
+            "same_team_pairs": 703,
+            "same_team_pairs_in_the_wrong_id_order": 14
+          },
+          "upper knockout": {
+            "pairs": 1759,
+            "pairs_in_the_wrong_id_order": 49,
+            "same_team_pairs": 997,
+            "same_team_pairs_in_the_wrong_id_order": 21
+          },
+          "upper numbered": {
+            "pairs": 46,
+            "pairs_in_the_wrong_id_order": 4,
+            "same_team_pairs": 10,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          }
+        },
+        "series": 7220,
+        "series_placed_in_a_bracket": 6186
+      },
+      "2022": {
+        "all_tracks": {
+          "pairs": 64972,
+          "pairs_in_the_wrong_id_order": 1284,
+          "same_team_pairs": 5888,
+          "same_team_pairs_in_the_wrong_id_order": 103
+        },
+        "by_track": {
+          "group": {
+            "pairs": 420,
+            "pairs_in_the_wrong_id_order": 1,
+            "same_team_pairs": 420,
+            "same_team_pairs_in_the_wrong_id_order": 1
+          },
+          "knockout": {
+            "pairs": 53056,
+            "pairs_in_the_wrong_id_order": 294,
+            "same_team_pairs": 2098,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          },
+          "lower numbered": {
+            "pairs": 3448,
+            "pairs_in_the_wrong_id_order": 945,
+            "same_team_pairs": 716,
+            "same_team_pairs_in_the_wrong_id_order": 95
+          },
+          "numbered round": {
+            "pairs": 2085,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 395,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          },
+          "upper knockout": {
+            "pairs": 2391,
+            "pairs_in_the_wrong_id_order": 44,
+            "same_team_pairs": 727,
+            "same_team_pairs_in_the_wrong_id_order": 7
+          },
+          "upper numbered": {
+            "pairs": 32,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 11,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          },
+          "week": {
+            "pairs": 3540,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 1521,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          }
+        },
+        "series": 3842,
+        "series_placed_in_a_bracket": 3551
+      },
+      "2023": {
+        "all_tracks": {
+          "pairs": 3311,
+          "pairs_in_the_wrong_id_order": 30,
+          "same_team_pairs": 1341,
+          "same_team_pairs_in_the_wrong_id_order": 11
+        },
+        "by_track": {
+          "group": {
+            "pairs": 48,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 48,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          },
+          "knockout": {
+            "pairs": 2,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 2,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          },
+          "lower numbered": {
+            "pairs": 93,
+            "pairs_in_the_wrong_id_order": 30,
+            "same_team_pairs": 50,
+            "same_team_pairs_in_the_wrong_id_order": 11
+          },
+          "numbered round": {
+            "pairs": 426,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 108,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          },
+          "upper knockout": {
+            "pairs": 109,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 80,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          },
+          "upper numbered": {
+            "pairs": 8,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 3,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          },
+          "week": {
+            "pairs": 2625,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 1050,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          }
+        },
+        "series": 331,
+        "series_placed_in_a_bracket": 297
+      },
+      "2024": {
+        "all_tracks": {
+          "pairs": 2656,
+          "pairs_in_the_wrong_id_order": 35,
+          "same_team_pairs": 1095,
+          "same_team_pairs_in_the_wrong_id_order": 19
+        },
+        "by_track": {
+          "group": {
+            "pairs": 108,
+            "pairs_in_the_wrong_id_order": 3,
+            "same_team_pairs": 112,
+            "same_team_pairs_in_the_wrong_id_order": 2
+          },
+          "knockout": {
+            "pairs": 8,
+            "pairs_in_the_wrong_id_order": 2,
+            "same_team_pairs": 8,
+            "same_team_pairs_in_the_wrong_id_order": 2
+          },
+          "lower numbered": {
+            "pairs": 65,
+            "pairs_in_the_wrong_id_order": 20,
+            "same_team_pairs": 38,
+            "same_team_pairs_in_the_wrong_id_order": 11
+          },
+          "numbered round": {
+            "pairs": 64,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 32,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          },
+          "upper knockout": {
+            "pairs": 87,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 78,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          },
+          "week": {
+            "pairs": 2324,
+            "pairs_in_the_wrong_id_order": 10,
+            "same_team_pairs": 827,
+            "same_team_pairs_in_the_wrong_id_order": 4
+          }
+        },
+        "series": 434,
+        "series_placed_in_a_bracket": 406
+      },
+      "2025": {
+        "all_tracks": {
+          "pairs": 3506,
+          "pairs_in_the_wrong_id_order": 67,
+          "same_team_pairs": 1309,
+          "same_team_pairs_in_the_wrong_id_order": 23
+        },
+        "by_track": {
+          "group": {
+            "pairs": 32,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 32,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          },
+          "lower numbered": {
+            "pairs": 381,
+            "pairs_in_the_wrong_id_order": 66,
+            "same_team_pairs": 170,
+            "same_team_pairs_in_the_wrong_id_order": 21
+          },
+          "numbered round": {
+            "pairs": 64,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 32,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          },
+          "upper knockout": {
+            "pairs": 179,
+            "pairs_in_the_wrong_id_order": 1,
+            "same_team_pairs": 130,
+            "same_team_pairs_in_the_wrong_id_order": 2
+          },
+          "upper numbered": {
+            "pairs": 30,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 9,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          },
+          "week": {
+            "pairs": 2820,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 936,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          }
+        },
+        "series": 498,
+        "series_placed_in_a_bracket": 498
+      },
+      "2026": {
+        "all_tracks": {
+          "pairs": 3456,
+          "pairs_in_the_wrong_id_order": 66,
+          "same_team_pairs": 1279,
+          "same_team_pairs_in_the_wrong_id_order": 28
+        },
+        "by_track": {
+          "group": {
+            "pairs": 32,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 32,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          },
+          "lower numbered": {
+            "pairs": 419,
+            "pairs_in_the_wrong_id_order": 66,
+            "same_team_pairs": 193,
+            "same_team_pairs_in_the_wrong_id_order": 28
+          },
+          "numbered round": {
+            "pairs": 64,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 32,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          },
+          "upper knockout": {
+            "pairs": 173,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 116,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          },
+          "upper numbered": {
+            "pairs": 140,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 49,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          },
+          "week": {
+            "pairs": 2628,
+            "pairs_in_the_wrong_id_order": 0,
+            "same_team_pairs": 857,
+            "same_team_pairs_in_the_wrong_id_order": 0
+          }
+        },
+        "series": 622,
+        "series_placed_in_a_bracket": 572
+      }
+    },
+    "map_order_within_a_series": {
+      "2021": {
+        "decider_maps_played": 196,
+        "of_those_with_game_ids_rising_in_pick_order": 830,
+        "of_those_with_the_highest_game_id": 186,
+        "series_with_two_or_more_picked_maps_played": 848
+      },
+      "2022": {
+        "decider_maps_played": 464,
+        "of_those_with_game_ids_rising_in_pick_order": 1258,
+        "of_those_with_the_highest_game_id": 457,
+        "series_with_two_or_more_picked_maps_played": 1264
+      },
+      "2023": {
+        "decider_maps_played": 121,
+        "of_those_with_game_ids_rising_in_pick_order": 314,
+        "of_those_with_the_highest_game_id": 120,
+        "series_with_two_or_more_picked_maps_played": 316
+      },
+      "2024": {
+        "decider_maps_played": 187,
+        "of_those_with_game_ids_rising_in_pick_order": 433,
+        "of_those_with_the_highest_game_id": 186,
+        "series_with_two_or_more_picked_maps_played": 434
+      },
+      "2025": {
+        "decider_maps_played": 224,
+        "of_those_with_game_ids_rising_in_pick_order": 475,
+        "of_those_with_the_highest_game_id": 213,
+        "series_with_two_or_more_picked_maps_played": 497
+      },
+      "2026": {
+        "decider_maps_played": 285,
+        "of_those_with_game_ids_rising_in_pick_order": 611,
+        "of_those_with_the_highest_game_id": 274,
+        "series_with_two_or_more_picked_maps_played": 622
+      }
+    },
+    "season_boundaries": {
+      "2021_to_2022": {
+        "earlier_season_series_with_a_higher_id": 0,
+        "highest_id_in_the_earlier_season": 51296,
+        "lowest_id_in_the_later_season": 60938
+      },
+      "2022_to_2023": {
+        "earlier_season_series_with_a_higher_id": 0,
+        "highest_id_in_the_earlier_season": 130691,
+        "lowest_id_in_the_later_season": 167348
+      },
+      "2023_to_2024": {
+        "earlier_season_series_with_a_higher_id": 0,
+        "highest_id_in_the_earlier_season": 248283,
+        "lowest_id_in_the_later_season": 295605
+      },
+      "2024_to_2025": {
+        "earlier_season_series_with_a_higher_id": 0,
+        "highest_id_in_the_earlier_season": 378836,
+        "lowest_id_in_the_later_season": 427991
+      },
+      "2025_to_2026": {
+        "earlier_season_series_with_a_higher_id": 0,
+        "highest_id_in_the_earlier_season": 542279,
+        "lowest_id_in_the_later_season": 594740
+      }
+    },
+    "series_with_a_match_id": 12947,
+    "stages_of_a_tournament": {
+      "2021": {
+        "Closed Qualifier before Main Event": {
+          "pairs": 1892,
+          "tournaments": 6,
+          "tournaments_fully_in_order": 6,
+          "wrong_pairs": 0
+        },
+        "Group Stage before Playoffs": {
+          "pairs": 883,
+          "tournaments": 7,
+          "tournaments_fully_in_order": 6,
+          "wrong_pairs": 42
+        },
+        "Open Qualifier before Closed Qualifier": {
+          "pairs": 14578,
+          "tournaments": 6,
+          "tournaments_fully_in_order": 4,
+          "wrong_pairs": 1402
+        },
+        "Open Qualifier before Main Event": {
+          "pairs": 27956,
+          "tournaments": 36,
+          "tournaments_fully_in_order": 31,
+          "wrong_pairs": 2250
+        }
+      },
+      "2022": {
+        "Group Stage before Playoffs": {
+          "pairs": 5183,
+          "tournaments": 21,
+          "tournaments_fully_in_order": 21,
+          "wrong_pairs": 0
+        },
+        "Open Qualifier before Closed Qualifier": {
+          "pairs": 10163,
+          "tournaments": 9,
+          "tournaments_fully_in_order": 9,
+          "wrong_pairs": 0
+        },
+        "Open Qualifier before Main Event": {
+          "pairs": 678,
+          "tournaments": 4,
+          "tournaments_fully_in_order": 4,
+          "wrong_pairs": 0
+        }
+      },
+      "2023": {
+        "Group Stage before Playoffs": {
+          "pairs": 420,
+          "tournaments": 2,
+          "tournaments_fully_in_order": 2,
+          "wrong_pairs": 0
+        },
+        "League Play before Playoffs": {
+          "pairs": 450,
+          "tournaments": 1,
+          "tournaments_fully_in_order": 1,
+          "wrong_pairs": 0
+        },
+        "Regular Season before Playoffs": {
+          "pairs": 900,
+          "tournaments": 2,
+          "tournaments_fully_in_order": 2,
+          "wrong_pairs": 0
+        }
+      },
+      "2024": {
+        "Group Stage before Playoffs": {
+          "pairs": 436,
+          "tournaments": 5,
+          "tournaments_fully_in_order": 5,
+          "wrong_pairs": 0
+        },
+        "Regular Season before Playoffs": {
+          "pairs": 1760,
+          "tournaments": 8,
+          "tournaments_fully_in_order": 8,
+          "wrong_pairs": 0
+        },
+        "Swiss Stage before Playoffs": {
+          "pairs": 200,
+          "tournaments": 2,
+          "tournaments_fully_in_order": 1,
+          "wrong_pairs": 36
+        }
+      },
+      "2025": {
+        "Group Stage before Playoffs": {
+          "pairs": 3160,
+          "tournaments": 9,
+          "tournaments_fully_in_order": 9,
+          "wrong_pairs": 0
+        },
+        "Swiss Stage before Playoffs": {
+          "pairs": 200,
+          "tournaments": 2,
+          "tournaments_fully_in_order": 2,
+          "wrong_pairs": 0
+        }
+      },
+      "2026": {
+        "Group Stage before Playoffs": {
+          "pairs": 3420,
+          "tournaments": 9,
+          "tournaments_fully_in_order": 9,
+          "wrong_pairs": 0
+        },
+        "Swiss Stage before Playoffs": {
+          "pairs": 280,
+          "tournaments": 2,
+          "tournaments_fully_in_order": 1,
+          "wrong_pairs": 140
+        }
+      }
+    },
+    "tournament_id_ranges": {
+      "2023": [
+        {
+          "highest_id": 167393,
+          "lowest_id": 167348,
+          "series": 31,
+          "tournament": "Champions Tour 2023: Lock-In Sao Paulo"
+        },
+        {
+          "highest_id": 213202,
+          "lowest_id": 173214,
+          "series": 55,
+          "tournament": "Champions Tour 2023: EMEA League"
+        },
+        {
+          "highest_id": 189059,
+          "lowest_id": 183774,
+          "series": 55,
+          "tournament": "Champions Tour 2023: Americas League"
+        },
+        {
+          "highest_id": 184522,
+          "lowest_id": 184456,
+          "series": 55,
+          "tournament": "Champions Tour 2023: Pacific League"
+        },
+        {
+          "highest_id": 235569,
+          "lowest_id": 219594,
+          "series": 51,
+          "tournament": "Champions Tour 2023: Champions China Qualifier"
+        },
+        {
+          "highest_id": 220454,
+          "lowest_id": 220290,
+          "series": 24,
+          "tournament": "Champions Tour 2023: Masters Tokyo"
+        },
+        {
+          "highest_id": 232737,
+          "lowest_id": 232729,
+          "series": 9,
+          "tournament": "Champions Tour 2023: Americas Last Chance Qualifier"
+        },
+        {
+          "highest_id": 235372,
+          "lowest_id": 235363,
+          "series": 8,
+          "tournament": "Champions Tour 2023: EMEA Last Chance Qualifier"
+        },
+        {
+          "highest_id": 237274,
+          "lowest_id": 237266,
+          "series": 9,
+          "tournament": "Champions Tour 2023: Pacific Last Chance Qualifier"
+        },
+        {
+          "highest_id": 248283,
+          "lowest_id": 247075,
+          "series": 34,
+          "tournament": "Valorant Champions 2023"
+        }
+      ],
+      "2024": [
+        {
+          "highest_id": 307574,
+          "lowest_id": 295605,
+          "series": 19,
+          "tournament": "Champions Tour 2024: Americas Kickoff"
+        },
+        {
+          "highest_id": 297258,
+          "lowest_id": 296730,
+          "series": 19,
+          "tournament": "Champions Tour 2024: Pacific Kickoff"
+        },
+        {
+          "highest_id": 307567,
+          "lowest_id": 297401,
+          "series": 19,
+          "tournament": "Champions Tour 2024: EMEA Kickoff"
+        },
+        {
+          "highest_id": 298835,
+          "lowest_id": 298687,
+          "series": 19,
+          "tournament": "Champions Tour 2024: China Kickoff"
+        },
+        {
+          "highest_id": 312803,
+          "lowest_id": 312765,
+          "series": 16,
+          "tournament": "Champions Tour 2024: Masters Madrid"
+        },
+        {
+          "highest_id": 329914,
+          "lowest_id": 314301,
+          "series": 38,
+          "tournament": "Champions Tour 2024: Pacific Stage 1"
+        },
+        {
+          "highest_id": 365323,
+          "lowest_id": 314340,
+          "series": 33,
+          "tournament": "Champions Tour 2024: Pacific Stage 2"
+        },
+        {
+          "highest_id": 337414,
+          "lowest_id": 314622,
+          "series": 38,
+          "tournament": "Champions Tour 2024: Americas Stage 1"
+        },
+        {
+          "highest_id": 341823,
+          "lowest_id": 318911,
+          "series": 38,
+          "tournament": "Champions Tour 2024: EMEA Stage 1"
+        },
+        {
+          "highest_id": 342363,
+          "lowest_id": 319765,
+          "series": 38,
+          "tournament": "Champions Tour 2024: China Stage 1"
+        },
+        {
+          "highest_id": 348476,
+          "lowest_id": 348059,
+          "series": 24,
+          "tournament": "Champions Tour 2024: Masters Shanghai"
+        },
+        {
+          "highest_id": 371285,
+          "lowest_id": 353153,
+          "series": 33,
+          "tournament": "Champions Tour 2024: EMEA Stage 2"
+        },
+        {
+          "highest_id": 371273,
+          "lowest_id": 353177,
+          "series": 33,
+          "tournament": "Champions Tour 2024: Americas Stage 2"
+        },
+        {
+          "highest_id": 370729,
+          "lowest_id": 359603,
+          "series": 33,
+          "tournament": "Champions Tour 2024: China Stage 2"
+        },
+        {
+          "highest_id": 378836,
+          "lowest_id": 378656,
+          "series": 34,
+          "tournament": "Valorant Champions 2024"
+        }
+      ],
+      "2025": [
+        {
+          "highest_id": 428012,
+          "lowest_id": 427991,
+          "series": 22,
+          "tournament": "VCT 2025: Americas Kickoff"
+        },
+        {
+          "highest_id": 429401,
+          "lowest_id": 429379,
+          "series": 22,
+          "tournament": "VCT 2025: EMEA Kickoff"
+        },
+        {
+          "highest_id": 430535,
+          "lowest_id": 430514,
+          "series": 22,
+          "tournament": "VCT 2025: Pacific Kickoff"
+        },
+        {
+          "highest_id": 430860,
+          "lowest_id": 430837,
+          "series": 22,
+          "tournament": "VCT 2025: China Kickoff"
+        },
+        {
+          "highest_id": 449013,
+          "lowest_id": 448597,
+          "series": 16,
+          "tournament": "Valorant Masters Bangkok 2025"
+        },
+        {
+          "highest_id": 473244,
+          "lowest_id": 450047,
+          "series": 42,
+          "tournament": "VCT 2025: China Stage 1"
+        },
+        {
+          "highest_id": 473844,
+          "lowest_id": 458805,
+          "series": 42,
+          "tournament": "VCT 2025: Pacific Stage 1"
+        },
+        {
+          "highest_id": 475908,
+          "lowest_id": 459517,
+          "series": 42,
+          "tournament": "VCT 2025: Americas Stage 1"
+        },
+        {
+          "highest_id": 482515,
+          "lowest_id": 459826,
+          "series": 42,
+          "tournament": "VCT 2025: EMEA Stage 1"
+        },
+        {
+          "highest_id": 498634,
+          "lowest_id": 490306,
+          "series": 24,
+          "tournament": "Valorant Masters Toronto 2025"
+        },
+        {
+          "highest_id": 527588,
+          "lowest_id": 506930,
+          "series": 42,
+          "tournament": "VCT 2025: China Stage 2"
+        },
+        {
+          "highest_id": 530365,
+          "lowest_id": 508815,
+          "series": 42,
+          "tournament": "VCT 2025: Pacific Stage 2"
+        },
+        {
+          "highest_id": 530913,
+          "lowest_id": 509801,
+          "series": 42,
+          "tournament": "VCT 2025: Americas Stage 2"
+        },
+        {
+          "highest_id": 530935,
+          "lowest_id": 511543,
+          "series": 42,
+          "tournament": "VCT 2025: EMEA Stage 2"
+        },
+        {
+          "highest_id": 542279,
+          "lowest_id": 542195,
+          "series": 34,
+          "tournament": "Valorant Champions 2025"
+        }
+      ],
+      "2026": [
+        {
+          "highest_id": 594769,
+          "lowest_id": 594740,
+          "series": 30,
+          "tournament": "VCT 2026: EMEA Kickoff"
+        },
+        {
+          "highest_id": 595659,
+          "lowest_id": 595630,
+          "series": 30,
+          "tournament": "VCT 2026: Pacific Kickoff"
+        },
+        {
+          "highest_id": 596427,
+          "lowest_id": 596398,
+          "series": 30,
+          "tournament": "VCT 2026: Americas Kickoff"
+        },
+        {
+          "highest_id": 598950,
+          "lowest_id": 598921,
+          "series": 30,
+          "tournament": "VCT 2026: China Kickoff"
+        },
+        {
+          "highest_id": 626550,
+          "lowest_id": 625788,
+          "series": 24,
+          "tournament": "Valorant Masters Santiago 2026"
+        },
+        {
+          "highest_id": 659487,
+          "lowest_id": 642914,
+          "series": 48,
+          "tournament": "VCT 2026: China Stage 1"
+        },
+        {
+          "highest_id": 666499,
+          "lowest_id": 644652,
+          "series": 42,
+          "tournament": "VCT 2026: Pacific Stage 1"
+        },
+        {
+          "highest_id": 660392,
+          "lowest_id": 644709,
+          "series": 42,
+          "tournament": "VCT 2026: EMEA Stage 1"
+        },
+        {
+          "highest_id": 660380,
+          "lowest_id": 645474,
+          "series": 42,
+          "tournament": "VCT 2026: Americas Stage 1"
+        },
+        {
+          "highest_id": 684619,
+          "lowest_id": 670464,
+          "series": 24,
+          "tournament": "Valorant Masters London 2026"
+        },
+        {
+          "highest_id": 742487,
+          "lowest_id": 698884,
+          "series": 60,
+          "tournament": "VCT 2026: Pacific Stage 2"
+        },
+        {
+          "highest_id": 724651,
+          "lowest_id": 701025,
+          "series": 66,
+          "tournament": "VCT 2026: China Stage 2"
+        },
+        {
+          "highest_id": 734314,
+          "lowest_id": 706349,
+          "series": 60,
+          "tournament": "VCT 2026: Americas Stage 2"
+        },
+        {
+          "highest_id": 731408,
+          "lowest_id": 712803,
+          "series": 60,
+          "tournament": "VCT 2026: EMEA Stage 2"
+        },
+        {
+          "highest_id": 754743,
+          "lowest_id": 753444,
+          "series": 34,
+          "tournament": "Valorant Champions 2026"
+        }
+      ]
+    },
+    "tournaments_ordered_by_name": {
+      "challengers_in_stage_and_number_order_in_a_region": {
+        "2021": {
+          "out_of_order": [
+            "Champions Tour Indonesia Stage 1: Challengers 1 (ids 9402-12596) before Champions Tour Indonesia Stage 1: Challengers 2 (ids 11101-12621): 34 of 55 later series have an ID below the earlier tournament's highest",
+            "Champions Tour Malaysia & Singapore Stage 2: Challengers 2 (ids 14313-15790) before Champions Tour Malaysia & Singapore Stage 2: Challengers 3 (ids 14371-14384): 10 of 10 later series have an ID below the earlier tournament's highest",
+            "Champions Tour Malaysia & Singapore Stage 3: Challengers 2 (ids 25989-26968) before Champions Tour Malaysia & Singapore Stage 3: Challengers 3 (ids 25946-29881): 12 of 27 later series have an ID below the earlier tournament's highest",
+            "Champions Tour North America Stage 2: Challengers 1 (ids 13802-15635) before Champions Tour North America Stage 2: Challengers 2 (ids 13810-16997): 122 of 136 later series have an ID below the earlier tournament's highest",
+            "Champions Tour Thailand Stage 3: Challengers 1 (ids 22583-24940) before Champions Tour Thailand Stage 3: Challengers 2 (ids 22598-27488): 14 of 25 later series have an ID below the earlier tournament's highest",
+            "Champions Tour Thailand Stage 3: Challengers 2 (ids 22598-27488) before Champions Tour Thailand Stage 3: Challengers 3 (ids 25929-30424): 14 of 25 later series have an ID below the earlier tournament's highest",
+            "Champions Tour Vietnam Stage 3: Challengers 2 (ids 25975-27457) before Champions Tour Vietnam Stage 3: Challengers 3 (ids 25960-30199): 14 of 31 later series have an ID below the earlier tournament's highest"
+          ],
+          "series_pairs": 1957223,
+          "series_pairs_in_the_wrong_id_order": 16494,
+          "tournament_pairs": 342,
+          "tournament_pairs_with_id_ranges_in_order": 335
+        },
+        "2022": {
+          "out_of_order": [
+            "Champions Tour Brazil Stage 1: Challengers 1 (ids 63948-77817) before Champions Tour Brazil Stage 2: Challengers (ids 76129-108243): 74 of 177 later series have an ID below the earlier tournament's highest"
+          ],
+          "series_pairs": 253427,
+          "series_pairs_in_the_wrong_id_order": 740,
+          "tournament_pairs": 14,
+          "tournament_pairs_with_id_ranges_in_order": 13
+        }
+      },
+      "everything_before_champions": {
+        "2021": {
+          "out_of_order": [],
+          "series_pairs": 194211,
+          "series_pairs_in_the_wrong_id_order": 0,
+          "tournament_pairs": 141,
+          "tournament_pairs_with_id_ranges_in_order": 141
+        },
+        "2022": {
+          "out_of_order": [],
+          "series_pairs": 129472,
+          "series_pairs_in_the_wrong_id_order": 0,
+          "tournament_pairs": 57,
+          "tournament_pairs_with_id_ranges_in_order": 57
+        },
+        "2023": {
+          "out_of_order": [],
+          "series_pairs": 10098,
+          "series_pairs_in_the_wrong_id_order": 0,
+          "tournament_pairs": 9,
+          "tournament_pairs_with_id_ranges_in_order": 9
+        },
+        "2024": {
+          "out_of_order": [],
+          "series_pairs": 13600,
+          "series_pairs_in_the_wrong_id_order": 0,
+          "tournament_pairs": 14,
+          "tournament_pairs_with_id_ranges_in_order": 14
+        },
+        "2025": {
+          "out_of_order": [],
+          "series_pairs": 15776,
+          "series_pairs_in_the_wrong_id_order": 0,
+          "tournament_pairs": 14,
+          "tournament_pairs_with_id_ranges_in_order": 14
+        },
+        "2026": {
+          "out_of_order": [],
+          "series_pairs": 19992,
+          "series_pairs_in_the_wrong_id_order": 0,
+          "tournament_pairs": 14,
+          "tournament_pairs_with_id_ranges_in_order": 14
+        }
+      },
+      "kickoff_then_stage_1_then_stage_2_in_a_region": {
+        "2024": {
+          "out_of_order": [
+            "Champions Tour 2024: Pacific Stage 1 (ids 314301-329914) before Champions Tour 2024: Pacific Stage 2 (ids 314340-365323): 25 of 33 later series have an ID below the earlier tournament's highest"
+          ],
+          "series_pairs": 10412,
+          "series_pairs_in_the_wrong_id_order": 200,
+          "tournament_pairs": 12,
+          "tournament_pairs_with_id_ranges_in_order": 11
+        },
+        "2025": {
+          "out_of_order": [],
+          "series_pairs": 14448,
+          "series_pairs_in_the_wrong_id_order": 0,
+          "tournament_pairs": 12,
+          "tournament_pairs_with_id_ranges_in_order": 12
+        },
+        "2026": {
+          "out_of_order": [],
+          "series_pairs": 23328,
+          "series_pairs_in_the_wrong_id_order": 0,
+          "tournament_pairs": 12,
+          "tournament_pairs_with_id_ranges_in_order": 12
+        }
+      }
+    }
+  },
+  "q4_economy": {
+    "2021": {
+      "loadout_range_by_type": {
+        "Eco: 0-5k": {
+          "max": 5000.0,
+          "min": 0.0,
+          "rows": 53143
+        },
+        "Full buy: 20k+": {
+          "max": 36200.0,
+          "min": 20000.0,
+          "rows": 205277
+        },
+        "Semi-buy: 10-20k": {
+          "max": 20000.0,
+          "min": 10000.0,
+          "rows": 76458
+        },
+        "Semi-eco: 5-10k": {
+          "max": 10000.0,
+          "min": 5000.0,
+          "rows": 26072
+        }
+      },
+      "loadout_values_given_more_than_one_type": [
+        5000.0,
+        10000.0,
+        20000.0
+      ],
+      "loadout_values_not_a_multiple_of_100": 0,
+      "round_1": {
+        "loadout_max": 4600.0,
+        "loadout_median": 3750.0,
+        "loadout_plus_remaining_median": 4000.0,
+        "loadout_plus_remaining_p01": 3200.0,
+        "loadout_plus_remaining_p99": 4500.0,
+        "remaining_median": 200.0,
+        "remaining_p99": 800.0,
+        "rows": 17916,
+        "rows_with_loadout_plus_remaining_from_3500_to_4600": 16914
+      },
+      "rows": 360950,
+      "rows_on_round_1_or_13": 35830,
+      "rows_typed_pistol": 0,
+      "rows_typed_pistol_on_round_1_or_13": 0,
+      "types": {
+        "Eco: 0-5k": 53143,
+        "Full buy: 20k+": 205277,
+        "Semi-buy: 10-20k": 76458,
+        "Semi-eco: 5-10k": 26072
+      },
+      "types_on_round_1_or_13": {
+        "Eco: 0-5k": 35830
+      },
+      "unparsed_loadout_values": 0,
+      "unparsed_remaining_credits": 0
+    },
+    "2022": {
+      "loadout_range_by_type": {
+        "Eco: 0-5k": {
+          "max": 5000.0,
+          "min": 0.0,
+          "rows": 52599
+        },
+        "Full buy: 20k+": {
+          "max": 35200.0,
+          "min": 20000.0,
+          "rows": 203404
+        },
+        "Semi-buy: 10-20k": {
+          "max": 20000.0,
+          "min": 10000.0,
+          "rows": 76028
+        },
+        "Semi-eco: 5-10k": {
+          "max": 10000.0,
+          "min": 5000.0,
+          "rows": 25203
+        }
+      },
+      "loadout_values_given_more_than_one_type": [
+        5000.0,
+        10000.0,
+        20000.0
+      ],
+      "loadout_values_not_a_multiple_of_100": 0,
+      "round_1": {
+        "loadout_max": 4500.0,
+        "loadout_median": 3700.0,
+        "loadout_plus_remaining_median": 4000.0,
+        "loadout_plus_remaining_p01": 3200.0,
+        "loadout_plus_remaining_p99": 4500.0,
+        "remaining_median": 300.0,
+        "remaining_p99": 700.0,
+        "rows": 17574,
+        "rows_with_loadout_plus_remaining_from_3500_to_4600": 16819
+      },
+      "rows": 357234,
+      "rows_on_round_1_or_13": 35148,
+      "rows_typed_pistol": 0,
+      "rows_typed_pistol_on_round_1_or_13": 0,
+      "types": {
+        "Eco: 0-5k": 52599,
+        "Full buy: 20k+": 203404,
+        "Semi-buy: 10-20k": 76028,
+        "Semi-eco: 5-10k": 25203
+      },
+      "types_on_round_1_or_13": {
+        "Eco: 0-5k": 35148
+      },
+      "unparsed_loadout_values": 0,
+      "unparsed_remaining_credits": 0
+    },
+    "2023": {
+      "loadout_range_by_type": {
+        "Eco": {
+          "max": 10000.0,
+          "min": 0.0,
+          "rows": 3317
+        },
+        "Full Buy": {
+          "max": 29400.0,
+          "min": 18000.0,
+          "rows": 21050
+        },
+        "Half Buy": {
+          "max": 18000.0,
+          "min": 10000.0,
+          "rows": 4757
+        }
+      },
+      "loadout_values_given_more_than_one_type": [
+        10000.0,
+        18000.0
+      ],
+      "loadout_values_not_a_multiple_of_100": 0,
+      "round_1": {
+        "loadout_max": 4500.0,
+        "loadout_median": 3800.0,
+        "loadout_plus_remaining_median": 4100.0,
+        "loadout_plus_remaining_p01": 3500.0,
+        "loadout_plus_remaining_p99": 4500.0,
+        "remaining_median": 300.0,
+        "remaining_p99": 600.0,
+        "rows": 1542,
+        "rows_with_loadout_plus_remaining_from_3500_to_4600": 1526
+      },
+      "rows": 32208,
+      "rows_on_round_1_or_13": 3084,
+      "rows_typed_pistol": 3084,
+      "rows_typed_pistol_on_round_1_or_13": 3084,
+      "types": {
+        "Eco": 3317,
+        "Full Buy": 21050,
+        "Half Buy": 4757,
+        "Pistol": 3084
+      },
+      "types_on_round_1_or_13": {
+        "Pistol": 3084
+      },
+      "unparsed_loadout_values": 0,
+      "unparsed_remaining_credits": 0
+    },
+    "2024": {
+      "loadout_range_by_type": {
+        "Eco": {
+          "max": 10000.0,
+          "min": 0.0,
+          "rows": 3399
+        },
+        "Full Buy": {
+          "max": 31400.0,
+          "min": 18000.0,
+          "rows": 22161
+        },
+        "Half Buy": {
+          "max": 18000.0,
+          "min": 10000.0,
+          "rows": 5086
+        }
+      },
+      "loadout_values_given_more_than_one_type": [
+        10000.0,
+        18000.0
+      ],
+      "loadout_values_not_a_multiple_of_100": 0,
+      "round_1": {
+        "loadout_max": 4400.0,
+        "loadout_median": 3800.0,
+        "loadout_plus_remaining_median": 4000.0,
+        "loadout_plus_remaining_p01": 3429.0,
+        "loadout_plus_remaining_p99": 4500.0,
+        "remaining_median": 200.0,
+        "remaining_p99": 600.0,
+        "rows": 1630,
+        "rows_with_loadout_plus_remaining_from_3500_to_4600": 1612
+      },
+      "rows": 33906,
+      "rows_on_round_1_or_13": 3260,
+      "rows_typed_pistol": 3260,
+      "rows_typed_pistol_on_round_1_or_13": 3260,
+      "types": {
+        "Eco": 3399,
+        "Full Buy": 22161,
+        "Half Buy": 5086,
+        "Pistol": 3260
+      },
+      "types_on_round_1_or_13": {
+        "Pistol": 3260
+      },
+      "unparsed_loadout_values": 0,
+      "unparsed_remaining_credits": 0
+    },
+    "timing": {
+      "seasons_2021_to_2022": {
+        "auc_of_loadout_difference_for_team_a_won": 0.7272,
+        "auc_of_loadout_difference_for_team_a_won_next": 0.515,
+        "auc_of_loadout_difference_for_team_a_won_on_rounds_1_and_13": 0.5034,
+        "auc_of_loadout_difference_for_team_a_won_previous": 0.8553,
+        "auc_of_remaining_difference_for_team_a_won": 0.5479,
+        "auc_of_remaining_difference_for_team_a_won_next": 0.6081,
+        "auc_of_remaining_difference_for_team_a_won_previous": 0.8377,
+        "rounds": 359092,
+        "rounds_1_and_13": 35489,
+        "rounds_scored": 323603
+      },
+      "seasons_2021_to_2024": {
+        "auc_of_loadout_difference_for_team_a_won": 0.7245,
+        "auc_of_loadout_difference_for_team_a_won_next": 0.5139,
+        "auc_of_loadout_difference_for_team_a_won_on_rounds_1_and_13": 0.5047,
+        "auc_of_loadout_difference_for_team_a_won_previous": 0.8569,
+        "auc_of_remaining_difference_for_team_a_won": 0.546,
+        "auc_of_remaining_difference_for_team_a_won_next": 0.6055,
+        "auc_of_remaining_difference_for_team_a_won_previous": 0.8384,
+        "rounds": 392149,
+        "rounds_1_and_13": 38661,
+        "rounds_scored": 353488
+      },
+      "seasons_2023_to_2024": {
+        "auc_of_loadout_difference_for_team_a_won": 0.6943,
+        "auc_of_loadout_difference_for_team_a_won_next": 0.5001,
+        "auc_of_loadout_difference_for_team_a_won_on_rounds_1_and_13": 0.5213,
+        "auc_of_loadout_difference_for_team_a_won_previous": 0.8735,
+        "auc_of_remaining_difference_for_team_a_won": 0.5242,
+        "auc_of_remaining_difference_for_team_a_won_next": 0.5754,
+        "auc_of_remaining_difference_for_team_a_won_previous": 0.8464,
+        "rounds": 33057,
+        "rounds_1_and_13": 3172,
+        "rounds_scored": 29885
+      }
+    }
+  },
+  "q5_identity": {
+    "all_teams_mapping": {
+      "abbreviations_with_more_than_one_full_name": 208,
+      "distinct_abbreviations": 3314,
+      "distinct_full_names": 3485,
+      "rows": 3524,
+      "scoreboard_team_names": 3950,
+      "scoreboard_team_names_with_an_abbreviation": 3432
+    },
+    "by_season": {
+      "2021": {
+        "distinct_player_names_in_the_id_file": 11190,
+        "distinct_team_names_in_the_id_file": 2741,
+        "match_titles": {
+          "maps_where_a_team_column_differs_from_the_title": 0,
+          "maps_whose_title_holds_exactly_two_names": 14456,
+          "title_name_and_the_column_name_used_instead": {},
+          "usable_maps": 14456
+        },
+        "player_id_rows": 11190,
+        "player_names_without_an_id": 411,
+        "scoreboard_player_names": 11176,
+        "scoreboard_player_names_absent_from_the_id_file": 0,
+        "scoreboard_player_names_on_more_than_one_team": 3480,
+        "scoreboard_team_names": 2698,
+        "scoreboard_team_names_absent_from_the_id_file": [],
+        "team_id_rows": 2741,
+        "team_values_that_are_not_a_full_team_name_by_file": {
+          "draft_phase": 0,
+          "eco_rounds": 0,
+          "kills_stats": 0,
+          "overview": 0,
+          "rounds_kills": 0,
+          "win_loss_rounds": 0
+        }
+      },
+      "2022": {
+        "distinct_player_names_in_the_id_file": 7568,
+        "distinct_team_names_in_the_id_file": 1572,
+        "match_titles": {
+          "maps_where_a_team_column_differs_from_the_title": 0,
+          "maps_whose_title_holds_exactly_two_names": 8860,
+          "title_name_and_the_column_name_used_instead": {},
+          "usable_maps": 8860
+        },
+        "player_id_rows": 7568,
+        "player_names_without_an_id": 1,
+        "scoreboard_player_names": 7565,
+        "scoreboard_player_names_absent_from_the_id_file": 0,
+        "scoreboard_player_names_on_more_than_one_team": 1102,
+        "scoreboard_team_names": 1572,
+        "scoreboard_team_names_absent_from_the_id_file": [],
+        "team_id_rows": 1572,
+        "team_values_that_are_not_a_full_team_name_by_file": {
+          "draft_phase": 0,
+          "eco_rounds": 0,
+          "kills_stats": 0,
+          "overview": 0,
+          "rounds_kills": 0,
+          "win_loss_rounds": 0
+        }
+      },
+      "2023": {
+        "distinct_player_names_in_the_id_file": 284,
+        "distinct_team_names_in_the_id_file": 51,
+        "match_titles": {
+          "maps_where_a_team_column_differs_from_the_title": 66,
+          "maps_whose_title_holds_exactly_two_names": 830,
+          "title_name_and_the_column_name_used_instead": {
+            "NRG -> Mega Minors": 66
+          },
+          "usable_maps": 830
+        },
+        "player_id_rows": 284,
+        "player_names_without_an_id": 0,
+        "scoreboard_player_names": 284,
+        "scoreboard_player_names_absent_from_the_id_file": 0,
+        "scoreboard_player_names_on_more_than_one_team": 5,
+        "scoreboard_team_names": 51,
+        "scoreboard_team_names_absent_from_the_id_file": [
+          "Mega Minors"
+        ],
+        "team_id_rows": 51,
+        "team_values_that_are_not_a_full_team_name_by_file": {
+          "draft_phase": 0,
+          "eco_rounds": 0,
+          "kills_stats": 0,
+          "overview": 0,
+          "player_loadouts": 0,
+          "rounds_kills": 0,
+          "win_loss_rounds": 0
+        }
+      },
+      "2024": {
+        "distinct_player_names_in_the_id_file": 260,
+        "distinct_team_names_in_the_id_file": 44,
+        "match_titles": {
+          "maps_where_a_team_column_differs_from_the_title": 30,
+          "maps_whose_title_holds_exactly_two_names": 1104,
+          "title_name_and_the_column_name_used_instead": {
+            "NRG -> Mega Minors": 30
+          },
+          "usable_maps": 1104
+        },
+        "player_id_rows": 260,
+        "player_names_without_an_id": 0,
+        "scoreboard_player_names": 260,
+        "scoreboard_player_names_absent_from_the_id_file": 0,
+        "scoreboard_player_names_on_more_than_one_team": 8,
+        "scoreboard_team_names": 44,
+        "scoreboard_team_names_absent_from_the_id_file": [
+          "Mega Minors"
+        ],
+        "team_id_rows": 44,
+        "team_values_that_are_not_a_full_team_name_by_file": {
+          "draft_phase": 0,
+          "eco_rounds": 0,
+          "kills_stats": 0,
+          "overview": 0,
+          "player_loadouts": 0,
+          "rounds_kills": 0,
+          "win_loss_rounds": 0
+        }
+      },
+      "2025": {
+        "distinct_player_names_in_the_id_file": 313,
+        "distinct_team_names_in_the_id_file": 58,
+        "match_titles": {
+          "maps_where_a_team_column_differs_from_the_title": 66,
+          "maps_whose_title_holds_exactly_two_names": 1272,
+          "title_name_and_the_column_name_used_instead": {
+            "NRG -> Mega Minors": 66
+          },
+          "usable_maps": 1272
+        },
+        "player_id_rows": 313,
+        "player_names_without_an_id": 0,
+        "scoreboard_player_names": 313,
+        "scoreboard_player_names_absent_from_the_id_file": 0,
+        "scoreboard_player_names_on_more_than_one_team": 22,
+        "scoreboard_team_names": 48,
+        "scoreboard_team_names_absent_from_the_id_file": [
+          "Mega Minors"
+        ],
+        "team_id_rows": 58,
+        "team_values_that_are_not_a_full_team_name_by_file": {
+          "draft_phase": 0,
+          "eco_rounds": 0,
+          "kills_stats": 0,
+          "overview": 0,
+          "player_loadouts": 0,
+          "rounds_kills": 0,
+          "win_loss_rounds": 0
+        }
+      },
+      "2026": {
+        "distinct_player_names_in_the_id_file": 385,
+        "distinct_team_names_in_the_id_file": 63,
+        "match_titles": {
+          "maps_where_a_team_column_differs_from_the_title": 99,
+          "maps_whose_title_holds_exactly_two_names": 1588,
+          "title_name_and_the_column_name_used_instead": {
+            "NRG -> Mega Minors": 99
+          },
+          "usable_maps": 1588
+        },
+        "player_id_rows": 385,
+        "player_names_without_an_id": 0,
+        "scoreboard_player_names": 385,
+        "scoreboard_player_names_absent_from_the_id_file": 0,
+        "scoreboard_player_names_on_more_than_one_team": 25,
+        "scoreboard_team_names": 63,
+        "scoreboard_team_names_absent_from_the_id_file": [
+          "Mega Minors"
+        ],
+        "team_id_rows": 63,
+        "team_values_that_are_not_a_full_team_name_by_file": {
+          "draft_phase": 0,
+          "eco_rounds": 0,
+          "kills_stats": 0,
+          "overview": 0,
+          "player_loadouts": 0,
+          "rounds_kills": 0,
+          "win_loss_rounds": 0
+        }
+      }
+    },
+    "column_names_used_instead_of_a_title_name": [
+      "Mega Minors"
+    ],
+    "of_those_also_a_title_name_in_some_season": [
+      "Mega Minors"
+    ],
+    "players_2023_onward": {
+      "distinct_ids": 662,
+      "distinct_names": 660,
+      "ids_with_more_than_one_name": 0,
+      "name_groups_differing_only_by_case_or_spacing": 0,
+      "names_with_more_than_one_id": 2,
+      "names_without_an_id": 0
+    },
+    "players_all_seasons": {
+      "distinct_ids": 15242,
+      "distinct_names": 15403,
+      "ids_with_more_than_one_name": 13,
+      "name_groups_differing_only_by_case_or_spacing": 488,
+      "names_with_more_than_one_id": 221,
+      "names_without_an_id": 412
+    },
+    "teams_2023_onward": {
+      "distinct_ids": 93,
+      "distinct_names": 93,
+      "ids_with_more_than_one_name": 0,
+      "name_groups_differing_only_by_case_or_spacing": 0,
+      "names_with_more_than_one_id": 0,
+      "names_without_an_id": 0
+    },
+    "teams_all_seasons": {
+      "distinct_ids": 4030,
+      "distinct_names": 4000,
+      "ids_with_more_than_one_name": 6,
+      "name_groups_differing_only_by_case_or_spacing": 33,
+      "names_with_more_than_one_id": 37,
+      "names_without_an_id": 1
+    }
+  },
+  "q6_coverage": {
+    "by_season": {
+      "2021": {
+        "distinct_player_names": 11176,
+        "distinct_team_names": 2737,
+        "economy_by_tenth_of_match_id_order": [
+          {
+            "highest_match_id": 10257,
+            "lowest_match_id": 8757,
+            "maps": 1445,
+            "with_economy": 3
+          },
+          {
+            "highest_match_id": 11623,
+            "lowest_match_id": 10257,
+            "maps": 1444,
+            "with_economy": 4
+          },
+          {
+            "highest_match_id": 12942,
+            "lowest_match_id": 11623,
+            "maps": 1444,
+            "with_economy": 6
+          },
+          {
+            "highest_match_id": 15012,
+            "lowest_match_id": 12942,
+            "maps": 1444,
+            "with_economy": 791
+          },
+          {
+            "highest_match_id": 16052,
+            "lowest_match_id": 15012,
+            "maps": 1444,
+            "with_economy": 1012
+          },
+          {
+            "highest_match_id": 18989,
+            "lowest_match_id": 16052,
+            "maps": 1445,
+            "with_economy": 1432
+          },
+          {
+            "highest_match_id": 24133,
+            "lowest_match_id": 18989,
+            "maps": 1444,
+            "with_economy": 1430
+          },
+          {
+            "highest_match_id": 27302,
+            "lowest_match_id": 24133,
+            "maps": 1444,
+            "with_economy": 1432
+          },
+          {
+            "highest_match_id": 28683,
+            "lowest_match_id": 27302,
+            "maps": 1444,
+            "with_economy": 1427
+          },
+          {
+            "highest_match_id": 51296,
+            "lowest_match_id": 28683,
+            "maps": 1444,
+            "with_economy": 1421
+          }
+        ],
+        "kills_on_the_scoreboards_of_those_maps": 1278153,
+        "maps": 14456,
+        "maps_in_stages_named_qualifier": 9987,
+        "maps_in_tournaments_with_no_economy": 3499,
+        "maps_with_a_game_id": 14442,
+        "maps_with_economy": 8958,
+        "maps_with_every_player_model_input": 8788,
+        "maps_with_round_kill_rows": 9003,
+        "maps_with_rounds_and_sides": 14175,
+        "maps_with_scoreboard_basics": 14188,
+        "maps_with_ten_player_scoreboard": 14189,
+        "multi_kill_rows_2k_to_5k": 743815,
+        "play": {
+          "maps": 14175,
+          "maps_that_went_to_overtime": 1229,
+          "maps_won_by_eight_rounds_or_more": 5005,
+          "mean_round_margin": 6.19,
+          "percent_won_by_the_attacking_side": 49.23,
+          "rounds": 285754,
+          "rounds_by_win_method": {
+            "Defused": 57605,
+            "Detonated": 18698,
+            "Elimination": 203525,
+            "Time Expiry (No Plant)": 5926
+          },
+          "rounds_won_by_the_attacking_side": 140666
+        },
+        "round_kill_rows": 788047,
+        "round_kill_rows_by_type": {
+          "1v1": 17535,
+          "1v2": 17714,
+          "1v3": 7041,
+          "1v4": 1732,
+          "1v5": 210,
+          "2k": 460899,
+          "3k": 215655,
+          "4k": 58622,
+          "5k": 8639
+        },
+        "rounds": 290442,
+        "rounds_with_economy": 180475,
+        "rounds_with_sides": 285754,
+        "scoreboard_rows": 143656,
+        "scoreboard_rows_missing": {
+          "Agents": 0,
+          "Assists": 10,
+          "Average Combat Score": 220,
+          "Average Damage Per Round": 428,
+          "Deaths": 10,
+          "First Deaths": 418,
+          "First Kills": 222,
+          "Headshot %": 449,
+          "Kill, Assist, Trade, Survive %": 54199,
+          "Kills": 10,
+          "Rating": 54209
+        },
+        "series": 7215,
+        "tournaments": 142,
+        "tournaments_with_no_economy": 41
+      },
+      "2022": {
+        "distinct_player_names": 7565,
+        "distinct_team_names": 1572,
+        "economy_by_tenth_of_match_id_order": [
+          {
+            "highest_match_id": 63618,
+            "lowest_match_id": 60938,
+            "maps": 886,
+            "with_economy": 875
+          },
+          {
+            "highest_match_id": 64616,
+            "lowest_match_id": 63618,
+            "maps": 886,
+            "with_economy": 876
+          },
+          {
+            "highest_match_id": 66211,
+            "lowest_match_id": 64617,
+            "maps": 885,
+            "with_economy": 880
+          },
+          {
+            "highest_match_id": 68649,
+            "lowest_match_id": 66211,
+            "maps": 886,
+            "with_economy": 877
+          },
+          {
+            "highest_match_id": 70286,
+            "lowest_match_id": 68650,
+            "maps": 885,
+            "with_economy": 877
+          },
+          {
+            "highest_match_id": 78153,
+            "lowest_match_id": 70287,
+            "maps": 886,
+            "with_economy": 878
+          },
+          {
+            "highest_match_id": 96113,
+            "lowest_match_id": 78154,
+            "maps": 886,
+            "with_economy": 883
+          },
+          {
+            "highest_match_id": 98495,
+            "lowest_match_id": 96114,
+            "maps": 885,
+            "with_economy": 881
+          },
+          {
+            "highest_match_id": 102379,
+            "lowest_match_id": 98495,
+            "maps": 886,
+            "with_economy": 879
+          },
+          {
+            "highest_match_id": 130691,
+            "lowest_match_id": 102380,
+            "maps": 885,
+            "with_economy": 881
+          }
+        ],
+        "kills_on_the_scoreboards_of_those_maps": 1262410,
+        "maps": 8860,
+        "maps_in_stages_named_qualifier": 5606,
+        "maps_in_tournaments_with_no_economy": 0,
+        "maps_with_a_game_id": 8856,
+        "maps_with_economy": 8787,
+        "maps_with_every_player_model_input": 8766,
+        "maps_with_round_kill_rows": 8822,
+        "maps_with_rounds_and_sides": 8710,
+        "maps_with_scoreboard_basics": 8785,
+        "maps_with_ten_player_scoreboard": 8787,
+        "multi_kill_rows_2k_to_5k": 732247,
+        "play": {
+          "maps": 8710,
+          "maps_that_went_to_overtime": 790,
+          "maps_won_by_eight_rounds_or_more": 2868,
+          "mean_round_margin": 5.98,
+          "percent_won_by_the_attacking_side": 49.55,
+          "rounds": 177454,
+          "rounds_by_win_method": {
+            "Defused": 33561,
+            "Detonated": 12345,
+            "Elimination": 127371,
+            "Time Expiry (No Plant)": 4177
+          },
+          "rounds_won_by_the_attacking_side": 87926
+        },
+        "round_kill_rows": 776476,
+        "round_kill_rows_by_type": {
+          "1v1": 17402,
+          "1v2": 17804,
+          "1v3": 7068,
+          "1v4": 1660,
+          "1v5": 295,
+          "2k": 452204,
+          "3k": 212953,
+          "4k": 58912,
+          "5k": 8178
+        },
+        "rounds": 179795,
+        "rounds_with_economy": 178617,
+        "rounds_with_sides": 177454,
+        "scoreboard_rows": 88386,
+        "scoreboard_rows_missing": {
+          "Agents": 10,
+          "Assists": 10,
+          "Average Combat Score": 75,
+          "Average Damage Per Round": 155,
+          "Deaths": 10,
+          "First Deaths": 155,
+          "First Kills": 75,
+          "Headshot %": 157,
+          "Kill, Assist, Trade, Survive %": 155,
+          "Kills": 10,
+          "Rating": 232
+        },
+        "series": 3842,
+        "tournaments": 58,
+        "tournaments_with_no_economy": 0
+      },
+      "2023": {
+        "by_tournament": {
+          "Champions Tour 2023: Americas Last Chance Qualifier": {
+            "maps": 27,
+            "with_economy": 27,
+            "with_every_player_model_input": 27,
+            "with_loadouts": 9,
+            "with_rounds_and_sides": 27
+          },
+          "Champions Tour 2023: Americas League": {
+            "maps": 139,
+            "with_economy": 138,
+            "with_every_player_model_input": 138,
+            "with_loadouts": 55,
+            "with_rounds_and_sides": 139
+          },
+          "Champions Tour 2023: Champions China Qualifier": {
+            "maps": 130,
+            "with_economy": 79,
+            "with_every_player_model_input": 79,
+            "with_loadouts": 33,
+            "with_rounds_and_sides": 130
+          },
+          "Champions Tour 2023: EMEA Last Chance Qualifier": {
+            "maps": 21,
+            "with_economy": 21,
+            "with_every_player_model_input": 21,
+            "with_loadouts": 8,
+            "with_rounds_and_sides": 21
+          },
+          "Champions Tour 2023: EMEA League": {
+            "maps": 129,
+            "with_economy": 126,
+            "with_every_player_model_input": 126,
+            "with_loadouts": 55,
+            "with_rounds_and_sides": 129
+          },
+          "Champions Tour 2023: Lock-In Sao Paulo": {
+            "maps": 78,
+            "with_economy": 77,
+            "with_every_player_model_input": 77,
+            "with_loadouts": 31,
+            "with_rounds_and_sides": 78
+          },
+          "Champions Tour 2023: Masters Tokyo": {
+            "maps": 62,
+            "with_economy": 62,
+            "with_every_player_model_input": 62,
+            "with_loadouts": 24,
+            "with_rounds_and_sides": 62
+          },
+          "Champions Tour 2023: Pacific Last Chance Qualifier": {
+            "maps": 25,
+            "with_economy": 25,
+            "with_every_player_model_input": 25,
+            "with_loadouts": 9,
+            "with_rounds_and_sides": 25
+          },
+          "Champions Tour 2023: Pacific League": {
+            "maps": 135,
+            "with_economy": 133,
+            "with_every_player_model_input": 133,
+            "with_loadouts": 54,
+            "with_rounds_and_sides": 135
+          },
+          "Valorant Champions 2023": {
+            "maps": 84,
+            "with_economy": 83,
+            "with_every_player_model_input": 83,
+            "with_loadouts": 34,
+            "with_rounds_and_sides": 84
+          }
+        },
+        "distinct_player_names": 284,
+        "distinct_team_names": 51,
+        "kills_on_the_scoreboards_of_those_maps": 114606,
+        "maps": 830,
+        "maps_in_stages_named_qualifier": 0,
+        "maps_in_tournaments_with_no_economy": 0,
+        "maps_with_a_game_id": 830,
+        "maps_with_economy": 771,
+        "maps_with_every_player_model_input": 771,
+        "maps_with_loadouts": 312,
+        "maps_with_round_kill_rows": 771,
+        "maps_with_rounds_and_sides": 830,
+        "maps_with_scoreboard_basics": 830,
+        "maps_with_ten_player_scoreboard": 830,
+        "multi_kill_rows_2k_to_5k": 65527,
+        "play": {
+          "maps": 830,
+          "maps_that_went_to_overtime": 103,
+          "maps_won_by_eight_rounds_or_more": 199,
+          "mean_round_margin": 5.13,
+          "percent_won_by_the_attacking_side": 50.93,
+          "rounds": 17757,
+          "rounds_by_win_method": {
+            "Defused": 3783,
+            "Detonated": 1960,
+            "Elimination": 11468,
+            "Time Expiry (No Plant)": 546
+          },
+          "rounds_won_by_the_attacking_side": 9044
+        },
+        "round_kill_rows": 69721,
+        "round_kill_rows_by_type": {
+          "1v1": 1671,
+          "1v2": 1730,
+          "1v3": 645,
+          "1v4": 128,
+          "1v5": 20,
+          "2k": 40977,
+          "3k": 18633,
+          "4k": 5112,
+          "5k": 805
+        },
+        "rounds": 17757,
+        "rounds_with_economy": 16104,
+        "rounds_with_sides": 17757,
+        "scoreboard_rows": 8300,
+        "scoreboard_rows_missing": {
+          "Agents": 0,
+          "Assists": 0,
+          "Average Combat Score": 90,
+          "Average Damage Per Round": 590,
+          "Deaths": 0,
+          "First Deaths": 590,
+          "First Kills": 580,
+          "Headshot %": 590,
+          "Kill, Assist, Trade, Survive %": 590,
+          "Kills": 0,
+          "Rating": 590
+        },
+        "series": 331,
+        "tournaments": 10,
+        "tournaments_with_no_economy": 0
+      },
+      "2024": {
+        "by_tournament": {
+          "Champions Tour 2024: Americas Kickoff": {
+            "maps": 51,
+            "with_economy": 51,
+            "with_every_player_model_input": 51,
+            "with_loadouts": 19,
+            "with_rounds_and_sides": 51
+          },
+          "Champions Tour 2024: Americas Stage 1": {
+            "maps": 93,
+            "with_economy": 93,
+            "with_every_player_model_input": 93,
+            "with_loadouts": 38,
+            "with_rounds_and_sides": 93
+          },
+          "Champions Tour 2024: Americas Stage 2": {
+            "maps": 82,
+            "with_economy": 82,
+            "with_every_player_model_input": 82,
+            "with_loadouts": 33,
+            "with_rounds_and_sides": 81
+          },
+          "Champions Tour 2024: China Kickoff": {
+            "maps": 46,
+            "with_economy": 0,
+            "with_every_player_model_input": 0,
+            "with_loadouts": 0,
+            "with_rounds_and_sides": 46
+          },
+          "Champions Tour 2024: China Stage 1": {
+            "maps": 95,
+            "with_economy": 0,
+            "with_every_player_model_input": 0,
+            "with_loadouts": 0,
+            "with_rounds_and_sides": 95
+          },
+          "Champions Tour 2024: China Stage 2": {
+            "maps": 84,
+            "with_economy": 0,
+            "with_every_player_model_input": 0,
+            "with_loadouts": 0,
+            "with_rounds_and_sides": 83
+          },
+          "Champions Tour 2024: EMEA Kickoff": {
+            "maps": 46,
+            "with_economy": 46,
+            "with_every_player_model_input": 46,
+            "with_loadouts": 19,
+            "with_rounds_and_sides": 46
+          },
+          "Champions Tour 2024: EMEA Stage 1": {
+            "maps": 95,
+            "with_economy": 95,
+            "with_every_player_model_input": 95,
+            "with_loadouts": 38,
+            "with_rounds_and_sides": 95
+          },
+          "Champions Tour 2024: EMEA Stage 2": {
+            "maps": 83,
+            "with_economy": 83,
+            "with_every_player_model_input": 83,
+            "with_loadouts": 33,
+            "with_rounds_and_sides": 83
+          },
+          "Champions Tour 2024: Masters Madrid": {
+            "maps": 45,
+            "with_economy": 45,
+            "with_every_player_model_input": 45,
+            "with_loadouts": 16,
+            "with_rounds_and_sides": 44
+          },
+          "Champions Tour 2024: Masters Shanghai": {
+            "maps": 64,
+            "with_economy": 0,
+            "with_every_player_model_input": 0,
+            "with_loadouts": 0,
+            "with_rounds_and_sides": 64
+          },
+          "Champions Tour 2024: Pacific Kickoff": {
+            "maps": 46,
+            "with_economy": 46,
+            "with_every_player_model_input": 46,
+            "with_loadouts": 19,
+            "with_rounds_and_sides": 46
+          },
+          "Champions Tour 2024: Pacific Stage 1": {
+            "maps": 100,
+            "with_economy": 100,
+            "with_every_player_model_input": 100,
+            "with_loadouts": 38,
+            "with_rounds_and_sides": 100
+          },
+          "Champions Tour 2024: Pacific Stage 2": {
+            "maps": 88,
+            "with_economy": 88,
+            "with_every_player_model_input": 88,
+            "with_loadouts": 33,
+            "with_rounds_and_sides": 88
+          },
+          "Valorant Champions 2024": {
+            "maps": 86,
+            "with_economy": 86,
+            "with_every_player_model_input": 86,
+            "with_loadouts": 34,
+            "with_rounds_and_sides": 86
+          }
+        },
+        "distinct_player_names": 260,
+        "distinct_team_names": 44,
+        "kills_on_the_scoreboards_of_those_maps": 119399,
+        "maps": 1104,
+        "maps_in_stages_named_qualifier": 0,
+        "maps_in_tournaments_with_no_economy": 289,
+        "maps_with_a_game_id": 1104,
+        "maps_with_economy": 815,
+        "maps_with_every_player_model_input": 815,
+        "maps_with_loadouts": 320,
+        "maps_with_round_kill_rows": 815,
+        "maps_with_rounds_and_sides": 1101,
+        "maps_with_scoreboard_basics": 1104,
+        "maps_with_ten_player_scoreboard": 1104,
+        "multi_kill_rows_2k_to_5k": 67963,
+        "play": {
+          "maps": 1101,
+          "maps_that_went_to_overtime": 112,
+          "maps_won_by_eight_rounds_or_more": 235,
+          "mean_round_margin": 5.19,
+          "percent_won_by_the_attacking_side": 51.13,
+          "rounds": 23329,
+          "rounds_by_win_method": {
+            "Defused": 4841,
+            "Detonated": 2576,
+            "Elimination": 15181,
+            "Time Expiry (No Plant)": 731
+          },
+          "rounds_won_by_the_attacking_side": 11928
+        },
+        "round_kill_rows": 72238,
+        "round_kill_rows_by_type": {
+          "1v1": 1627,
+          "1v2": 1716,
+          "1v3": 729,
+          "1v4": 168,
+          "1v5": 35,
+          "2k": 42314,
+          "3k": 19488,
+          "4k": 5376,
+          "5k": 785
+        },
+        "rounds": 23377,
+        "rounds_with_economy": 16953,
+        "rounds_with_sides": 23329,
+        "scoreboard_rows": 11040,
+        "scoreboard_rows_missing": {
+          "Agents": 0,
+          "Assists": 0,
+          "Average Combat Score": 0,
+          "Average Damage Per Round": 1410,
+          "Deaths": 0,
+          "First Deaths": 1410,
+          "First Kills": 1410,
+          "Headshot %": 1413,
+          "Kill, Assist, Trade, Survive %": 2890,
+          "Kills": 0,
+          "Rating": 2890
+        },
+        "series": 434,
+        "tournaments": 15,
+        "tournaments_with_no_economy": 4
+      },
+      "2025": {
+        "by_tournament": {
+          "VCT 2025: Americas Kickoff": {
+            "maps": 56,
+            "with_economy": 56,
+            "with_every_player_model_input": 56,
+            "with_loadouts": 22,
+            "with_rounds_and_sides": 56
+          },
+          "VCT 2025: Americas Stage 1": {
+            "maps": 104,
+            "with_economy": 104,
+            "with_every_player_model_input": 104,
+            "with_loadouts": 42,
+            "with_rounds_and_sides": 104
+          },
+          "VCT 2025: Americas Stage 2": {
+            "maps": 105,
+            "with_economy": 105,
+            "with_every_player_model_input": 105,
+            "with_loadouts": 42,
+            "with_rounds_and_sides": 105
+          },
+          "VCT 2025: China Kickoff": {
+            "maps": 56,
+            "with_economy": 0,
+            "with_every_player_model_input": 0,
+            "with_loadouts": 0,
+            "with_rounds_and_sides": 56
+          },
+          "VCT 2025: China Stage 1": {
+            "maps": 105,
+            "with_economy": 0,
+            "with_every_player_model_input": 0,
+            "with_loadouts": 0,
+            "with_rounds_and_sides": 103
+          },
+          "VCT 2025: China Stage 2": {
+            "maps": 110,
+            "with_economy": 0,
+            "with_every_player_model_input": 0,
+            "with_loadouts": 0,
+            "with_rounds_and_sides": 110
+          },
+          "VCT 2025: EMEA Kickoff": {
+            "maps": 60,
+            "with_economy": 60,
+            "with_every_player_model_input": 60,
+            "with_loadouts": 22,
+            "with_rounds_and_sides": 60
+          },
+          "VCT 2025: EMEA Stage 1": {
+            "maps": 104,
+            "with_economy": 102,
+            "with_every_player_model_input": 102,
+            "with_loadouts": 40,
+            "with_rounds_and_sides": 102
+          },
+          "VCT 2025: EMEA Stage 2": {
+            "maps": 110,
+            "with_economy": 110,
+            "with_every_player_model_input": 110,
+            "with_loadouts": 42,
+            "with_rounds_and_sides": 110
+          },
+          "VCT 2025: Pacific Kickoff": {
+            "maps": 63,
+            "with_economy": 63,
+            "with_every_player_model_input": 63,
+            "with_loadouts": 22,
+            "with_rounds_and_sides": 63
+          },
+          "VCT 2025: Pacific Stage 1": {
+            "maps": 107,
+            "with_economy": 107,
+            "with_every_player_model_input": 107,
+            "with_loadouts": 42,
+            "with_rounds_and_sides": 107
+          },
+          "VCT 2025: Pacific Stage 2": {
+            "maps": 103,
+            "with_economy": 103,
+            "with_every_player_model_input": 103,
+            "with_loadouts": 42,
+            "with_rounds_and_sides": 103
+          },
+          "Valorant Champions 2025": {
+            "maps": 88,
+            "with_economy": 88,
+            "with_every_player_model_input": 88,
+            "with_loadouts": 34,
+            "with_rounds_and_sides": 88
+          },
+          "Valorant Masters Bangkok 2025": {
+            "maps": 42,
+            "with_economy": 42,
+            "with_every_player_model_input": 42,
+            "with_loadouts": 16,
+            "with_rounds_and_sides": 42
+          },
+          "Valorant Masters Toronto 2025": {
+            "maps": 59,
+            "with_economy": 59,
+            "with_every_player_model_input": 59,
+            "with_loadouts": 24,
+            "with_rounds_and_sides": 59
+          }
+        },
+        "distinct_player_names": 313,
+        "distinct_team_names": 48,
+        "kills_on_the_scoreboards_of_those_maps": 146002,
+        "maps": 1272,
+        "maps_in_stages_named_qualifier": 0,
+        "maps_in_tournaments_with_no_economy": 271,
+        "maps_with_a_game_id": 1271,
+        "maps_with_economy": 999,
+        "maps_with_every_player_model_input": 999,
+        "maps_with_loadouts": 390,
+        "maps_with_round_kill_rows": 999,
+        "maps_with_rounds_and_sides": 1268,
+        "maps_with_scoreboard_basics": 1272,
+        "maps_with_ten_player_scoreboard": 1272,
+        "multi_kill_rows_2k_to_5k": 83426,
+        "round_kill_rows": 88656,
+        "round_kill_rows_by_type": {
+          "1v1": 2044,
+          "1v2": 2114,
+          "1v3": 843,
+          "1v4": 204,
+          "1v5": 25,
+          "2k": 51508,
+          "3k": 24168,
+          "4k": 6700,
+          "5k": 1050
+        },
+        "rounds": 26889,
+        "rounds_with_economy": 20701,
+        "rounds_with_sides": 26804,
+        "scoreboard_rows": 12720,
+        "scoreboard_rows_missing": {
+          "Agents": 0,
+          "Assists": 0,
+          "Average Combat Score": 30,
+          "Average Damage Per Round": 970,
+          "Deaths": 0,
+          "First Deaths": 959,
+          "First Kills": 960,
+          "Headshot %": 920,
+          "Kill, Assist, Trade, Survive %": 920,
+          "Kills": 0,
+          "Rating": 990
+        },
+        "series": 498,
+        "tournaments": 15,
+        "tournaments_with_no_economy": 3
+      },
+      "2026": {
+        "by_tournament": {
+          "VCT 2026: Americas Kickoff": {
+            "maps": 77,
+            "with_economy": 77,
+            "with_every_player_model_input": 77,
+            "with_loadouts": 30,
+            "with_rounds_and_sides": 77
+          },
+          "VCT 2026: Americas Stage 1": {
+            "maps": 105,
+            "with_economy": 105,
+            "with_every_player_model_input": 105,
+            "with_loadouts": 42,
+            "with_rounds_and_sides": 105
+          },
+          "VCT 2026: Americas Stage 2": {
+            "maps": 150,
+            "with_economy": 150,
+            "with_every_player_model_input": 150,
+            "with_loadouts": 60,
+            "with_rounds_and_sides": 150
+          },
+          "VCT 2026: China Kickoff": {
+            "maps": 84,
+            "with_economy": 0,
+            "with_every_player_model_input": 0,
+            "with_loadouts": 0,
+            "with_rounds_and_sides": 84
+          },
+          "VCT 2026: China Stage 1": {
+            "maps": 122,
+            "with_economy": 0,
+            "with_every_player_model_input": 0,
+            "with_loadouts": 0,
+            "with_rounds_and_sides": 122
+          },
+          "VCT 2026: China Stage 2": {
+            "maps": 166,
+            "with_economy": 0,
+            "with_every_player_model_input": 0,
+            "with_loadouts": 0,
+            "with_rounds_and_sides": 166
+          },
+          "VCT 2026: EMEA Kickoff": {
+            "maps": 79,
+            "with_economy": 79,
+            "with_every_player_model_input": 79,
+            "with_loadouts": 30,
+            "with_rounds_and_sides": 79
+          },
+          "VCT 2026: EMEA Stage 1": {
+            "maps": 109,
+            "with_economy": 109,
+            "with_every_player_model_input": 109,
+            "with_loadouts": 42,
+            "with_rounds_and_sides": 109
+          },
+          "VCT 2026: EMEA Stage 2": {
+            "maps": 146,
+            "with_economy": 146,
+            "with_every_player_model_input": 145,
+            "with_loadouts": 60,
+            "with_rounds_and_sides": 146
+          },
+          "VCT 2026: Pacific Kickoff": {
+            "maps": 80,
+            "with_economy": 80,
+            "with_every_player_model_input": 80,
+            "with_loadouts": 30,
+            "with_rounds_and_sides": 80
+          },
+          "VCT 2026: Pacific Stage 1": {
+            "maps": 106,
+            "with_economy": 106,
+            "with_every_player_model_input": 106,
+            "with_loadouts": 42,
+            "with_rounds_and_sides": 106
+          },
+          "VCT 2026: Pacific Stage 2": {
+            "maps": 154,
+            "with_economy": 154,
+            "with_every_player_model_input": 153,
+            "with_loadouts": 60,
+            "with_rounds_and_sides": 154
+          },
+          "Valorant Champions 2026": {
+            "maps": 86,
+            "with_economy": 86,
+            "with_every_player_model_input": 86,
+            "with_loadouts": 34,
+            "with_rounds_and_sides": 86
+          },
+          "Valorant Masters London 2026": {
+            "maps": 65,
+            "with_economy": 65,
+            "with_every_player_model_input": 65,
+            "with_loadouts": 24,
+            "with_rounds_and_sides": 65
+          },
+          "Valorant Masters Santiago 2026": {
+            "maps": 59,
+            "with_economy": 59,
+            "with_every_player_model_input": 59,
+            "with_loadouts": 24,
+            "with_rounds_and_sides": 58
+          }
+        },
+        "distinct_player_names": 385,
+        "distinct_team_names": 63,
+        "kills_on_the_scoreboards_of_those_maps": 178081,
+        "maps": 1588,
+        "maps_in_stages_named_qualifier": 0,
+        "maps_in_tournaments_with_no_economy": 372,
+        "maps_with_a_game_id": 1588,
+        "maps_with_economy": 1216,
+        "maps_with_every_player_model_input": 1214,
+        "maps_with_loadouts": 478,
+        "maps_with_round_kill_rows": 1214,
+        "maps_with_rounds_and_sides": 1587,
+        "maps_with_scoreboard_basics": 1588,
+        "maps_with_ten_player_scoreboard": 1588,
+        "multi_kill_rows_2k_to_5k": 102002,
+        "round_kill_rows": 107971,
+        "round_kill_rows_by_type": {
+          "1v1": 2462,
+          "1v2": 2394,
+          "1v3": 891,
+          "1v4": 212,
+          "1v5": 10,
+          "2k": 62982,
+          "3k": 29658,
+          "4k": 8072,
+          "5k": 1290
+        },
+        "rounds": 33714,
+        "rounds_with_economy": 25310,
+        "rounds_with_sides": 33697,
+        "scoreboard_rows": 15880,
+        "scoreboard_rows_missing": {
+          "Agents": 0,
+          "Assists": 0,
+          "Average Combat Score": 80,
+          "Average Damage Per Round": 480,
+          "Deaths": 0,
+          "First Deaths": 400,
+          "First Kills": 400,
+          "Headshot %": 420,
+          "Kill, Assist, Trade, Survive %": 430,
+          "Kills": 0,
+          "Rating": 730
+        },
+        "series": 622,
+        "tournaments": 15,
+        "tournaments_with_no_economy": 3
+      }
+    },
+    "names_carried_over": {
+      "2023": {
+        "of_those_seen_in_2021_or_2022": 208,
+        "player_names": 284,
+        "team_names": 51,
+        "team_names_seen_in_2021_or_2022": 28
+      },
+      "2024": {
+        "of_those_seen_in_2021_or_2022": 205,
+        "player_names": 260,
+        "team_names": 44,
+        "team_names_seen_in_2021_or_2022": 29
+      },
+      "2025": {
+        "of_those_seen_in_2021_or_2022": 227,
+        "player_names": 313,
+        "team_names": 48,
+        "team_names_seen_in_2021_or_2022": 29
+      },
+      "2026": {
+        "of_those_seen_in_2021_or_2022": 236,
+        "player_names": 385,
+        "team_names": 63,
+        "team_names_seen_in_2021_or_2022": 31
+      }
+    }
+  },
+  "q7_same_games_in_the_current_dataset": {
+    "economy": {
+      "bank_equals_loadout_value": 200,
+      "bank_equals_remaining_credits": 61913,
+      "bank_within_100_of_remaining_credits": 62119,
+      "team_rounds_compared": 62137,
+      "type_pairs": {
+        "Eco: 0-5k = eco": 8686,
+        "Eco: 0-5k = semi-buy": 1,
+        "Full buy: 20k+ = full-buy": 37571,
+        "Full buy: 20k+ = semi-buy": 4,
+        "Full buy: 20k+ = semi-eco": 2,
+        "Semi-buy: 10-20k = eco": 1,
+        "Semi-buy: 10-20k = full-buy": 1,
+        "Semi-buy: 10-20k = semi-buy": 12323,
+        "Semi-eco: 5-10k = semi-eco": 3548
+      }
+    },
+    "kill_stats": {
+      "Defuses_equal": 29494,
+      "Econ_equal": 26173,
+      "Num_2Ks_equal": 28374,
+      "Num_3Ks_equal": 28654,
+      "Num_4Ks_equal": 29113,
+      "Num_5Ks_equal": 29395,
+      "OnevFive_equal": 29494,
+      "OnevFour_equal": 29494,
+      "OnevOne_equal": 29494,
+      "OnevThree_equal": 29494,
+      "OnevTwo_equal": 29494,
+      "Plants_equal": 29494,
+      "rows_matched": 29494
+    },
+    "linked_maps_by_month": {
+      "2021-01": {
+        "maps": 245,
+        "with_economy": 3
+      },
+      "2021-02": {
+        "maps": 845,
+        "with_economy": 0
+      },
+      "2021-03": {
+        "maps": 574,
+        "with_economy": 4
+      },
+      "2021-04": {
+        "maps": 990,
+        "with_economy": 990
+      },
+      "2021-05": {
+        "maps": 127,
+        "with_economy": 127
+      },
+      "2021-06": {
+        "maps": 201,
+        "with_economy": 200
+      },
+      "2021-07": {
+        "maps": 1026,
+        "with_economy": 1026
+      },
+      "2021-08": {
+        "maps": 398,
+        "with_economy": 398
+      },
+      "2021-09": {
+        "maps": 99,
+        "with_economy": 99
+      },
+      "2021-10": {
+        "maps": 96,
+        "with_economy": 96
+      },
+      "2021-12": {
+        "maps": 68,
+        "with_economy": 68
+      }
+    },
+    "maps": {
+      "current_team_1_has_team_a_name": 4324,
+      "current_team_1_has_team_b_name": 0,
+      "linked": 4669,
+      "same_map_name": 4669,
+      "same_score_taking_team_1_as_team_a": 4667,
+      "team_ids_match_in_the_other_order": 0,
+      "team_ids_match_in_the_same_order": 4399
+    },
+    "players": {
+      "ACS_both_present": 45874,
+      "ACS_within_half_a_unit": 45874,
+      "ACS_within_two_units": 45874,
+      "ADR_both_present": 45874,
+      "ADR_within_half_a_unit": 41302,
+      "ADR_within_two_units": 43723,
+      "Assists_both_present": 45874,
+      "Assists_within_half_a_unit": 45874,
+      "Assists_within_two_units": 45874,
+      "Deaths_both_present": 45874,
+      "Deaths_within_half_a_unit": 45874,
+      "Deaths_within_two_units": 45874,
+      "FirstDeaths_both_present": 45874,
+      "FirstDeaths_within_half_a_unit": 45874,
+      "FirstDeaths_within_two_units": 45874,
+      "FirstKills_both_present": 45874,
+      "FirstKills_within_half_a_unit": 45872,
+      "FirstKills_within_two_units": 45874,
+      "HS_Percent_both_present": 45874,
+      "HS_Percent_within_half_a_unit": 45506,
+      "HS_Percent_within_two_units": 45870,
+      "Kills_both_present": 45874,
+      "Kills_within_half_a_unit": 45874,
+      "Kills_within_two_units": 45874,
+      "current_rows_in_linked_maps": 46690,
+      "new_rows_in_linked_maps": 46680,
+      "new_rows_whose_name_has_no_player_id": 41,
+      "rows_matched_on_game_id_and_player_id": 45874,
+      "same_agent": 45874
+    },
+    "rounds": {
+      "compared": 96001,
+      "maps_compared": 4647,
+      "maps_with_every_winner_the_same": 4646,
+      "of_those_in_overtime": 1857,
+      "of_those_with_the_same_side": 94144,
+      "rounds_with_a_side_in_the_current_data": 94144,
+      "rounds_without_a_side_in_the_current_data": 1857,
+      "same_winner": 95983,
+      "win_type_pairs": {
+        "Defused = boom": 2,
+        "Defused = defuse": 19161,
+        "Detonated = boom": 6977,
+        "Elimination = elim": 67681,
+        "Time Expiry (No Plant) = time": 2180
+      }
+    }
+  },
+  "q8_proposed_split": {
+    "names_seen_in_training_seasons": {
+      "2025": {
+        "of_those_seen_in_2021_to_2024": 266,
+        "of_those_seen_in_2023_or_2024": 187,
+        "player_names": 313,
+        "team_names": 48,
+        "team_names_seen_in_2021_to_2024": 44
+      },
+      "2026": {
+        "of_those_seen_in_2021_to_2024": 268,
+        "of_those_seen_in_2023_or_2024": 160,
+        "player_names": 385,
+        "team_names": 63,
+        "team_names_seen_in_2021_to_2024": 45
+      }
+    },
+    "test": {
+      "maps": 1588,
+      "player_rows": 15880,
+      "player_rows_with_every_model_input": 12140,
+      "round_rows": 33697,
+      "round_rows_with_economy": 25310,
+      "seasons": [
+        2026
+      ],
+      "series": 622
+    },
+    "train": {
+      "maps": 25250,
+      "player_rows": 249070,
+      "player_rows_with_every_model_input": 191400,
+      "round_rows": 504294,
+      "round_rows_with_economy": 392149,
+      "seasons": [
+        2021,
+        2022,
+        2023,
+        2024
+      ],
+      "series": 11822
+    },
+    "train_on_2023_and_2024_only": {
+      "maps": 1934,
+      "player_rows": 19340,
+      "player_rows_with_every_model_input": 15860,
+      "round_rows": 41086,
+      "round_rows_with_economy": 33057,
+      "seasons": [
+        2023,
+        2024
+      ],
+      "series": 765
+    },
+    "validation": {
+      "maps": 1272,
+      "player_rows": 12720,
+      "player_rows_with_every_model_input": 9990,
+      "round_rows": 26804,
+      "round_rows_with_economy": 20701,
+      "seasons": [
+        2025
+      ],
+      "series": 498
+    }
+  }
+}

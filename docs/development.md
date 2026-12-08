@@ -152,7 +152,7 @@ build.
 `DATABASE_URL`, `ARTIFACT_DIR`, `PEER_INTERVAL_DIR`, `CORS_ORIGINS` and the optional
 `COACH_LLM_*` are read from the environment or `.env`. `PEER_INTERVAL_DIR` names a saved
 research run; no run exists for this build, so the peer-range endpoint answers "unavailable"
-whether or not the directory is there. `DATA_DIR` is no longer read by anything.
+whether or not the directory is there.
 
 ## Model releases and rollback
 

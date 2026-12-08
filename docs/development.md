@@ -4,17 +4,15 @@
 
 ## Rebuild in progress: the VCT 2021–2026 dataset
 
-The data, both models and the API run on the VCT dataset (stages 2, 4 and 3a of the rebuild; see
-the [results log](results.md)). Two parts have not moved yet:
+The data, both models, the API and the frontend run on the VCT dataset (stages 2, 4, 3a and 3b
+of the rebuild; see the [results log](results.md)). One part has not moved yet:
 
-- **The frontend still expects the old API.** It sends date and event filters and reads dates,
-  events and patches, which the API no longer has. It is rebuilt in stage 3b from the section
-  "What the frontend must change" of the stage 3a entry. Until then, use the API directly:
-  `/docs` on the API port lists every endpoint.
 - **The Docker Compose flow has not been run on the VCT data.** `docker compose config --quiet`
-  and `docker compose build` pass, as in CI. The `api` service still mounts `data/source`, the
-  old dataset's directory, and a Compose database volume created before the rebuild holds the
-  old dataset, which the migration refuses. Use the native flow below.
+  and `docker compose build` pass, as in CI. A Compose database volume created before the
+  rebuild holds the old dataset, which the migration refuses, and `ml/artifacts/current.json`
+  must name a model version imported into that database before the `api` service can start.
+  Use the native flow below. The `api` service mounts `ml/artifacts` and `data/research`
+  read-only and nothing else; the importer runs on the host.
 
 ## Requirements
 
@@ -215,8 +213,10 @@ monotonic clock missed. A run suspended for more than 2 seconds exits with code 
 discarded.
 
 `make bench`, `make bench-up` and `make explain-players` run the same scripts against the Docker
-Compose `db` and `api` services. They need that database to hold the VCT import, which has not
-been done (see the note at the top).
+Compose `db` and `api` services. They need that database to hold the VCT import and
+`ml/artifacts/current.json` to name the model version imported into it, which has not been done
+(see the note at the top). The comment at the top of the `Makefile` gives the commands, and
+`bench-up` prints what is missing when the `api` service does not become ready.
 
 ## Verification
 
@@ -249,8 +249,8 @@ python -I -m pytest -q -m dataset --require-dataset
 
 ## Frontend
 
-The frontend has not been moved to the new API (see the note at the top). Its own checks run
-against a fixture API under `frontend/tests` and do not use this backend:
+The frontend's own checks run against a fixture API under `frontend/tests`, which follows the
+response shapes in `backend/app/schemas`, and do not use this backend:
 
 ```bash
 cd frontend

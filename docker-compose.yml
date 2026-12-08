@@ -23,15 +23,15 @@ services:
       dockerfile: backend/Dockerfile
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-impactai}:${POSTGRES_PASSWORD:-impactai}@db:5432/${POSTGRES_DB:-impactai}
-      DATA_DIR: /app/data/source
       ARTIFACT_DIR: /app/ml/artifacts
       PEER_INTERVAL_DIR: ${PEER_INTERVAL_DIR:-/app/data/research/peer-intervals-20261017}
+    # The API reads two directories and writes to neither: the model version named by
+    # ml/artifacts/current.json, and the optional peer-range research sample. The dataset is
+    # in PostgreSQL; the importer runs on the host (docs/development.md) and is what writes
+    # current.json.
     volumes:
-      - ./data/source:/app/data/source:ro
+      - ./ml/artifacts:/app/ml/artifacts:ro
       - ./data/research:/app/data/research:ro
-      - ./ml/artifacts:/app/ml/artifacts
-      - ./ml/data:/app/ml/data
-      - ./docs:/app/docs
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

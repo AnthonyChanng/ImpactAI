@@ -91,6 +91,8 @@ test("a scoreboard gap is a dash and the parts that could not be scored are name
   await expect(index).toContainText("so the index uses the 2 parts above");
   const estimate = page.getByRole("heading", {name: "What shaped the model estimate"}).locator("xpath=ancestor::section");
   await expect(estimate).toContainText("This estimate was made with less information: this map’s scoreboard lacks 6 of the statistics the model uses.");
+  await expect(estimate.locator(".chart")).toContainText("FKPR missing");
+  await expect(estimate.locator(".chart")).not.toContainText("missingindicator");
   const peers = page.getByRole("heading", {name: "Observed performance and peer references"}).locator("xpath=ancestor::section");
   await expect(peers.getByRole("row").filter({hasText: "Openings"}).getByRole("cell").nth(1)).toHaveText("—");
   await expect(peers.getByText(/Experimental ranges are unavailable/)).toBeVisible();

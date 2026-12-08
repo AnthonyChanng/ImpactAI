@@ -6,7 +6,8 @@ const present = (value: number | null | undefined): value is number => value !==
 
 export const number = (value: number | null | undefined, digits = 0) => present(value) ? value.toLocaleString("en-US", {maximumFractionDigits: digits, minimumFractionDigits: digits}) : DASH;
 export const percent = (value: number | null | undefined, digits = 1) => present(value) ? `${number(value * 100, digits)}%` : DASH;
-export const featureName = (value: string) => value.replace(/^(numeric|category)__/, "").replaceAll("_", " ");
+// "numeric__missingindicator_FKPR" is the model's flag for an absent input: read it as "FKPR missing".
+export const featureName = (value: string) => value.replace(/^(numeric|category)__/, "").replace(/^missingindicator_(.+)$/, "$1 missing").replaceAll("_", " ");
 export const initials = (value: string) => value.slice(0, 2).toUpperCase();
 
 const ordinalRules = new Intl.PluralRules("en-US", {type: "ordinal"});

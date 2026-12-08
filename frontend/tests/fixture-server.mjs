@@ -35,7 +35,7 @@ function impact(player, game) {
     association_probability: 0.6,
     missing_inputs: sparse ? ['ADR', 'FKPR', 'FDPR', 'ClutchRate', 'ObjectiveRate', 'HS_Percent'] : [],
     unseen_categories: unseen ? ['Agent'] : [],
-    explanation: {method: 'Test fixture', base_log_odds: 0, raw_log_odds: 0.2, temperature: 1, other_contribution: 0, top: [{feature: sparse ? 'KPR' : 'ADR', contribution: 0.2}]}};
+    explanation: {method: 'Test fixture', base_log_odds: 0, raw_log_odds: 0.2, temperature: 1, other_contribution: 0, top: sparse ? [{feature: 'numeric__KPR', contribution: 0.2}, {feature: 'numeric__missingindicator_FKPR', contribution: 0.1}] : [{feature: 'ADR', contribution: 0.2}]}};
 }
 function performance(player, game) {
   const sparse = player.id === sparsePlayer;

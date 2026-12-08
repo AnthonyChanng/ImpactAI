@@ -47,10 +47,16 @@ def recent_round_features(raw):
 
 
 class TeamHistory:
-    """Elo updates after whole timestamp batches; average maps per series before updating.
+    """Elo updates after whole series; average maps per series before updating.
 
-    Training features use strictly earlier timestamps. Transform freezes the final training
-    state, even when validation outcomes are supplied. IDs are lookup keys, never model inputs.
+    The dataset has no dates, so `Sequence`, the series' place in the order of play, stands
+    where a timestamp stood. Every map of a series has the same sequence, so no map sees the
+    outcome of another map of its own series. Training features use strictly earlier series.
+    Transform freezes the final training state, even when validation outcomes are supplied.
+    IDs are lookup keys, never model inputs.
+
+    The order of two series from different regions in one league phase is not reliable
+    (docs/results.md, rebuild stage 2), so a rating should not be read across regions there.
     """
 
     def __init__(self, k=24.0):
@@ -76,11 +82,12 @@ class TeamHistory:
     def fit_transform(self, games):
         if games.empty or games.GameID.duplicated().any():
             raise ValueError("Training history needs unique nonempty game rows")
-        if games.groupby("MatchID").Date.nunique().max() != 1:
-            raise ValueError("All maps of a series must have the same timestamp")
+        if games.groupby("MatchID").Sequence.nunique().max() != 1:
+            raise ValueError("All maps of a series must have the same sequence")
         self.global_ratings, self.map_ratings, self.counts = {}, {}, {}
         rows = []
-        for _, batch in games.sort_values(["Date", "GameID"]).groupby("Date", sort=True):
+        ordered = games.sort_values(["Sequence", "GameID"])
+        for _, batch in ordered.groupby("Sequence", sort=True):
             global_deltas, map_deltas, counts = (
                 defaultdict(list),
                 defaultdict(list),
@@ -123,12 +130,12 @@ class TeamHistory:
                 )
             for team, n in counts.items():
                 self.counts[team] = self.counts.get(team, 0) + n
-        self.last_training_timestamp = str(games.Date.max())
+        self.last_training_sequence = int(games.Sequence.max())
         return pd.DataFrame(rows).set_index("GameID").reindex(games.GameID)
 
     def transform(self, games):
         if games.empty:
             return pd.DataFrame(columns=TEAM_FEATURES, index=pd.Index([], name="GameID"))
-        if games.Date.le(pd.Timestamp(self.last_training_timestamp)).any():
+        if games.Sequence.le(self.last_training_sequence).any():
             raise ValueError("Frozen team history may only be used after the training period")
         return pd.DataFrame([self._row(row) for row in games.itertuples()]).set_index("GameID")

@@ -111,7 +111,7 @@ def test_transformed_names_map_to_their_input_feature():
     features = ROUND_CAT + ROUND_NUM
     assert original_feature("category__Team1_Side_attack", features) == "Team1_Side"
     assert original_feature("numeric__Team1_PreScore", features) == "Team1_PreScore"
-    assert original_feature("category__Patch_Patch 3.12", features) == "Patch"
+    assert original_feature("category__Map_Ascent", features) == "Map"
     assert original_feature("numeric__missingindicator_PreviousWin", features) == "PreviousWin"
     with pytest.raises(ValueError):
         original_feature("numeric__Unknown", features)

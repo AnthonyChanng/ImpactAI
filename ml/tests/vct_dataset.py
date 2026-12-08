@@ -269,3 +269,71 @@ class Dataset:
 def regulation(a_wins=13, b_wins=7):
     """Winners of a map without overtime, Team A winning: 'ABAB...' then A's remaining wins."""
     return "AB" * b_wins + "A" * (a_wins - b_wins)
+
+
+def flipped(winners):
+    """The same rounds with the other team winning each."""
+    return winners.translate(str.maketrans("AB", "BA"))
+
+
+def model_dataset(root, test_season_differs=False):
+    """Seasons 2022 to 2026 with enough variety to train and serve both models.
+
+    Winners out-kill losers and out-buy them on every round that has economy. Some maps have no
+    economy, one has it for regulation only, and some players have no kills-stats row or no
+    damage. The test season, 2026, also has an agent and a map no earlier season has.
+    `test_season_differs` changes only 2026: who wins, and what the scoreboards say.
+    """
+    data = Dataset(root)
+    maps = ("Ascent", "Bind", "Haven")
+    overtime = "AB" * 12 + "AA"
+    for season, series in ((2022, 4), (2023, 3), (2024, 3), (2025, 4), (2026, 4)):
+        for n in range(series):
+            a_wins = (n % 2 == 0) != (test_season_differs and season == 2026)
+            winners = overtime if n == 3 else regulation(13, 4 + 2 * n)
+            winners = winners if a_wins else flipped(winners)
+            map_name = "Corrode" if (season, n) == (2026, 1) else maps[(season + n) % 3]
+            economy = None if n == 1 else "regulation" if n == 3 and season >= 2023 else "all"
+            key = data.add_map(
+                season,
+                season * 10 + n,
+                season * 100 + n,
+                winners,
+                stage="Group Stage",
+                match_type=f"Week {n + 1}",
+                map_name=map_name,
+                first_side="attack" if n % 2 else "defend",
+                economy=economy,
+                loadouts=(21000, 4000) if n % 2 else (12000, 7000),
+                scoreboard=False,
+            )
+            for team, name in (("A", "Alpha"), ("B", "Beta")):
+                won = (team == "A") == a_wins
+                for number in range(1, 6):
+                    kills = (
+                        9 + number + 7 * won + (3 if test_season_differs and season == 2026 else 0)
+                    )
+                    changes = {
+                        "Kills": str(kills),
+                        "Deaths": str(15 - 4 * won + number % 2),
+                        "Assists": str(3 + number),
+                        "Average Combat Score": str(150 + 10 * number + 60 * won),
+                        "Average Damage Per Round": str(110 + 6 * number + 40 * won),
+                        "First Kills": str(1 + (number + won) % 3),
+                        "First Deaths": str(1 + number % 2),
+                        "Agents": ("sova", "jett", "omen", "sage", "viper")[number - 1],
+                    }
+                    if (season, n, team, number) == (2026, 0, "A", 1):
+                        changes["Agents"] = "waylay"
+                    if n == 2 and team == "B":
+                        # This map has no damage for one team, as some source maps do.
+                        changes["Average Damage Per Round"] = ""
+                    data.add_player(
+                        season,
+                        key,
+                        name,
+                        f"{name} {number}",
+                        kills_stats=not (n == 1 and number > 3),
+                        **changes,
+                    )
+    return data

@@ -15,7 +15,8 @@ def games():
         {
             "GameID": [1, 2, 3, 4],
             "MatchID": [10, 10, 20, 30],
-            "Date": pd.to_datetime(["2021-01-01", "2021-01-01", "2021-01-02", "2021-01-02"]),
+            # The order of play. Both maps of series 10 share one place in it.
+            "Sequence": [1, 1, 2, 3],
             "Map": ["Ascent", "Split", "Ascent", "Ascent"],
             "Team1ID": [1] * 4,
             "Team2ID": [2] * 4,
@@ -25,14 +26,37 @@ def games():
     )
 
 
-def test_same_series_and_simultaneous_games_do_not_see_current_outcomes(games):
+def test_maps_of_one_series_do_not_see_each_other_and_later_series_see_earlier_ones(games):
     original = TeamHistory().fit_transform(games)
     assert (original.loc[[1, 2], TEAM_FEATURES] == 0).all().all()
     assert original.loc[3, "HistoricalEloDiff"] == pytest.approx(0.06)
-    pd.testing.assert_series_equal(original.loc[3], original.loc[4], check_names=False)
+    assert original.loc[4, "HistoricalEloDiff"] > original.loc[3, "HistoricalEloDiff"]
     changed = games.copy()
     changed.loc[2, ["Team1_Rounds", "Team2_Rounds"]] = [0, 13]
-    pd.testing.assert_frame_equal(original, TeamHistory().fit_transform(changed))
+    after = TeamHistory().fit_transform(changed)
+    # A series' own result never reaches its own features, only those of later series.
+    pd.testing.assert_frame_equal(original.loc[[1, 2, 3]], after.loc[[1, 2, 3]])
+    assert after.loc[4, "HistoricalEloDiff"] < original.loc[4, "HistoricalEloDiff"]
+
+
+def test_history_follows_sequence_not_ids_or_row_order(games):
+    original = TeamHistory().fit_transform(games)
+    # The same matches with IDs that run against the order of play, in another row order.
+    renamed = games.assign(GameID=[40, 30, 20, 10], MatchID=[9, 9, 8, 7]).iloc[::-1]
+    renamed = renamed.reset_index(drop=True)
+    result = TeamHistory().fit_transform(renamed)
+    np.testing.assert_allclose(result.loc[[40, 30, 20, 10]].to_numpy(), original.to_numpy())
+    # Played in the opposite order, the first series is the one that sees no history.
+    reverse = games.assign(Sequence=[3, 3, 2, 1])
+    played_first = TeamHistory().fit_transform(reverse)
+    assert (played_first.loc[4, TEAM_FEATURES] == 0).all()
+    assert played_first.loc[1, "HistoricalEloDiff"] > 0
+
+
+def test_history_needs_one_sequence_per_series(games):
+    games.loc[1, "Sequence"] = 2
+    with pytest.raises(ValueError, match="same sequence"):
+        TeamHistory().fit_transform(games)
 
 
 def test_frozen_history_ignores_validation_labels_and_preserves_state(games):

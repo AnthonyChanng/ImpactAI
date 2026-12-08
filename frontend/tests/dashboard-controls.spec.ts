@@ -67,15 +67,13 @@ test("model tabs switch and restore focus using the keyboard", async ({page}) =>
 test("the coach keeps the report while browsing older matches", async ({page}) => {
   const players = await (await page.request.get("/api/players?page_size=1")).json();
   const player = players.data[0];
-  if (process.env.E2E_DATASET !== "1") {
-    const history = await (await page.request.get(`/api/players/${player.id}/matches?page_size=100`)).json();
-    const [latest, oldest] = history.data;
-    const firstPage = Array.from({length: 100}, (_, i) => i === 0 ? latest : {...latest, game: {...latest.game, id: 70000 + i}});
-    await page.route(`**/api/players/${player.id}/matches?**`, route => {
-      const older = new URL(route.request().url()).searchParams.get("page") === "2";
-      return route.fulfill({json: {data: older ? [oldest] : firstPage, meta: {...history.meta, total: 101, page: older ? 2 : 1}}});
-    });
-  }
+  const history = await (await page.request.get(`/api/players/${player.id}/matches?page_size=100`)).json();
+  const [latest, oldest] = history.data;
+  const firstPage = Array.from({length: 100}, (_, i) => i === 0 ? latest : {...latest, game: {...latest.game, id: 70000 + i}});
+  await page.route(`**/api/players/${player.id}/matches?**`, route => {
+    const older = new URL(route.request().url()).searchParams.get("page") === "2";
+    return route.fulfill({json: {data: older ? [oldest] : firstPage, meta: {...history.meta, total: 101, page: older ? 2 : 1}}});
+  });
   await page.goto(`/coach?player=${player.id}&q=${encodeURIComponent(player.name)}`);
   const matches = page.getByRole("combobox", {name: "Select a match"});
   await expect(matches).toBeEnabled();

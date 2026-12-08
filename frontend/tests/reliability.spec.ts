@@ -1,10 +1,9 @@
 import { test, expect } from "@playwright/test";
 
-const live = process.env.E2E_DATASET === "1";
-const playerName = live ? "Reduxx" : "Example Player";
+const playerName = "Example Player";
 
 test("scoreboard links retain the match being reviewed", async ({page}) => {
-  const gameId = live ? 60894 : 60895;
+  const gameId = 60895;
   await page.goto(`/matches/${gameId}?player=8419`);
   const profile = page.locator(".identity").filter({hasText: playerName});
   await expect(profile).toHaveAttribute("href", `/players/8419?game=${gameId}`);

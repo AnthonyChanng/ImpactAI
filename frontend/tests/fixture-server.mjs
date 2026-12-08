@@ -64,14 +64,20 @@ function rounds(game) {
 }
 const distribution = [{name: '0–25', count: 2}, {name: '25–50', count: 5}, {name: '50–75', count: 10}, {name: '75–100', count: 3}];
 const metric = {n: 20, log_loss: 0.6, brier: 0.2, roc_auc: 0.7, accuracy: 0.6, calibration: [{predicted: 0.3, observed: 0.3}, {predicted: 0.7, observed: 0.7}]};
-const candidates = {prior: {...metric, log_loss: 0.69}, 'fixture__2021-2024': metric};
-const model = {selected: 'fixture__2021-2024', temperature: 1, selection_series: 1, calibration_series: 1, validation_selection: candidates, ranking: ['fixture__2021-2024', 'prior'], calibration_validation_before: metric, calibration_validation_after: metric, test_predeclared_models_uncalibrated: candidates, test_selected: metric, test_log_loss_95pct_series_bootstrap: [0.5, 0.7]};
+// Candidates carry identifiers of the form the real model report uses; the page prints them in words.
+const roundChosen = 'xgboost_depth5__economy_routed__2021-2024';
+const roundCandidates = {prior: {...metric, log_loss: 0.69}, 'logistic__economy_nan__2023-2024': {...metric, log_loss: 0.62}, [roundChosen]: metric};
+const playerChosen = 'xgboost__2023-2024';
+const playerCandidates = {prior: {...metric, log_loss: 0.69}, 'kd_only__2023-2024': {...metric, log_loss: 0.65}, 'diagnostic_controls_only__2023-2024': {...metric, log_loss: 0.2}, [playerChosen]: metric};
+const model = (selected, candidates) => ({selected, temperature: 1, selection_series: 1, calibration_series: 1, validation_selection: candidates,
+  ranking: Object.keys(candidates).sort((a, b) => candidates[a].log_loss - candidates[b].log_loss), calibration_validation_before: metric, calibration_validation_after: metric,
+  test_predeclared_models_uncalibrated: candidates, test_selected: metric, test_log_loss_95pct_series_bootstrap: [0.5, 0.7]});
 const split = (seasons, series, maps, rounds, withEconomy) => ({seasons, first_sequence: 1, last_sequence: series, series, games: maps, player_rows: maps * 10, rounds, rounds_with_economy: withEconomy, team1_round_win_rate: 0.5, team1_round_win_rate_with_economy: 0.5, team1_map_win_rate: 0.5});
 const evaluation = {version, created_at: '2026-01-01T00:00:00+00:00', source_revision: 'fixture', environment: {}, selection_record: {},
   splits: {train: split([2021, 2022, 2023, 2024], 5, 9, 190, 150), validation: split([2025], 1, 2, 40, 40), test: split([2026], 1, 1, 28, 26)},
-  round: {...model, validation_selection_with_economy: candidates, validation_selection_without_economy: candidates, max_swap_error: 0, slices: {Map: {Breeze: metric}, Economy: {with_economy: metric, without_economy: metric}},
+  round: {...model(roundChosen, roundCandidates), validation_selection_with_economy: roundCandidates, validation_selection_without_economy: roundCandidates, max_swap_error: 0, slices: {Map: {Breeze: metric}, Economy: {with_economy: metric, without_economy: metric}},
     rows_by_split: Object.fromEntries(['train', 'validation', 'test'].map(name => [name, {rounds: 28, predicted_without_economy: 2, on_a_map_the_model_never_saw: 0}]))},
-  player: {...model, excluded_unreliable_outcome_rows: 0, slices: {Map: {Breeze: metric}, Inputs: {complete: metric, some_missing: metric}},
+  player: {...model(playerChosen, playerCandidates), excluded_unreliable_outcome_rows: 0, slices: {Map: {Breeze: metric}, Inputs: {complete: metric, some_missing: metric}},
     rows_by_split: Object.fromEntries(['train', 'validation', 'test'].map(name => [name, {player_rows: 10, with_a_missing_model_input: 1, missing_by_input: {ADR: 1}, with_an_unseen_category: 1, unseen_by_input: {Agent: 1}, score_from_fewer_than_six_components: 1, peer_level: {agent_map: 9, global: 1}}]))},
   global_features: [], global_explanation_method: 'fixture', xgboost_shap: [{feature: 'ADR', importance: 0.2}], xgboost_shap_sample_n: 30,
   heuristic_leave_one_component_out_correlation: Object.fromEntries(componentNames.map(name => [name, 0.95])),

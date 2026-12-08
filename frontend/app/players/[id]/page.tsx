@@ -8,7 +8,7 @@ import { useApi } from "@/hooks/use-api";
 import { Card, Heading, Pagination, Stat, State } from "@/components/ui";
 import { ImpactBreakdown } from "@/components/impact";
 import { TrendChart } from "@/components/charts";
-import { number, stageLine } from "@/lib/format";
+import { agentSummary, number, stageLine } from "@/lib/format";
 import type { Performance, PlayerDetail, Trend } from "@/types/api";
 
 function PlayerProfile() {
@@ -26,7 +26,7 @@ function PlayerProfile() {
   const played = Math.max(p?.games ?? 0, rows.length);
   const firstPlace = played - rows.length;
   const history = rows.map((t, i) => ({label: String(firstPlace + i + 1), value: t.score, detail: `Map ${number(firstPlace + i + 1)} of ${number(played)} · ${t.season} · ${t.tournament_name} · ${t.map} · ${t.agent}`}));
-  return <><Heading eyebrow="PLAYER PROFILE" title={p?.name || "Player profile"} description={p ? `${p.agents.map(a => a.name).join(" · ")} · Professional match archive` : "Loading player context"} action={impact.data && <Link className="button primary" href={`/coach?player=${id}&game=${impact.data.game.id}`}><Bot size={16}/> Open AI Coach</Link>}/><State loading={player.loading} error={player.error} retry={player.retry}/>{p && <>
+  return <><Heading eyebrow="PLAYER PROFILE" title={p?.name || "Player profile"} description={p ? [agentSummary(p.agents), "Professional match archive"].filter(Boolean).join(" · ") : "Loading player context"} action={impact.data && <Link className="button primary" href={`/coach?player=${id}&game=${impact.data.game.id}`}><Bot size={16}/> Open AI Coach</Link>}/><State loading={player.loading} error={player.error} retry={player.retry}/>{p && <>
     <div className="stats-grid"><Stat label="Recorded maps" value={number(p.games)} sub={`${number(p.historical_team_ids.length)} ${p.historical_team_ids.length === 1 ? "team" : "teams"} on record`}/><Stat label="Overall K/D" value={number(p.kills/Math.max(p.deaths, 1), 2)} sub="Total kills / total deaths"/><Stat label="Average ACS" value={number(p.acs, 1)} sub={p.acs === null ? "Not recorded for these maps" : "Maps that record it"}/><Stat label="Average ADR" value={number(p.adr, 1)} sub={p.adr === null ? "Not recorded for these maps" : "Damage per round · maps that record it"} accent/></div>
     <Card title="Performance in order of play" subtitle={`${typeof trends.meta?.window === "string" ? trends.meta.window.replace(/^l/, "L") : "Latest maps"}, oldest to newest · contextual index`}><State loading={trends.loading} error={trends.error} retry={trends.retry}/>{trends.data && <><TrendChart data={history} label="Context index"/><div className="chart-foot"><span>Earlier maps</span><span>Later maps</span></div></>}</Card>
     <div className="section-title"><div><h2>Inspect a performance</h2><p>Select a match below to update the explanation.</p></div>{impact.data && <Link className="button secondary" href={`/matches/${impact.data.game.id}?player=${id}`}>Full match <ArrowUpRight size={15}/></Link>}</div>

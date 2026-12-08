@@ -75,6 +75,3 @@ test("non-JSON API failures give a useful retry and recover", async ({page}) => 
   await expect(page.getByRole("link", {name: "View Example Player", exact: true})).toBeVisible();
 });
 
-test.beforeEach(() => {
-  test.skip(process.env.E2E_DATASET === "1", "These assertions target artificial fixtures only.");
-});

@@ -3,10 +3,6 @@ import { expect, test } from "@playwright/test";
 // What the VCT dataset changed: seasons and tournaments in place of dates, gaps shown as gaps,
 // economy on rounds, and the data credit. Fixture players 8427 and 8428 and game 60896 carry
 // the gaps (see fixture-server.mjs).
-test.beforeEach(() => {
-  test.skip(process.env.E2E_DATASET === "1", "These assertions target artificial fixtures only.");
-});
-
 const pages = ["/", "/players", "/players/8419", "/matches", "/matches/60896", "/agents", "/models", "/coach?player=8419"];
 const kaggle = "https://www.kaggle.com/datasets/ryanluong1/valorant-champion-tour-2021-2023-data";
 
@@ -172,6 +168,40 @@ test("the models page takes its seasons and counts from the API", async ({page})
   await expect(page.getByRole("tabpanel")).toContainText("The models learn from 2021–2024, are chosen and calibrated on 2025, and are tested once on 2026.");
   await expect(page.getByRole("combobox", {name: "Evaluation slice"}).locator("option")).toHaveText(["Map", "Economy"]);
   await expect(page.getByRole("tabpanel")).not.toContainText(/seed 42|2,000|14–14/);
+});
+
+test("the models page names candidates in words, not by their identifiers", async ({page}) => {
+  await page.goto("/models");
+  const panel = page.getByRole("tabpanel");
+  const comparison = page.getByRole("heading", {name: "Validation comparison"}).locator("xpath=ancestor::section");
+  await expect(comparison.getByRole("row").nth(1)).toContainText("XGBoost, depth 5 · separate fallback without economy · trained on 2021–2024");
+  await expect(comparison.getByRole("row").nth(1)).toContainText("SELECTED");
+  await expect(comparison.getByRole("row").nth(2)).toContainText("Logistic regression · one model, economy may be missing · trained on 2023–2024");
+  await expect(comparison.getByRole("row").nth(3)).toContainText("Constant prior");
+  await expect(page.locator(".stat-card").filter({hasText: "Accuracy"})).toContainText("XGBoost, depth 5 · calibrated");
+  await expect(panel).not.toContainText(/economy[_ ](nan|routed)|depth5|__/);
+  await page.getByRole("tab", {name: "Postgame player association"}).click();
+  await expect(comparison.getByRole("row").nth(1)).toContainText("XGBoost · trained on 2023–2024");
+  await expect(comparison.getByRole("row").nth(2)).toContainText("K/D only · trained on 2023–2024");
+  // Diagnostic candidates can never be chosen: they are listed with the rest, not ranked.
+  await expect(comparison).not.toContainText("Diagnostic");
+  const all = page.getByRole("heading", {name: "Predeclared model evaluation"}).locator("xpath=ancestor::section");
+  await expect(all).toContainText("Diagnostic: the other nine players only · trained on 2023–2024");
+  await expect(panel).not.toContainText(/kd_only|kd only|controls only ·|__/);
+});
+
+test("a player's header names the agents played most and counts the rest", async ({page}) => {
+  await page.route("**/api/players/8419", async route => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.data.agents = [{name: "sova", count: 2}, {name: "jett", count: 40}, {name: "omen", count: 1}, {name: "raze", count: 12}, {name: "neon", count: 7}, {name: "sage", count: 1}];
+    await route.fulfill({response, json: body});
+  });
+  await page.goto("/players/8419");
+  await expect(page.locator(".page-heading p")).toHaveText("jett · raze · neon · 3 more agents · Professional match archive");
+  await page.unroute("**/api/players/8419");
+  await page.goto("/players/8420");
+  await expect(page.locator(".page-heading p")).toHaveText("sage · Professional match archive");
 });
 
 test("agents without a recorded statistic show a dash and stay out of the damage chart", async ({page}) => {

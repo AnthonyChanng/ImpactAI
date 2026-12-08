@@ -1,6 +1,5 @@
 import { test, expect } from "@playwright/test";
-const live = process.env.E2E_DATASET === "1";
-const playerName = live ? "Reduxx" : "Example Player";
+const playerName = "Example Player";
 
 test("unavailable round estimates stay unavailable in the chart", async ({page}) => {
   await page.route("**/api/matches/60894/rounds", async route => {
@@ -66,8 +65,8 @@ test("search historical player, select game, inspect analysis and evidence", asy
 
 test("overview and transparent metrics show expected counts and no horizontal page overflow", async ({page}) => {
   await page.goto("/");
-  await expect(page.locator(".stat-card").filter({hasText: "Games analyzed"}).locator("strong")).toHaveText(live ? "27,380" : "3");
-  await expect(page.locator(".stat-card").filter({hasText: "Players in the dataset"}).locator("strong")).toHaveText(live ? "15,452" : "10");
+  await expect(page.locator(".stat-card").filter({hasText: "Games analyzed"}).locator("strong")).toHaveText("3");
+  await expect(page.locator(".stat-card").filter({hasText: "Players in the dataset"}).locator("strong")).toHaveText("10");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   expect(overflow).toBe(false);
   await page.goto("/models");

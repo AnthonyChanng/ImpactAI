@@ -1,65 +1,65 @@
-"""M3: evaluate the frozen round model against stronger baselines on the unchanged held-out split.
+"""Rebuild stage 4: the selected models against real baselines on the 2026 test season.
 
-Protocol, fixed before any test outcome is read:
+Protocol. Every choice below was fixed in the committed selection record before a test row was
+read; this script reads the test season and changes none of them.
 
-- Splits are the supplied chronological MatchID splits. Nothing is re-split or re-sampled.
-- Models, all predicting P(Team1 wins the round):
-  - B0: constant 0.5. Training sees every round from both teams' perspectives (as ml/train.py
-    does), so the training prior is exactly 0.5. The unbalanced Team1 training win rate is
-    reported separately as an asymmetric reference, not as B0.
-  - B1: one-feature logistic regression on the buy-type difference (Team1 level minus Team2
-    level, eco=0 < semi-eco=1 < semi-buy=2 < full-buy=3).
-  - B2: logistic regression on the same standardized features as the round model.
-  - M: the active, frozen calibrated XGBoost round model, loaded from its checked bundle.
-- B1 and B2 follow M's recipe: fit on train with both perspectives, then fit one temperature on
-  the second half of validation series.
-- Diagnostics that inform decisions (buy-type timing, bank quality, ablations) use train or
-  validation only. The test period is read once, for the final metrics.
-- Uncertainty: 1,000 paired series-cluster bootstrap resamples. Maps in one series are
-  correlated, so whole series are resampled, and every model is scored on the same resample.
+- Round models, all predicting P(Team 1 wins the round):
+  - B0: constant 0.5. Training shows every round from both teams' side, so the training prior is
+    exactly 0.5.
+  - B1: logistic regression on one input, the buy-class difference (Team 1's level minus Team
+    2's; eco 0, semi-eco 1, semi-buy 2, full-buy 3, from loadout value). It is fitted on the
+    rounds of M's training scope that have economy. A round without economy gives it nothing to
+    look at, so there it predicts 0.5, as B0 does.
+  - B2: logistic regression with M's inputs, M's training scope and M's treatment of missing
+    economy. It is the declared logistic candidate of that combination.
+  - M: the selected round model, loaded from its checked version directory.
+- B1 and B2 follow M's recipe: both teams' side of every training round, then one temperature
+  fitted on the second half of the validation series.
+- Two populations, reported separately: test rounds that have economy, and all test rounds.
+- Player model: the selected candidate against the declared K/D-only and ACS-only candidates of
+  the same training scope, each with its own temperature, and a constant 0.5.
+- Uncertainty: 1,000 paired series-cluster bootstrap resamples. Maps of one series share two
+  teams, so whole series are resampled and every model is scored on the same resample.
 """
 
 import argparse
-import hashlib
-import importlib.metadata
 import json
 import os
-import platform
 import shlex
-import subprocess
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.optimize import minimize_scalar
-from scipy.special import expit, logit
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, brier_score_loss, log_loss, roc_auc_score
 
+from ml.candidates import player_candidates, round_candidates, round_columns
 from ml.explainability.explain import explain
-from ml.features.build import ROUND_CAT, ROUND_NUM, round_features, swap_round
+from ml.features.build import (
+    has_economy,
+    player_features,
+    round_inputs,
+    scoreboard_controls,
+    swap_round,
+)
 from ml.models.inference import artifact_directory, load_bundle, probabilities
-from ml.preprocessing.audit import FILES, load_data
-from ml.train import SEED, pipeline
+from ml.models.round import with_economy
+from ml.preprocessing.dataset import load_frames
+from ml.train import (
+    SEED,
+    fit_player_models,
+    fit_round_models,
+    fit_temperature,
+    run_environment,
+    training_rows,
+    validation_halves,
+)
 
-BUY_LEVELS = {"eco": 0, "semi-eco": 1, "semi-buy": 2, "full-buy": 3}
-BUY_COLUMNS = ("Team1BuyType_ObservedTimingUnknown", "Team2BuyType_ObservedTimingUnknown")
-BANK_COLUMNS = ("Team1Bank_ObservedTimingUnknown", "Team2Bank_ObservedTimingUnknown")
-# Five players can hold at most 9,000 credits each.
-MAX_TEAM_BANK = 45_000
-ABLATION_GROUPS = {
-    "score state": ["Team1_PreScore", "Team2_PreScore", "ScoreDiff"],
-    "previous-round winner": ["PreviousWin"],
-    "round number/phase": ["RoundNumber", "Phase"],
-    "map": ["Map"],
-    "patch": ["Patch"],
-    "side": ["Team1_Side"],
-}
-SELECTED_ROUND_CONFIG = {"xgboost_depth5": dict(kind="xgboost", depth=5)}
 METRICS = ["log_loss", "brier", "roc_auc", "accuracy", "ece"]
 LOWER_IS_BETTER = {"log_loss", "brier", "ece"}
+# A recomputed number must match the one frozen in the version directory this closely.
+REPRODUCED = 1e-9
 
 
 def expected_calibration_error(y, p, bins=10, weights=None):
@@ -98,12 +98,19 @@ def reliability_bins(y, p, bins=10):
 
 
 def score(y, p, weights=None):
-    """Probability metrics; accuracy predicts Team1 when p >= 0.5, as ml/evaluation does."""
+    """Probability metrics; accuracy predicts the positive class when p >= 0.5.
+
+    ROC AUC needs both outcomes. Where the rows, or the weights of a resample, hold only one,
+    it is NaN.
+    """
     p = np.clip(np.asarray(p, float), 1e-6, 1 - 1e-6)
+    w = np.ones(len(p)) if weights is None else np.asarray(weights, float)
+    positive = w[np.asarray(y) == 1].sum()
+    both = 0 < positive < w.sum()
     return {
         "log_loss": float(log_loss(y, p, sample_weight=weights, labels=[0, 1])),
         "brier": float(brier_score_loss(y, p, sample_weight=weights)),
-        "roc_auc": float(roc_auc_score(y, p, sample_weight=weights)),
+        "roc_auc": float(roc_auc_score(y, p, sample_weight=weights)) if both else float("nan"),
         "accuracy": float(accuracy_score(y, p >= 0.5, sample_weight=weights)),
         "ece": expected_calibration_error(y, p, weights=weights),
     }
@@ -130,75 +137,74 @@ def paired_bootstrap(groups, y, predictions, pairs, resamples=1000, seed=SEED):
                 draws[name][metric].append(value)
     point = {name: score(y, p) for name, p in predictions.items()}
 
+    def number(value):
+        return None if np.isnan(value) else float(value)
+
     def interval(values):
+        values = np.asarray(values, float)
+        values = values[~np.isnan(values)]
+        if not len(values):
+            return [None, None]
         return [float(v) for v in np.quantile(values, [0.025, 0.975])]
 
     models = {
-        name: {m: {"estimate": point[name][m], "ci95": interval(draws[name][m])} for m in METRICS}
+        name: {
+            m: {"estimate": number(point[name][m]), "ci95": interval(draws[name][m])}
+            for m in METRICS
+        }
         for name in predictions
     }
     differences = {}
     for a, b in pairs:
         entry = {}
         for m in METRICS:
-            delta = np.asarray(draws[a][m]) - np.asarray(draws[b][m])
-            low, high = interval(delta)
-            better = high < 0 if m in LOWER_IS_BETTER else low > 0
-            worse = low > 0 if m in LOWER_IS_BETTER else high < 0
+            low, high = interval(np.asarray(draws[a][m]) - np.asarray(draws[b][m]))
+            if low is None:
+                verdict = "undefined"
+            elif high < 0 if m in LOWER_IS_BETTER else low > 0:
+                verdict = f"{a} better"
+            elif low > 0 if m in LOWER_IS_BETTER else high < 0:
+                verdict = f"{b} better"
+            else:
+                verdict = "no clear difference"
             entry[m] = {
-                "estimate": point[a][m] - point[b][m],
+                "estimate": number(point[a][m] - point[b][m]),
                 "ci95": [low, high],
-                "verdict": f"{a} better"
-                if better
-                else f"{b} better"
-                if worse
-                else "no clear difference",
+                "verdict": verdict,
             }
         differences[f"{a} - {b}"] = entry
+    first = next(iter(predictions))
     return {
+        "rows": int(len(y)),
         "clusters": len(uniques),
         "resamples": resamples,
+        # Resamples that drew one outcome only: ROC AUC intervals leave them out.
+        "resamples_with_one_outcome": int(np.isnan(draws[first]["roc_auc"]).sum()),
         "models": models,
         "differences": differences,
     }
 
 
-def buy_type_difference(rounds):
-    """Team1 buy level minus Team2 buy level. Unknown labels fail instead of silently imputing."""
-    levels = []
-    for column in BUY_COLUMNS:
-        mapped = rounds[column].map(BUY_LEVELS)
-        if mapped.isna().any():
-            bad = sorted(rounds.loc[mapped.isna(), column].astype(str).unique())
-            raise ValueError(f"{column}: unknown buy types {bad}")
-        levels.append(mapped)
-    return pd.DataFrame({"BuyTypeDiff": levels[0] - levels[1]}, index=rounds.index)
+class BuyClassBaseline:
+    """B1: one input, the buy-class difference. 0.5 where a round has no economy."""
 
+    def fit(self, x, y, rows):
+        rows = rows & has_economy(x)
+        diff = x.loc[rows, ["BuyClassDiff"]]
+        # Both teams' side of every round, as every round model here is trained.
+        tx = pd.concat([diff, -diff], ignore_index=True)
+        ty = pd.concat([y.loc[rows], 1 - y.loc[rows]], ignore_index=True)
+        self.model = LogisticRegression(max_iter=600, random_state=SEED).fit(tx, ty)
+        self.training_rounds = int(rows.sum())
+        return self
 
-def negate_buy_difference(x):
-    return x.assign(BuyTypeDiff=-x.BuyTypeDiff)
-
-
-def symmetric_probabilities(model, x, swap, temperature=1.0):
-    """Same averaging as ml.models.inference.probabilities, for any perspective swap."""
-    p = model.predict_proba(x)[:, 1]
-    p = (p + 1 - model.predict_proba(swap(x))[:, 1]) / 2
-    return expit(logit(np.clip(p, 1e-6, 1 - 1e-6)) / temperature)
-
-
-def fit_temperature(p, y):
-    """The temperature search ml/train.py uses: bounded log-loss minimum on [0.5, 3]."""
-    logits = logit(np.clip(p, 1e-6, 1 - 1e-6))
-    fit = minimize_scalar(
-        lambda t: log_loss(y, expit(logits / t), labels=[0, 1]), bounds=(0.5, 3), method="bounded"
-    )
-    return float(fit.x)
-
-
-def fit_symmetric(model, x, y, train, swap):
-    tx = pd.concat([x.loc[train], swap(x.loc[train])], ignore_index=True)
-    ty = pd.concat([y.loc[train], 1 - y.loc[train]], ignore_index=True)
-    return model.fit(tx, ty)
+    def predict_proba(self, x):
+        x = with_economy(x)
+        known = has_economy(x).to_numpy()
+        p = np.full(len(x), 0.5)
+        if known.any():
+            p[known] = self.model.predict_proba(x.loc[known, ["BuyClassDiff"]])[:, 1]
+        return np.column_stack([1 - p, p])
 
 
 def original_feature(name, features):
@@ -222,106 +228,35 @@ def grouped_mean_abs(values, names, features):
     return [{"feature": f, "mean_abs_shap": v} for f, v in ranked]
 
 
-def timing_diagnostics(rounds, train):
-    """Evidence about when the economy fields were recorded, from training rows only."""
-    r = rounds.loc[train].sort_values(["GameID", "RoundNumber"])
-    diff = buy_type_difference(r).BuyTypeDiff
-    previous = r.groupby("GameID").Team1_RoundWon.shift(1)
-    following = r.groupby("GameID").Team1_RoundWon.shift(-1)
-    has_previous, has_next = previous.notna(), following.notna()
-    pistol = r.RoundNumber.isin([1, 13])
-    both_eco = r[BUY_COLUMNS[0]].eq("eco") & r[BUY_COLUMNS[1]].eq("eco")
-    banks = r[list(BANK_COLUMNS)]
-    bank_diff = (banks.iloc[:, 0] - banks.iloc[:, 1]).fillna(0)
-    return {
-        "rows": int(len(r)),
-        "buy_type_diff_auc": {
-            "current_round_winner": float(roc_auc_score(r.Team1_RoundWon, diff)),
-            "previous_round_winner": float(
-                roc_auc_score(previous[has_previous], diff[has_previous])
-            ),
-            "next_round_winner": float(roc_auc_score(following[has_next], diff[has_next])),
-        },
-        "pistol_rounds": int(pistol.sum()),
-        "pistol_rounds_both_eco_share": float(both_eco[pistol].mean()),
-        "bank_diff_auc_current_round_winner": float(roc_auc_score(r.Team1_RoundWon, bank_diff)),
-        "bank_values_above_team_maximum": int((banks > MAX_TEAM_BANK).sum().sum()),
-        "bank_max": float(np.nanmax(banks.to_numpy())),
-    }
-
-
-def split_ranges(rounds):
-    out = {}
-    for split in ["train", "validation", "test"]:
-        part = rounds[rounds.Split.eq(split)]
-        out[split] = {
-            "first": part.Date.min().isoformat(),
-            "last": part.Date.max().isoformat(),
-            "series": int(part.MatchID.nunique()),
-            "games": int(part.GameID.nunique()),
-            "rounds": int(len(part)),
-            "team1_win_rate": float(part.Team1_RoundWon.mean()),
-        }
-    return out
-
-
-def environment(data_dir, argv):
-    def run(*cmd):
-        try:
-            return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout.strip()
-        except (OSError, subprocess.CalledProcessError):
-            return None
-
-    return {
-        "command": shlex.join(["python", "-m", "ml.evaluate", *argv]),
-        "git_sha": run("git", "rev-parse", "HEAD"),
-        "git_dirty": bool(run("git", "status", "--porcelain", "--untracked-files=no")),
-        "run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "hardware": {
-            "machine": platform.machine(),
-            "cpu": run("sysctl", "-n", "machdep.cpu.brand_string") or platform.processor(),
-            "memory_bytes": int(run("sysctl", "-n", "hw.memsize") or 0) or None,
-            "os": platform.platform(),
-        },
-        "python": sys.version.split()[0],
-        "packages": {
-            name: importlib.metadata.version(name)
-            for name in ["numpy", "pandas", "scikit-learn", "xgboost", "shap", "scipy"]
-        },
-        "data": {
-            "directory": str(data_dir),
-            "sha256": {
-                f: hashlib.sha256((data_dir / f).read_bytes()).hexdigest() for f in FILES.values()
-            },
-        },
-    }
-
-
-def save_reliability_plot(bins_by_model, path):
+def save_reliability_plot(panels, path):
+    """One panel per population: {title: {model: bins}}."""
     os.environ.setdefault("MPLCONFIGDIR", str(Path(".cache/matplotlib").resolve()))
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    fig, ax = plt.subplots(figsize=(5.5, 5), constrained_layout=True)
-    ax.plot([0, 1], [0, 1], "--", color="grey", label="Perfect calibration")
-    styles = {"B0": "s", "B1": "^", "B2": "D", "M": "o"}
-    for name, bins in bins_by_model.items():
-        ax.plot(
-            [b["mean_predicted"] for b in bins],
-            [b["observed"] for b in bins],
-            marker=styles.get(name, "o"),
-            label=name,
-        )
-    ax.set(
-        title="Held-out round calibration (10 equal-width bins)",
-        xlabel="Mean predicted P(Team1 wins)",
-        ylabel="Observed Team1 win rate",
-        xlim=(0, 1),
-        ylim=(0, 1),
+    fig, axes = plt.subplots(
+        1, len(panels), figsize=(5.5 * len(panels), 5), constrained_layout=True, squeeze=False
     )
-    ax.legend(loc="upper left")
+    styles = {"B0": "s", "B1": "^", "B2": "D", "M": "o"}
+    for ax, (title, bins_by_model) in zip(axes[0], panels.items()):
+        ax.plot([0, 1], [0, 1], "--", color="grey", label="Perfect calibration")
+        for name, bins in bins_by_model.items():
+            ax.plot(
+                [b["mean_predicted"] for b in bins],
+                [b["observed"] for b in bins],
+                marker=styles.get(name, "o"),
+                label=name,
+            )
+        ax.set(
+            title=title,
+            xlabel="Mean predicted P(Team 1 wins the round)",
+            ylabel="Observed Team 1 win rate",
+            xlim=(0, 1),
+            ylim=(0, 1),
+        )
+        ax.legend(loc="upper left")
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=160)
     plt.close(fig)
@@ -330,164 +265,225 @@ def save_reliability_plot(bins_by_model, path):
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--data-dir", type=Path, default=Path("data/source"))
+    parser.add_argument("--version", required=True, help="The model version to evaluate.")
+    parser.add_argument("--data-dir", type=Path, default=Path("data/normalized"))
     parser.add_argument("--artifacts", type=Path, default=Path("ml/artifacts"))
-    parser.add_argument("--output", type=Path, default=Path("docs/baseline-evaluation.json"))
-    parser.add_argument("--figure", type=Path, default=Path("docs/figures/calibration.png"))
+    parser.add_argument("--output", type=Path, default=Path("docs/vct-model-evaluation.json"))
+    parser.add_argument(
+        "--figure", type=Path, default=Path("docs/figures/vct-round-calibration.png")
+    )
     parser.add_argument("--resamples", type=int, default=1000)
     args = parser.parse_args(argv)
 
-    env = environment(args.data_dir, argv)
-    rounds = load_data(args.data_dir)["rounds"]
-    version = json.loads((args.artifacts / "current.json").read_text())["version"]
-    directory = artifact_directory(args.artifacts, version)
-    bundle, _ = load_bundle(directory)
-    frozen = json.loads((directory / "metrics.json").read_text())["round"]
-    if frozen["selected"] not in SELECTED_ROUND_CONFIG:
-        raise ValueError(f"unexpected selected round model {frozen['selected']}")
+    environment = run_environment(shlex.join(["python", "-m", "ml.evaluate", *argv]))
+    directory = artifact_directory(args.artifacts, args.version)
+    bundle, manifest = load_bundle(directory)
+    frozen = json.loads((directory / "metrics.json").read_text())
+    frames, build = load_frames(args.data_dir)
+    if manifest.get("source_revision") != build["revision"]:
+        raise SystemExit("The model version was trained on another build of the data")
+    players, rounds = frames["players"], frames["rounds"]
 
-    x = round_features(rounds)
-    y = rounds.Team1_RoundWon
-    train, validation, test = (rounds.Split.eq(s) for s in ["train", "validation", "test"])
-    # The same selection/calibration halves ml/train.py used.
-    series = (
-        rounds.loc[validation, ["MatchID", "Date"]]
-        .drop_duplicates()
-        .sort_values(["Date", "MatchID"])
-    )
-    calibrate = rounds.MatchID.isin(series.MatchID.iloc[len(series) // 2 :])
+    # Round models.
+    x, y = round_inputs(rounds), rounds.Team1_RoundWon
+    test = rounds.Split.eq("test")
+    _, calibrate, _, _ = validation_halves(rounds)
+    economy = has_economy(x)
+    selected = frozen["round"]["selected"]
+    spec = round_candidates()[selected]
+    scope = spec["scope"]
 
-    print("Timing diagnostics (train only)", flush=True)
-    timing = timing_diagnostics(rounds, train)
+    print("B1: buy-class difference", flush=True)
+    b1 = BuyClassBaseline().fit(x, y, training_rows(rounds, scope))
+    b1_rows = calibrate & economy
+    b1_temperature = fit_temperature(probabilities(b1, x.loc[b1_rows], True), y[b1_rows])
 
-    print("B1: buy-type difference", flush=True)
-    econ = buy_type_difference(rounds)
-    b1 = fit_symmetric(
-        LogisticRegression(max_iter=600, random_state=SEED), econ, y, train, negate_buy_difference
-    )
-    b1_temperature = fit_temperature(
-        symmetric_probabilities(b1, econ.loc[calibrate], negate_buy_difference), y.loc[calibrate]
-    )
-
-    print("B2: logistic regression on the round features", flush=True)
-    b2 = fit_symmetric(pipeline(ROUND_CAT, ROUND_NUM), x, y, train, swap_round)
+    b2_name = f"logistic__{spec['economy']}__{scope}"
+    print(f"B2: {b2_name}", flush=True)
+    b2 = fit_round_models(x, rounds, y, names=[b2_name])[b2_name]
     b2_temperature = fit_temperature(
-        probabilities(b2, x.loc[calibrate], True), y.loc[calibrate].to_numpy()
+        probabilities(b2, x.loc[calibrate], True), y[calibrate].to_numpy()
     )
 
-    print("Ablations on validation", flush=True)
-    config = SELECTED_ROUND_CONFIG[frozen["selected"]]
-    yv = y.loc[validation].to_numpy()
-    frozen_validation = probabilities(bundle["round_model"], x.loc[validation], True)
-    full = fit_symmetric(pipeline(ROUND_CAT, ROUND_NUM, **config), x, y, train, swap_round)
-    full_validation = probabilities(full, x.loc[validation], True)
-    ablations = {"none (full model)": score(yv, full_validation)}
-    for group, columns in ABLATION_GROUPS.items():
-        print(f"  without {group}", flush=True)
-        cat = [c for c in ROUND_CAT if c not in columns]
-        num = [c for c in ROUND_NUM if c not in columns]
-        model = fit_symmetric(pipeline(cat, num, **config), x, y, train, swap_round)
-        ablations[group] = score(yv, probabilities(model, x.loc[validation], True))
-    base = ablations["none (full model)"]
-    ablation_table = [
-        {
-            "removed": group,
-            "validation_log_loss": s["log_loss"],
-            "delta_log_loss": s["log_loss"] - base["log_loss"],
-            "validation_roc_auc": s["roc_auc"],
-            "delta_roc_auc": s["roc_auc"] - base["roc_auc"],
-        }
-        for group, s in ablations.items()
-    ]
-
-    # Everything above used train or validation only. Test outcomes are read from here on.
-    print("Scoring the test period", flush=True)
-    yt = y.loc[test].to_numpy()
-    xt = x.loc[test]
-    m_test = probabilities(bundle["round_model"], xt, True, bundle["round_temperature"])
-    predictions = {
+    print("Scoring the test season", flush=True)
+    xt, yt = x.loc[test], y[test].to_numpy()
+    m = bundle["round_model"]
+    round_predictions = {
         "B0": np.full(len(yt), 0.5),
-        "B1": symmetric_probabilities(b1, econ.loc[test], negate_buy_difference, b1_temperature),
+        "B1": probabilities(b1, xt, True, b1_temperature),
         "B2": probabilities(b2, xt, True, b2_temperature),
-        "M": m_test,
+        "M": probabilities(m, xt, True, bundle["round_temperature"]),
     }
+    # B1 sees nothing without economy; the temperature must leave its 0.5 alone.
+    assert np.allclose(round_predictions["B1"][~economy[test].to_numpy()], 0.5)
+    pairs = [("M", "B0"), ("M", "B1"), ("M", "B2")]
+    groups = rounds.loc[test, "MatchID"].to_numpy()
+    populations = {
+        "all_test_rounds": np.ones(len(yt), dtype=bool),
+        "test_rounds_with_economy": economy[test].to_numpy(),
+        "test_rounds_without_economy": ~economy[test].to_numpy(),
+    }
+    round_results, reliability = {}, {}
+    for label, rows in populations.items():
+        if not rows.any():
+            # A season in which every round has economy, or none: say so and go on.
+            round_results[label] = {"rows": 0}
+            continue
+        print(f"Bootstrap: {label}, {args.resamples} paired series resamples", flush=True)
+        subset = {name: p[rows] for name, p in round_predictions.items()}
+        round_results[label] = paired_bootstrap(
+            groups[rows], yt[rows], subset, pairs, resamples=args.resamples
+        )
+        round_results[label]["team1_win_rate"] = float(yt[rows].mean())
+        reliability[label] = {name: reliability_bins(yt[rows], p) for name, p in subset.items()}
+    titles = {
+        "test_rounds_with_economy": "Test rounds with economy (10 equal-width bins)",
+        "all_test_rounds": "All test rounds",
+    }
+    save_reliability_plot(
+        {title: reliability[label] for label, title in titles.items() if label in reliability},
+        args.figure,
+    )
     b2_uncalibrated = score(yt, probabilities(b2, xt, True))
-    team1_rate = float(y.loc[train].mean())
-    asymmetric_reference = score(yt, np.full(len(yt), team1_rate))
 
-    print(f"Bootstrap: {args.resamples} paired series resamples", flush=True)
-    boot = paired_bootstrap(
-        rounds.loc[test, "MatchID"].to_numpy(),
-        yt,
-        predictions,
-        pairs=[("M", "B0"), ("M", "B1"), ("M", "B2")],
+    shap = None
+    if hasattr(m.primary.named_steps["model"], "get_booster"):
+        print("TreeSHAP on the test rounds the primary model predicts", flush=True)
+        primary_rows = with_economy(xt)[m.uses_primary(with_economy(xt))]
+        values, _, names, method = explain(m.primary, primary_rows)
+        features = sum(round_columns(spec["economy"]), [])
+        shap = {
+            "method": method,
+            "rows": int(len(primary_rows)),
+            "ranking": grouped_mean_abs(np.asarray(values), names, features),
+        }
+
+    # Player models.
+    print("Player baselines", flush=True)
+    px = scoreboard_controls(player_features(players))
+    target = players.TeamWon
+    player_test = players.Split.eq("test")
+    _, player_calibrate, _, _ = validation_halves(players)
+    player_selected = frozen["player"]["selected"]
+    player_scope = player_candidates()[player_selected]["scope"]
+    baselines = {"KD": f"kd_only__{player_scope}", "ACS": f"acs_only__{player_scope}"}
+    fitted = fit_player_models(px, players, target, names=baselines.values())
+    pyt = target[player_test].to_numpy()
+    player_predictions = {"B0": np.full(len(pyt), 0.5)}
+    player_temperatures = {}
+    for label, name in baselines.items():
+        player_temperatures[label] = fit_temperature(
+            probabilities(fitted[name], px.loc[player_calibrate]),
+            target[player_calibrate].to_numpy(),
+        )
+        player_predictions[label] = probabilities(
+            fitted[name], px.loc[player_test], temperature=player_temperatures[label]
+        )
+    player_predictions["M"] = probabilities(
+        bundle["player_model"], px.loc[player_test], temperature=bundle["player_temperature"]
+    )
+    print(f"Bootstrap: player rows, {args.resamples} paired series resamples", flush=True)
+    player_results = paired_bootstrap(
+        players.loc[player_test, "MatchID"].to_numpy(),
+        pyt,
+        player_predictions,
+        [("M", "B0"), ("M", "KD"), ("M", "ACS")],
         resamples=args.resamples,
     )
 
-    print("TreeSHAP on the test period", flush=True)
-    values, _, names, method = explain(bundle["round_model"], xt)
-    shap_ranking = grouped_mean_abs(np.asarray(values), names, ROUND_CAT + ROUND_NUM)
-
-    reliability = {name: reliability_bins(yt, p) for name, p in predictions.items()}
-    save_reliability_plot(reliability, args.figure)
+    # The frozen numbers were made without the clipping `score` applies, so these are too.
+    def unclipped(y, p):
+        return float(log_loss(y, p, labels=[0, 1]))
 
     checks = {
-        "m_test_log_loss": boot["models"]["M"]["log_loss"]["estimate"],
-        "frozen_test_log_loss": frozen["test_selected"]["log_loss"],
-        "m_reproduces_frozen_artifact": abs(
-            boot["models"]["M"]["log_loss"]["estimate"] - frozen["test_selected"]["log_loss"]
-        )
-        < 1e-9,
-        "b2_uncalibrated_test_log_loss": b2_uncalibrated["log_loss"],
-        "frozen_logistic_uncalibrated_test_log_loss": frozen[
+        "round_m_test_log_loss": unclipped(yt, round_predictions["M"]),
+        "round_frozen_test_log_loss": frozen["round"]["test_selected"]["log_loss"],
+        "b2_uncalibrated_test_log_loss": unclipped(yt, probabilities(b2, xt, True)),
+        "frozen_b2_uncalibrated_test_log_loss": frozen["round"][
             "test_predeclared_models_uncalibrated"
-        ]["logistic"]["log_loss"],
-        "retrained_full_vs_frozen_max_abs_validation_diff": float(
-            np.max(np.abs(full_validation - frozen_validation))
-        ),
+        ][b2_name]["log_loss"],
+        "player_m_test_log_loss": unclipped(pyt, player_predictions["M"]),
+        "player_frozen_test_log_loss": frozen["player"]["test_selected"]["log_loss"],
     }
-    checks["b2_reproduces_frozen_logistic"] = (
+    checks["round_m_reproduces_frozen_version"] = (
+        abs(checks["round_m_test_log_loss"] - checks["round_frozen_test_log_loss"]) < REPRODUCED
+    )
+    checks["b2_reproduces_frozen_candidate"] = (
         abs(
-            checks["b2_uncalibrated_test_log_loss"]
-            - checks["frozen_logistic_uncalibrated_test_log_loss"]
+            checks["b2_uncalibrated_test_log_loss"] - checks["frozen_b2_uncalibrated_test_log_loss"]
         )
-        < 1e-9
+        < REPRODUCED
+    )
+    checks["player_m_reproduces_frozen_version"] = (
+        abs(checks["player_m_test_log_loss"] - checks["player_frozen_test_log_loss"]) < REPRODUCED
     )
 
     report = {
         "protocol": __doc__.strip(),
-        "environment": env,
-        "artifact_version": version,
-        "splits": split_ranges(rounds),
+        "environment": environment,
+        "version": args.version,
+        "source_revision": build["revision"],
+        "training_run": frozen["environment"],
+        "selection_record": frozen["selection_record"],
+        "splits": frozen["splits"],
         "definitions": {
-            "B0": "constant 0.5; the perspective-balanced training prior",
-            "B1": "logistic regression on BuyTypeDiff (eco=0, semi-eco=1, semi-buy=2, full-buy=3), "
-            "both perspectives, temperature on the second half of validation series",
-            "B2": "logistic regression (C=0.3) on ROUND_CAT + ROUND_NUM, standardized, both "
-            "perspectives, temperature on the second half of validation series",
-            "M": f"frozen {frozen['selected']} from {version}, temperature {bundle['round_temperature']}",
+            "B0": "constant 0.5",
+            "B1": "logistic regression on BuyClassDiff, fitted on the "
+            f"{b1.training_rounds} training rounds of {scope} that have economy, both "
+            "perspectives; temperature on the second half of validation rounds with economy; "
+            "0.5 on a round without economy",
+            "B2": f"{b2_name}: logistic regression (C=0.3) with M's inputs, scope and "
+            "treatment of missing economy; temperature on the second half of validation series",
+            "M": f"{selected} from {args.version}, temperature {bundle['round_temperature']}",
             "ece": "10 equal-width bins, weighted by bin size",
-            "accuracy": "predict Team1 when p >= 0.5; B0 therefore always predicts Team1",
+            "accuracy": "predict Team 1 when p >= 0.5; B0 therefore always predicts Team 1",
         },
         "temperatures": {
             "B1": b1_temperature,
             "B2": b2_temperature,
             "M": bundle["round_temperature"],
         },
-        "b1_coefficient": float(b1.coef_[0][0]),
-        "timing_diagnostics_train": timing,
-        "test": boot,
-        "test_b2_uncalibrated": b2_uncalibrated,
-        "test_asymmetric_team1_rate_reference": {"p": team1_rate, **asymmetric_reference},
-        "ablation_validation": ablation_table,
-        "shap": {"method": method, "rows": int(len(xt)), "ranking": shap_ranking},
-        "reliability_test": reliability,
+        "b1_coefficient": float(b1.model.coef_[0][0]),
+        "round": round_results,
+        "round_b2_uncalibrated": b2_uncalibrated,
+        "round_shap": shap,
+        "round_reliability": reliability,
+        "round_swap_error": float(
+            np.max(
+                np.abs(
+                    round_predictions["M"][:1000]
+                    + probabilities(
+                        m, swap_round(xt.iloc[:1000]), True, bundle["round_temperature"]
+                    )
+                    - 1
+                )
+            )
+        ),
+        "player": {
+            "selected": player_selected,
+            "definitions": {
+                "B0": "constant 0.5",
+                "KD": f"{baselines['KD']}: logistic regression on kills per death",
+                "ACS": f"{baselines['ACS']}: logistic regression on average combat score",
+                "M": f"{player_selected}, temperature {bundle['player_temperature']}",
+            },
+            "temperatures": {**player_temperatures, "M": bundle["player_temperature"]},
+            "test": player_results,
+            "rows_by_split": frozen["player"]["rows_by_split"],
+        },
+        "round_rows_by_split": frozen["round"]["rows_by_split"],
         "checks": checks,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
-    print(json.dumps({"checks": checks, "differences": boot["differences"]}, indent=2))
-    if not (checks["m_reproduces_frozen_artifact"] and checks["b2_reproduces_frozen_logistic"]):
+    summary = {
+        "checks": checks,
+        "round_differences": {k: v["differences"] for k, v in round_results.items() if v["rows"]},
+        "player_differences": player_results["differences"],
+    }
+    print(json.dumps(summary, indent=2))
+    reproduced = [value for key, value in checks.items() if "reproduces" in key]
+    if not all(reproduced):
         raise SystemExit("Reproduction check failed; see checks in the output JSON")
 
 

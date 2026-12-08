@@ -1585,3 +1585,682 @@ tuned on, and a way to show afterwards that nobody had.
      worst player slice at 0.4861.
    - The peer index falls back from agent and map to agent, then to everyone, and the record
      says which level was used.
+
+## Rebuild stage 3a: the API on the VCT build and the new model, measured again (2026-12-08)
+
+**These are a new baseline, not a before and after.** The data, the model and the way the API
+was run all differ from M1 and M2, so no number here should be set against a number there. The
+differences are listed under [Setup](#setup-5). The frontend is not part of this stage: see
+[What the frontend must change](#what-the-frontend-must-change).
+
+### Result
+
+Every endpoint of `backend/app/main.py` answers from a PostgreSQL database that holds build
+`f79f87ff5c34` with `v1-4755c6c4a49d` active. `/ready` is 200. The three tests that were
+expected to fail until this stage pass, and nothing is expected to fail any more.
+
+#### Latency
+
+Native uvicorn, one worker, PostgreSQL 17.11. Per endpoint and concurrency: 20 warmup requests,
+then 500 timed. Three runs; each value is the median of the three, with the fastest and slowest
+run in parentheses. All columns, p95 included, are in
+[perf/stage3a_benchmark.md](perf/stage3a_benchmark.md).
+
+| Endpoint | p50 ms, 1 client | p99 ms, 1 client | p50 ms, 8 clients | p99 ms, 8 clients | req/s, 8 clients | errors |
+|---|---:|---:|---:|---:|---:|---:|
+| GET /api/overview (cached) | 1.9 (1.8–1.9) | 3.4 (2.9–3.9) | 7.3 (7.1–7.3) | 19.7 (17.9–33.9) | 1004 (999–1014) | 0 / 3000 |
+| GET /api/matches | 4.2 (4.2–4.2) | 6.2 (6.1–7.5) | 11.6 (11.6–11.7) | 23.8 (21.1–74.8) | 655 (609–663) | 0 / 3000 |
+| GET /api/matches?season=2021&tournament=challengers | 15.9 (15.9–16.1) | 19.7 (18.8–19.9) | 24.2 (23.9–24.8) | 36.0 (34.3–101.1) | 321 (301–326) | 0 / 3000 |
+| GET /api/tournaments | 21.3 (21.3–21.6) | 25.0 (24.6–29.0) | 32.3 (31.9–32.5) | 76.6 (67.4–87.3) | 232 (231–234) | 0 / 3000 |
+| GET /api/matches/207219 | 2.1 (2.1–2.2) | 3.4 (3.3–4.5) | 8.2 (8.0–8.3) | 18.5 (18.0–18.6) | 905 (888–951) | 0 / 3000 |
+| GET /api/matches/207219/players | 4.8 (4.8–4.9) | 7.7 (7.2–7.8) | 18.2 (18.1–18.3) | 56.2 (50.7–73.9) | 394 (391–409) | 0 / 3000 |
+| GET /api/matches/207219/rounds | 3.8 (3.7–3.8) | 6.1 (5.9–10.9) | 15.4 (15.2–15.9) | 46.4 (45.5–74.3) | 490 (452–499) | 0 / 3000 |
+| GET /api/players | 4.1 (3.8–4.2) | 6.1 (5.8–6.4) | 11.6 (11.4–11.6) | 21.9 (19.9–41.2) | 658 (640–675) | 0 / 3000 |
+| GET /api/players?season=2021 | 3.9 (3.8–4.4) | 6.3 (5.8–12.5) | 11.7 (11.6–11.7) | 22.0 (20.6–23.8) | 660 (649–677) | 0 / 3000 |
+| GET /api/players?season=2026 | 3.1 (3.1–3.2) | 5.0 (4.9–5.1) | 11.7 (11.7–11.8) | 21.1 (20.3–22.2) | 658 (657–659) | 0 / 3000 |
+| GET /api/players/9801 | 6.2 (5.8–6.2) | 8.3 (7.7–8.4) | 14.9 (14.8–15.0) | 23.9 (23.7–24.0) | 525 (524–527) | 0 / 3000 |
+| GET /api/players/9801/matches | 11.7 (11.3–12.1) | 15.8 (15.7–21.5) | 30.1 (30.1–30.3) | 67.9 (65.3–68.6) | 243 (242–245) | 0 / 3000 |
+| GET /api/players/9801/impact | 7.8 (7.7–7.9) | 11.1 (10.3–15.7) | 14.9 (14.9–15.0) | 75.9 (27.3–78.3) | 488 (478–519) | 0 / 3000 |
+| GET /api/players/9801/trends | 8.2 (8.1–8.2) | 11.0 (10.9–11.5) | 20.9 (20.3–22.5) | 55.0 (50.1–63.7) | 354 (328–374) | 0 / 3000 |
+| GET /api/players/1139/peer-ranges | 3.4 (3.3–3.4) | 5.8 (5.3–6.4) | 11.2 (11.1–11.4) | 22.2 (20.4–48.3) | 685 (649–690) | 0 / 3000 |
+| GET /api/players/41694 | 4.0 (4.0–4.1) | 6.3 (6.0–8.1) | 14.7 (14.6–16.3) | 25.5 (24.3–32.6) | 521 (468–537) | 0 / 3000 |
+| GET /api/agents | 2.1 (2.1–2.2) | 4.3 (2.7–4.8) | 9.6 (9.5–9.9) | 56.0 (46.8–64.8) | 718 (668–730) | 0 / 3000 |
+| GET /api/models | 1.9 (1.8–1.9) | 2.6 (2.1–3.5) | 6.9 (6.9–7.0) | 15.3 (15.2–16.7) | 1101 (1085–1109) | 0 / 3000 |
+| GET /api/models/metrics | 2.2 (2.2–2.2) | 2.8 (2.7–2.9) | 10.4 (10.4–10.5) | 17.8 (16.8–18.1) | 750 (743–752) | 0 / 3000 |
+| GET /api/analysis/global-features | 1.9 (1.8–1.9) | 2.4 (2.2–2.7) | 6.9 (6.9–7.0) | 15.0 (14.6–15.9) | 1096 (1085–1111) | 0 / 3000 |
+| POST /api/analysis/round | 8.4 (8.4–8.4) | 11.5 (10.2–20.1) | 59.9 (59.8–60.0) | 103.3 (87.6–110.6) | 131 (130–131) | 0 / 3000 |
+| POST /api/analysis/round (with economy) | 8.3 (8.2–8.4) | 12.9 (9.8–12.9) | 58.5 (58.0–59.4) | 97.3 (81.2–103.0) | 134 (131–136) | 0 / 3000 |
+| POST /api/analysis/coach | 9.3 (8.8–9.5) | 13.3 (12.8–15.8) | 24.1 (24.0–24.2) | 58.9 (58.1–58.9) | 312 (309–315) | 0 / 3000 |
+
+- **`GET /api/players` still meets M2's target** of p99 under 50 ms at concurrency 8, on twice
+  the data: 21.9 ms, and 41.2 ms in the slowest of the three runs. p50 is 11.6 ms.
+- **The season listings cost the same as the all-time one.** Season 2021 (11,051 players, the
+  largest) and season 2026 (385) both have p50 11.7 ms and p99 under 24 ms at concurrency 8 in
+  every run.
+- **No request failed:** 0 of 69,000 timed requests.
+- **One endpoint is over 50 ms at p50:** `POST /api/analysis/round` at concurrency 8, 59.9 ms
+  without economy and 58.5 ms with it. It runs no query. One request takes 8.4 ms alone, and
+  throughput is 117 requests per second with one client and 131 with eight, so the eight
+  clients are queueing for one worker's CPU.
+- **Several p99 values at concurrency 8 are above 50 ms with wide ranges** (tournaments 76.6,
+  a player's impact 75.9 with a range of 27.3 to 78.3). Three runs do not pin a p99 down; see
+  Limits.
+
+`bench/endpoints.toml` now names every `/api` endpoint, 23 entries where M1 had 13. Each ID was
+chosen by a rule stated in the file, from the imported build:
+
+| ID | Rule |
+|---|---|
+| Game 207219 | The map with the most rounds: Ascent, 48 rounds, 25–23, VCT 2025: EMEA Stage 1. Its 24 regulation rounds have economy and its 24 overtime rounds do not |
+| Player 9801 | The longest history: 572 maps |
+| Player 41694 | A typical history: 5 maps, the median. Of the players with 5 maps, the one whose latest map is the most recent |
+| Player 1139 | Played game 207219 and, of its ten players, has the most earlier maps on the same agent (87), so the coaching report reads a full nine-map history |
+| Season 2021 | The season with the most players (11,051) |
+| Season 2026 | The latest season (385 players) |
+
+#### Startup and memory
+
+The API process, native on macOS (arm64), from `python -m scripts.api_footprint`:
+
+| Moment | Physical footprint | Resident memory |
+|---|---:|---:|
+| `/ready` first answers 200, **5.08 s** after the process starts | 197,788,632 bytes (188.6 MiB) | 245,809,152 (234.4 MiB) |
+| 2 seconds later | 197,772,248 (188.6 MiB) | 222,920,704 (212.6 MiB) |
+| After the first request to each of the 25 endpoints, and 20 more to each | 196,051,952 (187.0 MiB) | 223,936,512 (213.6 MiB) |
+| After the first benchmark run (23,000 timed requests) | 200,295,792 (191.0 MiB) | 174,538,752 (166.5 MiB) |
+| After the third | 201,672,096 (192.3 MiB) | 174,014,464 (166.0 MiB) |
+| Highest footprint the process ever had | 201,672,096 (192.3 MiB) | |
+
+- **No single endpoint moves it.** After each first request the footprint stayed between 184.3
+  and 188.7 MiB; the table is in
+  [`bench/results/footprint-2026-12-08T103521Z-4e38a5b62c90.json`](../bench/results/footprint-2026-12-08T103521Z-4e38a5b62c90.json).
+- **Resident memory is not the number to size a host by here.** The laptop was short of memory
+  (about 9.8 GB of swap in use), and macOS compresses idle pages. Seconds after the third run
+  the process's resident memory read 24,657,920 bytes (23.5 MiB) while its footprint was
+  unchanged. The footprint counts compressed pages; it is the figure Activity Monitor shows.
+- **Slow first requests after a start:** `GET /api/agents` 315 ms, `GET /api/overview` 154 ms,
+  `GET /ready` 113 ms. The first two are then cached for 120 seconds.
+
+**Does it fit a 512 MB host? Yes for the API process, no for the importer.**
+
+A check I added to answer the question directly, which the brief did not ask for: the same
+commit built from `backend/Dockerfile` and run as a Linux container with `--memory=512m
+--memory-swap=512m` (a hard limit, no swap), against the same database.
+
+| In the limited container | Value |
+|---|---:|
+| `/ready` 200 | after about 7 s (polled once a second) |
+| Process peak resident memory (`VmHWM`) at ready | 262,164 kB (256.0 MiB) |
+| After the 53 requests of the status sweep | 266,452 kB (260.2 MiB) |
+| After one full benchmark run, 23,000 timed requests, 0 errors | 274,632 kB (268.2 MiB) |
+| Anonymous memory after that run | 190,287,872 bytes (181.5 MiB) |
+| Peak the memory controller recorded, page cache included | 336,723,968 bytes (321.1 MiB), reached at startup |
+| Times the limit was hit; processes killed for memory | 0; 0 |
+
+- The peak leaves 191 MiB under the limit, and part of that peak is page cache from reading
+  the model file, which the kernel gives back under pressure.
+- This is one worker, one model version loaded, no LLM provider, on arm64. A second worker was
+  not measured; a second process of this size would not fit under the limit.
+- **The importer needs more than twice the limit.** Importing the observations peaked at
+  1,151,090,688 bytes and importing the model version at 1,266,909,184. On a 512 MB host the
+  import has to be run from another machine against the host's database.
+
+#### Players by season
+
+`GET /api/players?season=` reads `player_season_summaries`, one row per version, season and
+player who played in that season, written by the importer in the transaction that writes the
+predictions. Membership is exact: a player is listed for a season if and only if the row exists.
+
+| Season | Players listed | Player records behind them | No ACS in the season | No ADR in the season |
+|---:|---:|---:|---:|---:|
+| 2021 | 11,051 | 139,440 | 5 | 5 |
+| 2022 | 7,517 | 86,510 | 0 | 0 |
+| 2023 | 284 | 8,300 | 0 | 4 |
+| 2024 | 260 | 11,010 | 0 | 10 |
+| 2025 | 313 | 12,670 | 0 | 6 |
+| 2026 | 385 | 15,870 | 1 | 1 |
+| All | 19,810 rows | 273,800 | 6 | 26 |
+
+- `python -m scripts.explain_players --compare-live` compared every served row with a fresh
+  aggregation of the 273,800 records, for all time and for each season: same rows, same order,
+  largest difference 7.11e-14 in the average score and 0 in everything else, and no value NULL
+  on one side only ([perf/stage3a_players.txt](perf/stage3a_players.txt)). It stopped with a
+  `TypeError` on NULL averages before this stage.
+- The table is 3,932,160 bytes. The two statements behind the largest season listing ran in
+  1.684 ms (count) and 0.125 ms (page of 20), both on `ix_player_season_summaries_rank`
+  ([perf/stage3a_players_season_2021.txt](perf/stage3a_players_season_2021.txt)).
+- A season with an agent or map filter still aggregates live, as the all-time listing does.
+
+#### Queries over 50 ms
+
+| Query | Time | What was done |
+|---|---:|---|
+| `GET /api/agents`: every player record joined to its prediction and map, grouped by agent | 248.9 ms | **Fixed.** The answer is kept in process for 120 seconds per version and map, as the overview's already was. Median with one client: 160.8 ms before (one trial run), 2.2 ms after |
+| `GET /api/overview`: rounds per season, 559,386 round rows joined to maps and series | 69.6 to 73.3 ms | **Not changed.** It runs at most once in 120 seconds. Counting per map first was slower (86.1 to 87.7 ms). Adding up `games.num_rounds` in the seasons query that already runs (19.0 ms) would avoid the join, but would report what the maps claim, not the round rows that are there |
+| `GET /ready`: seven counts, the slowest 32.6 ms | 50.0 ms for the endpoint | **Not changed.** No single statement is over 50 ms, and a readiness check that reads a cache would not be checking |
+
+Plans: [perf/stage3a_plans.txt](perf/stage3a_plans.txt). Everything else was under 22 ms at p50
+with one client.
+
+#### Import, repeated where the importer's output changed
+
+The importer now writes one more table, so the stage 4 measurements of the model import, the
+repeated import and the sizes were repeated. The observation import writes what it wrote
+before and was timed again anyway. Training and evaluation were not repeated: nothing they
+read or write changed.
+
+| Step | This stage | Stage 4 |
+|---|---:|---:|
+| `alembic upgrade head` on an empty database | 1.26 s | not measured |
+| Import the build | 45.8 s; peak 1,151,090,688 bytes | 51.5 s; 1,011,564,544 |
+| Import the model version and activate it | 67.6 s and 95.8 s (two runs, two commits); peak 1,266,909,184 and 1,380,368,384 | 98.8 s; 1,235,943,424 |
+| Import the model version again, three times | 5.95, 1.89, 1.87 s | 7.3, 2.3, 1.8 s |
+| Import the build again, three times | 3.84, 3.50, 3.46 s | not measured |
+| Database with the build alone | 307,369,651 bytes | 307,361,459 |
+| Database with the model version | 880,088,755 bytes | 876,132,019 |
+| `player_season_summaries` | 19,810 rows; 3,932,160 bytes | did not exist |
+| `player_summaries` | 15,452 rows; 3,080,192 bytes | 3,072,000 |
+
+- The two model import times are single runs on a machine short of memory; the code between
+  them differs only in when `ANALYZE` runs. Read them as "one to two minutes".
+- **Importing again changes nothing, after a fix.** The first measurement found the database
+  8,192 bytes larger after every repeated import: the importer analyzed the two summary tables
+  each time, and PostgreSQL wrote new statistics rows. It now analyzes only when it rebuilt
+  them (`04ff171`). Six repeated imports then left every table's row count, content hash,
+  write counters and size identical.
+- The migration's backfill and the importer write the same rows: 0 of 19,810 differ, the
+  largest difference in an average is 5.68e-14.
+### What the frontend must change
+
+Stage 3b is built from this list. It covers every endpoint: each request and response field
+that was removed, added, renamed or became nullable, and each value whose meaning changed.
+Anything not listed is unchanged. Types are JSON types; `number | null` means the key is always
+present and may be null.
+
+**Everywhere**
+
+- No response holds a `date`, `event` or `patch`, and no request accepts one.
+- `meta.coverage` is now `"VCT professional matches, seasons 2021–2026"` (was `"Historical
+  professional esports, 2020–2022"`). Same key, same type.
+- "Newest first" and "latest" mean the order of play (`map_sequence`), not a date.
+- Errors keep their shape: `{error: {message, fields?}}`.
+
+**The `game` object** (`GET /api/matches` items, `GET /api/matches/{game_id}`, and `game` inside
+every performance)
+
+| Field | Change | Type | Meaning |
+|---|---|---|---|
+| `date` | removed | | |
+| `event` | removed | | Use `tournament_name`. |
+| `patch` | removed | | Nothing replaces it. |
+| `season` | added | integer | Year of the season, 2021 to 2026. |
+| `tournament_id` | added | integer | For the `tournament_id` filter and `GET /api/tournaments`. |
+| `tournament_name` | added | string | Such as "VCT 2025: EMEA Stage 1". |
+| `stage` | added | string | Stage of the tournament, such as "Group Stage" or "Qualifier". |
+| `round_name` | added | string | The series' round within the stage, such as "Week 5" or "Round of 256". |
+| `map_number` | added | integer | Place of the map in its series: 1 for the first map played. |
+| `series_sequence` | added | integer | Place of the series in the order of play, 1 for the first series of the dataset. Later series have higher numbers. |
+| `map_sequence` | added | integer | Place of the map in the order of play, 1 for the first map of the dataset. Unique per map. |
+
+Unchanged: `id`, `match_id`, `map`, `split`, `team1_name`, `team2_name`, `team1_score`,
+`team2_score`, `num_rounds`, `outcome_reliable`.
+
+**The `impact` object** (inside every performance)
+
+| Field | Change | Type | Meaning |
+|---|---|---|---|
+| `components` | fewer keys possible | object | Holds only the components the map's scoreboard could give: any subset of Combat, Openings, Damage, Assists, Objectives, Clutches. Do not index a fixed list of six. |
+| `missing_components` | added | string[] | The components left out of `components`. Empty when all six are present. |
+| `missing_inputs` | added | string[] | Model inputs the scoreboard lacked, such as `ADR` or `ClutchRate`. |
+| `unseen_categories` | added | string[] | Inputs whose value the model never saw in training: `Agent`, `Map` or both. |
+
+Unchanged: `game_id`, `player_id`, `model_version`, `score`, `percentile`, `peer_count`,
+`peer_level`, `exact_context_count`, `association_probability`, `explanation`.
+
+**The performance object** (`GET /api/matches/{game_id}/players` items,
+`GET /api/players/{player_id}/matches` items, `GET /api/players/{player_id}/impact`)
+
+| Field | Change | Type |
+|---|---|---|
+| `acs` | became nullable | number \| null |
+| `adr` | became nullable | number \| null |
+| `first_kills` | became nullable | number \| null |
+| `first_deaths` | became nullable | number \| null |
+| `game` | see the `game` object | |
+| `impact` | see the `impact` object | |
+
+Unchanged: `player_id`, `player_name`, `agent`, `team_side`, `team`, `team_won`, `kills`,
+`deaths`, `assists`, `hs_percent` (already nullable).
+
+**`GET /api/overview`**
+
+| Field | Change | Type | Meaning |
+|---|---|---|---|
+| `trends` | removed | | Was `[{month, games}]`. |
+| `coverage_start`, `coverage_end` | removed | | Were date strings. |
+| `seasons` | added | object[] | One per season, earliest first: `{season: integer, series: integer, maps: integer, rounds: integer, split: string}`. `split` is `train`, `validation` or `test` (`mixed` only if a season's series were ever in two splits; none is). |
+| `first_season`, `last_season` | added | integer \| null | Null only when the database holds no series. |
+
+Unchanged: `games`, `series`, `players`, `rounds`, `player_records`, `agents`, `distribution`,
+`maps`, `round_model`, `player_model`, `warnings`. `round_model` and `player_model` are now
+names such as `xgboost_depth5__economy_routed__2021-2024`.
+
+**`GET /api/matches`**
+
+| Parameter | Change | Type | Meaning |
+|---|---|---|---|
+| `event` | removed | | Answered with 422, not ignored. |
+| `date_from`, `date_to` | removed | | Answered with 422, not ignored. |
+| `season` | added | integer, 1–9999 | Maps of that season. |
+| `tournament_id` | added | integer | Maps of that tournament. |
+| `tournament` | added | string, at most 150 characters | Case-insensitive search of the tournament name. `%` and `_` are literal. Takes the place of `event`. |
+
+Unchanged parameters: `page`, `page_size`, `map`, `agent`, `player`. Items are `game` objects,
+newest first by `map_sequence`. `meta` keeps `total`, `page`, `page_size`.
+
+**`GET /api/tournaments`** (new)
+
+Optional parameter `season` (integer, 1–9999). `data` is a list of
+`{id: integer, season: integer, name: string, series: integer, maps: integer}`, newest first by
+each tournament's first series; `meta.total` is its length. Not paginated: 255 tournaments in all,
+at most 142 in one season. Only tournaments with at least one map are listed.
+
+**`GET /api/matches/{game_id}`**: a `game` object.
+
+**`GET /api/matches/{game_id}/players`**: performance objects, as above.
+
+**`GET /api/matches/{game_id}/rounds`**
+
+| Field | Change | Type | Meaning |
+|---|---|---|---|
+| `team1_side` | no longer nullable | string | Always `attack` or `defend`, in overtime too. |
+| `team1_loadout_value`, `team2_loadout_value` | added | integer \| null | Credits each team bought with. |
+| `team1_remaining_credits`, `team2_remaining_credits` | added | integer \| null | Credits each team kept. |
+| `team1_buy_class`, `team2_buy_class` | added | string \| null | `eco`, `semi-eco`, `semi-buy` or `full-buy`. |
+| `meta.unknown_overtime_side` | removed | | |
+
+A round has all six economy values or none. Null means the dataset has no economy for the
+round; it must not be shown as 0. Unchanged: `number`, `team1_pre_score`, `team2_pre_score`,
+`team1_won`, `win_type`, `probability`, `meta.split`, `meta.prediction_timing`.
+
+**`GET /api/players`**
+
+| Field | Change | Type | Meaning |
+|---|---|---|---|
+| `season` (parameter) | added | integer, 1–9999 | Only players who played in that season. `games`, `acs`, `adr`, `kills`, `deaths` and `score` are then totals and averages over that season's maps, and `meta.total` counts those players. |
+| `acs`, `adr` | became nullable | number \| null | Null when none of the player's maps (in the season, if given) has the statistic. |
+| `meta.season` | added | integer \| null | The season asked for. |
+
+Unchanged: parameters `q`, `map`, `agent`, `page`, `page_size`; fields `id`, `name`, `games`,
+`kills`, `deaths`, `score`. Without `season` the listing is all time, as before.
+
+**`GET /api/players/{player_id}`**: `acs` and `adr` became `number | null`. All time; takes no
+`season`. Unchanged: `id`, `name`, `games`, `kills`, `deaths`, `score`, `agents`,
+`historical_team_ids`.
+
+**`GET /api/players/{player_id}/matches`**: performance objects, newest first by
+`map_sequence`. Parameters unchanged.
+
+**`GET /api/players/{player_id}/impact`**: a performance object. Without `game_id` it is the
+player's latest map in order of play.
+
+**`GET /api/players/{player_id}/peer-ranges`**: shape unchanged. For this build every answer has
+`available: false`, `components: {}` and a `reason`; the frontend should expect never to see
+ranges until a research run exists for the build.
+
+**`GET /api/players/{player_id}/trends`**
+
+| Field | Change | Type | Meaning |
+|---|---|---|---|
+| `date` | removed | | |
+| `map_sequence` | added | integer | Use as the x position; points come in ascending order. |
+| `season` | added | integer | Label. |
+| `tournament_id`, `tournament_name` | added | integer, string | Label. |
+| `acs`, `adr` | became nullable | number \| null | |
+| `meta.window` | value changed | string | `"latest 200 maps"` (was `"latest 200 games"`). |
+| `meta.order` | added | string | `"order of play"`. |
+
+Unchanged: `game_id`, `map`, `agent`, `score`.
+
+**`GET /api/agents`**: `adr`, `fkpr` and `fdpr` became `number | null`. Unchanged: `name`,
+`selections`, `score`, `min_score`, `max_score`, `distribution`, the `map` parameter. Answers
+are at most 120 seconds old.
+
+**`GET /api/models`**: the keys of `data` are unchanged (`version`, `round`, `player`,
+`feature_schema`, `manifest`); their contents are the new version's.
+
+| Field | Change |
+|---|---|
+| `feature_schema.round_features`, `feature_schema.player_primary_features` | No `Patch`. Round features now include the four economy inputs and three differences; player features include `HS_Percent`. |
+| `feature_schema.source_revision`, `round_selected`, `round_model_inputs`, `round_request`, `player_selected`, `player_feature_sets` | added |
+| `manifest.source_hashes` | removed |
+| `manifest.source_revision`, `manifest.selection_record_sha256` | added |
+
+`feature_schema.round_request` is the contract of `POST /api/analysis/round`.
+
+**`GET /api/models/metrics`**: every key the old report had is still there, at the top level
+and under `round` and `player`, with the same metric shape (`n`, `log_loss`, `brier`, `roc_auc`,
+`accuracy`, `calibration`).
+
+| Field | Change |
+|---|---|
+| `round.slices`, `player.slices` | No `Patch` group. Round groups: `Map`, `Team1_Side` (`attack`, `defend`; no `unknown`), `Phase`, `Economy`. Player groups: `Map`, `Agent`, `Inputs`. |
+| `round.selected`, `player.selected`, and the keys of `validation_selection` and `test_predeclared_models_uncalibrated` | Names carry the economy treatment and training seasons, such as `xgboost_depth5__economy_routed__2021-2024`. 19 round and 21 player candidates (were 5 and 11). |
+| `environment`, `source_revision`, `selection_record`, `splits` | added at the top level |
+| `round.ranking`, `round.rows_by_split`, `round.validation_selection_with_economy`, `round.validation_selection_without_economy`, `player.ranking`, `player.rows_by_split` | added |
+
+**`GET /api/analysis/global-features`**: keys unchanged (`selected_model`, `method`,
+`xgboost_shap`, `sample_n`). The feature names are the new model's: 47 entries (were 59), none
+for a patch.
+
+**`POST /api/analysis/round`**
+
+| Field | Change | Type | Meaning |
+|---|---|---|---|
+| `patch` (request) | removed | | Sending it is a 422: unknown fields are refused. |
+| `team1_loadout_value`, `team2_loadout_value`, `team1_remaining_credits`, `team2_remaining_credits` (request) | added, optional | number ≥ 0, or null | Credits. Send all four or none. Some but not all is a 422 whose message names the missing ones. Never send 0 for an unknown value. |
+| `team1_side` (request) | rule removed | `attack`, `defend` or `unknown` | A round after 24 no longer has to be `unknown`; send the real side. |
+| `data.data_quality.economy_used` | meaning changed | boolean | True when the four values were sent and the model that reads them answered. Was always false. |
+| `data.data_quality.economy_sent` | added | boolean | |
+| `data.data_quality.map_in_training` | added | boolean \| null | False for a map of the dataset the model was not fitted on (Corrode, Summit). |
+| `data.context` | changed | object | Echo of the request: no `patch`; the four economy fields, null when not sent. |
+
+Unchanged: `map`, `round_number`, `team1_pre_score`, `team2_pre_score`, `previous_win` (0.5 in
+round one, otherwise 0 or 1) in the request; `team1_probability`, `team2_probability`,
+`data_quality.side_known`, `data_quality.map_in_dataset`, `data_quality.historical_only` in the
+response.
+
+**`POST /api/analysis/coach`**: request unchanged.
+
+| Field | Change | Type | Meaning |
+|---|---|---|---|
+| `missing_components` | added | string[] | Components this performance lacks. They are not assessed. |
+| `evidence[].prior_missing` | added | integer | Earlier games left out of this component's pattern because they lack it. |
+| `evidence` | fewer items possible | | Only components the performance has. |
+| `coach_version` | value changed | string | `patterns-v3` (was `patterns-v2`). |
+| `assessment`, `limitations`, `evidence[].statement` | wording changed | string | New sentences when components are missing; no mention of 2020–2022. |
+
+`history_game_ids` are the player's maps on the same agent from strictly earlier series, newest
+first, at most nine, as before; "earlier" is now `series_sequence`.
+
+**`GET /health`**: unchanged. **`GET /ready`**: `data.counts` gains
+`player_season_summary_games`.
+
+**Where the frontend reads what was removed** (found by searching `frontend/`; nothing there was
+changed):
+
+| File | Uses |
+|---|---|
+| `types/api.ts` | `Game.date`, `event`, `patch`; `Overview.trends`, `coverage_start`, `coverage_end`; `Round.team1_side` nullable; `acs`, `adr`, `first_kills`, `first_deaths`, `fkpr`, `fdpr` typed as numbers |
+| `app/page.tsx`, `components/archive-activity.tsx` | `Overview.trends` by month, and a link to `/matches?date_from=…&date_to=…` |
+| `app/matches/page.tsx` | sends `event`, `date_from`, `date_to` |
+| `app/matches/[id]/page.tsx` | `game.event`, `game.date`, `game.patch` |
+| `components/match-list.tsx` | `game.event`, `game.date` |
+| `app/players/[id]/page.tsx` | trend `date`; `game.date` |
+| `app/coach/page.tsx` | groups a player's maps by the month of `game.date` |
+| `components/round-review.tsx` | shows "Unknown (overtime)" when `team1_side` is null |
+| `components/ui.tsx` | formats `acs`, `adr`, `first_kills`, `first_deaths` as numbers |
+| `lib/format.ts` | the `date` formatter |
+| `tests/fixture-server.mjs`, `tests/dashboard-controls.spec.ts`, `tests/improvements.spec.ts` | fixtures and tests of the month picker and the date and event filters |
+
+The frontend does not call `GET /api/tournaments`, `GET /api/models`,
+`GET /api/analysis/global-features` or `POST /api/analysis/round` today.
+
+### Setup
+
+| Item | Value |
+|---|---|
+| Commit | `4e38a5b` for every measured run, no uncommitted changes. Import measurements at `04ff171` and `1808658`, as marked |
+| Session | 2026-12-08. Footprint run 10:35:21 UTC; benchmark runs 10:35:42–10:37:31, 10:37:33–10:39:22, 10:39:24–10:41:12; container run 10:44:17–10:46:24 |
+| Commands | `python -m scripts.api_footprint --port 8123 --keep-running`, then three times `python -m scripts.bench_api --base-url http://127.0.0.1:8123 --database … --server …`, then `python -m scripts.api_footprint --memory PID` |
+| Raw results | [`bench/results/`](../bench/results/): `2026-12-08T103542Z`, `T103733Z` and `T103924Z` (native), `footprint-2026-12-08T103521Z`, and `2026-12-08T104417Z` (the limited container, labelled in the file) |
+| Hardware | Apple M2, 8 cores, 8 GiB, macOS 27.0. AC power throughout, Low Power Mode off, `suspended_seconds` 0.0 in every run |
+| API | uvicorn 0.37.0, one worker, Python 3.12.11, FastAPI 0.137.1, SQLAlchemy 2.0.43 with its default pool (5 + 10 overflow), started on the macOS host |
+| Database | PostgreSQL 17.11 in a throwaway `postgres:17` container, published on `127.0.0.1:55432`, `/dev/shm` 256 MB, default settings (`shared_buffers` 128MB, `work_mem` 4MB, `max_parallel_workers_per_gather` 2). Docker Engine 29.8.0; VM with 8 CPUs and 4,106,604,544 bytes |
+| Model pointer | `ARTIFACT_DIR` named a directory outside the repository holding its own `current.json` and a link to `ml/artifacts/v1-4755c6c4a49d`. `ml/artifacts/current.json` was not changed and still names `v1-1c8c8207cf73` |
+| Data | Build `f79f87ff5c34`: 27,380 maps, 273,800 player records, 559,386 rounds, 12,757 series, 255 tournaments, 15,452 players; one prediction per record and round |
+| Load | As M1: 20 warmup and 500 timed requests per endpoint and concurrency, concurrency 1 then 8, closed loop, nearest-rank percentiles |
+
+**Every difference from M1's setup:**
+
+- **The API ran natively on macOS,** not as the Compose `api` service in Docker's Linux VM.
+- **The database was a throwaway container,** not the Compose `db` service. It has 256 MB of
+  `/dev/shm`, as Compose has had since M2; M1 had 64 MB.
+- **The network paths are swapped.** Here the client reaches the API over the host's loopback
+  and the API reaches the database through Docker's port forward. In M1 the client crossed the
+  port forward and the API and database shared a Compose network.
+- **The data is about twice the size** (27,380 maps against 13,228; 273,800 records against
+  132,280; 559,386 rounds against 273,163) **and a different dataset.**
+- **The model is another version,** with two round estimators and economy inputs.
+- **The endpoint list is longer** (23 against 13) and every ID is different.
+- **Three runs with medians,** as in M2; M1 was one run.
+- **The machine was short of memory:** about 9.8 GB of swap was in use before the runs. A
+  macOS background malware scan was running earlier; the runs started after it had been idle
+  for 20 seconds. During runs 2 and 3 a few short commands that read files ran on the laptop;
+  nothing heavier did.
+
+### Evidence
+
+- **Status codes on the real import**
+  ([perf/stage3a_status_codes.txt](perf/stage3a_status_codes.txt)). All 20 routes were
+  requested, 41 requests in all with their filters and variants: every one 200. They include a
+  performance with four missing components through impact and coach (player 175, game 16453),
+  a player with no ACS or ADR on any map (64849), an overtime round with a real side, and a map
+  the model never trained on (Corrode). 17 documented refusals answered as designed: 12 with
+  422 (the removed `event`, `date_from` and `date_to` filters, `patch`, a partial economy, a
+  post-round field) and 5 with 404. The limited container gave the same codes for the 53
+  requests of the sweep.
+- **Counts add up.** The overview's six seasons sum to 12,757 series, 27,380 maps and 559,386
+  rounds. `/ready` reports 273,800 for both summary tables.
+- **Tests.** CI's first command: 476 passed on SQLite and 476 on PostgreSQL 17 (365 passed and
+  3 expected failures after stage 4). The second command: 1 passed on each. Both ruff commands
+  pass. 33 `dataset`-marked tests pass on the real build with `--require-dataset`: 26 in
+  `backend/tests/test_api.py` and 7 in `ml/tests/test_integrity.py`.
+
+| Test file | Tests | What it covers |
+|---|---:|---|
+| `backend/tests/test_order_of_play.py` (new) | 34 | Newest first by sequence in matches, tournaments, player matches, trends and the default game for impact, with IDs that run against the order; season and tournament filters; the removed filters |
+| `backend/tests/test_round_request.py` (new) | 22 | The round endpoint with economy, without, with each partial set, with zero, in overtime on both sides, team swap, `patch` refused |
+| `backend/tests/test_missing_values.py` (new) | 9 | Null scoreboard values, player and agent averages, null economy, a prediction with missing components through impact and coach, the agents cache |
+| `backend/tests/test_served_build.py` (new) | 18 | The artificial build imported by the real importer and served through the real start-up, on SQLite and PostgreSQL: every endpoint, the season listings against a live aggregation, repeated import, peer ranges |
+| `backend/tests/test_contracts.py` | 60, some new | Season listings, readiness with both summaries, the migration backfill, wildcards as literal text in the tournament search |
+| `backend/tests/test_coach_patterns.py` | 10, some new | Strictly earlier series by sequence; fewer than six components |
+| `backend/tests/test_peer_ranges.py` | 15, some new | Unavailable unless a run names the build; no date or patch matching |
+| `scripts/tests/` | `test_api_footprint.py` 6 (new), `test_explain_players.py` 6 and `test_import_data.py` 16, some new | The footprint script; NULL averages in the live comparison; per-season totals and an import that writes nothing the second time |
+| `backend/tests/test_api.py` (`dataset`) | 26 (20 before) | The 20 cases moved to the VCT build, and 6 more |
+
+**The dataset tests no longer need a local database.** They used to copy one game out of
+`data/impactai.db`. They now read `data/normalized` and the newest model version trained on
+that build, and copy the tournament of game 207219 (42 series, 102 maps, 1,020 records, 2,178
+rounds) into a temporary SQLite file. `data/impactai.db` was not renamed, opened or changed; it
+still holds the old dataset.
+
+### Not working until stage 3b, and not done here
+
+- **The frontend** still sends and reads the old fields. Nothing under `frontend/` changed.
+- **`ml/artifacts/current.json` still names the old version.** An API started with the default
+  `ARTIFACT_DIR` against a VCT database would answer 503: the old version has no predictions
+  there (read from the code, not run). Activating in place is one command (see Reproduce) and
+  was left for a deliberate decision.
+- **Docker Compose was not run.** `docker compose config --quiet` passes and the API image
+  builds from `backend/Dockerfile`. The `api` service still sets `DATA_DIR` and mounts
+  `data/source`, which nothing reads now, and a Compose database volume from before the rebuild
+  holds the old dataset. `make bench` and `make explain-players` go through Compose and were
+  not used. `docker compose build` itself was not run in this stage.
+- **`.env.example`** still lists `DATA_DIR`, a SQLite path named `data/impactai.db` and a
+  `PEER_INTERVAL_DIR` that points at research on the old dataset. The API answers
+  "unavailable" for that directory.
+- **Peer ranges stay unavailable** by decision; the research scripts were not ported and do
+  not record a build revision.
+- **The full VCT import into SQLite was not run.** SQLite is covered by the suite on the
+  artificial build only.
+- **The README** was not changed, by instruction, and still describes the old dataset.
+
+### Limits
+
+- **A new baseline on one laptop.** One worker, one client machine, three runs. Nothing here
+  measures a deployed host.
+- **p99 from 500 requests is the sixth-slowest request.** At concurrency 8 its range across
+  three runs is wide for several endpoints. A possible cause was seen and not proven: a run at
+  concurrency 8 opened 16 new database sessions where a run at concurrency 1 opened none (the
+  pool keeps 5), and opening one took 5.9 ms at the median and up to 87.4 ms.
+- **The footprint is macOS accounting on arm64;** the container check is Linux on arm64. A
+  512 MB x86-64 host was not measured. Neither run lasted longer than a few minutes, so slow
+  growth would not show.
+- **Two answers can be up to 120 seconds old:** the overview and the agent totals. Observations
+  do not change after import and a version's predictions are fixed, so only a rebuild of the
+  database under a running process could make them wrong.
+- **A season listing with an agent or map filter aggregates live.** It was not benchmarked.
+- **`GET /api/tournaments` is not paginated:** 255 rows, 21 ms alone and 32 ms at concurrency 8.
+- **Import times are single runs** and moved by half a minute between two of them.
+- **`map_in_training` is read from the fitted model's encoder.** If a later model is built
+  another way the field is null, not wrong.
+
+### Reproduce
+
+```bash
+git checkout 4e38a5b
+# data/normalized holds build f79f87ff5c34 and ml/artifacts/v1-4755c6c4a49d exists (stages 2, 4).
+docker run -d --name impactai-pg --shm-size 256m -e POSTGRES_DB=impactai \
+  -e POSTGRES_USER=impactai -e POSTGRES_PASSWORD=change-me -p 127.0.0.1:55432:5432 postgres:17
+export DATABASE_URL=postgresql+psycopg://impactai:change-me@127.0.0.1:55432/impactai
+
+# Serve the version without moving ml/artifacts/current.json:
+mkdir -p /tmp/impactai-artifacts && ln -s "$PWD/ml/artifacts/v1-4755c6c4a49d" /tmp/impactai-artifacts/
+export ARTIFACT_DIR=/tmp/impactai-artifacts
+
+alembic upgrade head
+python -I -m scripts.import_data --observations data/normalized
+python -I -m scripts.import_data --version v1-4755c6c4a49d --activate
+
+python -m scripts.api_footprint --port 8123 --keep-running      # prints the server's PID
+python -m scripts.bench_api --base-url http://127.0.0.1:8123 \
+  --database "PostgreSQL 17.11 (throwaway postgres:17 container)" --server "native uvicorn, 1 worker"
+python -m scripts.api_footprint --memory PID
+python -m scripts.explain_players --compare-live --output docs/perf/stage3a_players.txt
+
+pytest -q -m 'not dataset' --ignore=scripts/tests/test_model_release.py
+pytest -q scripts/tests/test_model_release.py
+python -I -m pytest -q -m dataset --require-dataset
+docker rm -f -v impactai-pg
+```
+
+To activate in place instead, leave `ARTIFACT_DIR` unset: the same import command then writes
+`ml/artifacts/current.json`.
+
+### What changed and why
+
+**Problem.** After stages 2 and 4 the database and the model described one dataset and the API
+described another. It read dates, events and patches that no longer exist, required numbers
+where the new data has gaps, did arithmetic on six components where a record may have two, and
+called the round model without the economy it was trained on while reporting
+`economy_used: false`.
+
+**What was added.**
+- Migration `f3a9c2d41b77` and `player_season_summaries`, written by
+  [`scripts/import_data.py`](../scripts/import_data.py) through
+  [`rebuild_player_summaries`](../backend/app/repositories/analytics.py).
+- Seasons, tournaments and order of play in every response; `GET /api/tournaments`
+  ([`backend/app/main.py`](../backend/app/main.py),
+  [`backend/app/schemas/__init__.py`](../backend/app/schemas/__init__.py)).
+- The stage 4 round request contract in `POST /api/analysis/round`.
+- Nullable statistics, and missing components through `ImpactOut`,
+  [`coach.py`](../backend/app/services/coach.py) and
+  [`peer_ranges.py`](../backend/app/services/peer_ranges.py).
+- [`scripts/api_footprint.py`](../scripts/api_footprint.py), a new `bench/endpoints.toml`, and
+  a rewritten [development guide](development.md) and [API reference](api.md).
+
+**Decisions and alternatives.**
+- **A second summary table, one row per version, season and player.**
+  - "Only players who played in the season, exactly" is then a property of the table: the
+    row exists or it does not. Totals in the row are that season's, so the listing is not an
+    all-time row with a season label.
+  - Written in the transaction that writes the predictions, so a reader never sees
+    predictions without summaries, and `/ready` checks both.
+  - A nullable season column on `player_summaries` would have put two meanings in one table and
+    needed partial unique indexes. A materialized view exists only in PostgreSQL and is
+    refreshed outside the import's transaction. Aggregating per request is what M2 removed:
+    the two statements took 130.5 and 163.9 ms on this data (stage 4).
+  - Cost: 19,810 rows and 3.9 MB per version, and one more thing the importer must keep true.
+- **Order is `sequence`, and nothing else.** The map sequence is unique, so pages are stable
+  without a tie-breaker. The coach's "strictly earlier series" compares series sequences, so
+  two maps of one series are never each other's history.
+- **The removed filters are refused with 422.** An ignored `date_from` would return every map
+  as if it had matched, and a stale client would show wrong results without an error.
+- **A partial economy is a 422, not a fallback.** The model treats "some of four" as "none".
+  The endpoint could have done the same and said `economy_used: false`, but a caller that sent
+  three values meant to send economy. `economy_used` is true only when the four values were
+  sent and the version's contract says the selected model reads them.
+- **Missing stays missing, end to end.** Response fields became nullable. The coach assesses
+  the components a performance has and names the rest; an earlier game without a component is
+  left out of that component's pattern and counted in `prior_missing`. Treating a missing
+  component as zero would have reported an average performance nobody measured.
+- **Peer ranges are guarded by the build's revision, not by matching dates.** A research run
+  is read only if its `results.json` names the build the active model was trained on. Game and
+  player IDs of the old dataset can collide with this one's, so a lookup by ID alone could
+  return another player's range.
+- **Agent totals are cached, not precomputed.** A table written at import, like the player
+  summaries, would make the first request fast too. The cache was a few lines and the endpoint
+  has one free parameter; the first request after a start or an expiry still takes about
+  0.3 s.
+- **The version's note about "the endpoint today" is not served.** The files of a version are
+  checksummed and fixed. The note described the endpoint before this stage, so `GET
+  /api/models` leaves that one key out.
+- **Memory is reported as physical footprint, and checked under a hard limit.** Resident
+  memory fell to 23.5 MiB while the process held 192 MiB. A number that depends on how busy
+  the rest of the laptop is cannot answer whether a host is large enough.
+- **The dataset tests build their own small database** from the build and the trained version,
+  so they need no 900 MB local import and cannot touch the old SQLite file.
+
+**Failure modes.**
+- **A version imported before the new table existed:** `/ready` answers 503 until the
+  migration's backfill or a repeated import fills it; the repeated import does not reload
+  predictions.
+- **A client still sends dates, events or `patch`:** 422 with the names of the replacements.
+- **A caller sends 0 for economy it does not know:** the economy model answers as if a team
+  bought nothing. The contract forbids it and nothing can detect it.
+- **A map or agent the model never saw:** the answer comes from the other inputs;
+  `map_in_training` is false and the prediction record lists `unseen_categories`.
+- **A performance with no component at all:** the coach says none could be computed and lists
+  no weakness.
+- **A research run for another build is configured:** every answer is "unavailable" with the
+  reason. The run's rows are never read.
+- **The process restarts:** both caches are empty; the first overview and agents requests take
+  0.15 and 0.3 s.
+- **Eight clients ask for round predictions at once:** about 131 requests per second and 60 ms
+  each, bounded by one worker's CPU. More workers need more memory than a 512 MB host has.
+- **An import is run on the 512 MB host itself:** it needs about 1.2 GB and would be killed.
+
+**Interview questions you should be able to answer**
+
+1. *How does the API list only the players of one season without the slow query coming back?*
+   - The slow query was an aggregation of every player record on each request. M2 replaced it
+     with one row per player, written at import. A season filter on that table cannot work: the
+     row is an all-time total.
+   - So the importer writes a second table with one row per player and season, in the same
+     transaction as the predictions, with a rank per season and an index on it. The listing is
+     an index scan of 20 rows: 0.125 ms for the largest season.
+   - It is exact because membership is the existence of a row, and it is checked: a script
+     compares every served row with a fresh aggregation, for all time and for each season.
+   - What it does not cover: a season combined with an agent or map filter still aggregates.
+2. *The round endpoint used to say `economy_used: false`. How do you know the field is true
+   now?*
+   - The model version carries its own request contract, including whether the selected model
+     reads economy. The endpoint reports true only when all four values were sent and the
+     contract says so.
+   - A partial set is refused with 422, so there is no request for which the caller believes
+     economy was used and it was not.
+   - It is tested with stand-in estimators that record which of the two was called and with
+     what, and on the real model: with economy the answer for the same round is 0.754, without
+     it 0.574.
+   - What it cannot show: that the values a caller sends are real. Zero is a valid loadout.
+3. *You say the API fits a 512 MB host. How did you measure that, and what would make it
+   wrong?*
+   - Natively, the kernel's physical footprint of the process: 188.6 MiB when ready and
+     192.3 MiB at its highest across the three benchmark runs. Resident memory was not usable; it fell
+     to 23.5 MiB when the system compressed the process's pages.
+   - Then the same code in a Linux container with a hard 512 MiB limit and no swap: the
+     process peaked at 268.2 MiB, the memory controller at 321.1 MiB including page cache, and
+     the limit was never hit.
+   - It would be wrong with a second worker, a second model loaded, a much longer run that
+     leaks, or another architecture. And the importer does not fit: it peaks near 1.2 GB.

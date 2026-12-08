@@ -1,11 +1,10 @@
 "use client";
 import Link from "next/link";
-import { Suspense } from "react";
 import { ArrowRight, ArrowUpRight, Crosshair, FlaskConical, Layers3, Swords, Users } from "lucide-react";
 import { MatchList } from "@/components/match-list";
 import { useApi } from "@/hooks/use-api";
 import { BarPlot } from "@/components/charts";
-import { ArchiveActivity } from "@/components/archive-activity";
+import { SeasonActivity } from "@/components/season-activity";
 import { Card, Note, Stat, State } from "@/components/ui";
 import { number } from "@/lib/format";
 import type { Game, Overview } from "@/types/api";
@@ -24,13 +23,13 @@ export default function OverviewPage() {
           <Link className="button secondary" href="/matches">Browse matches <ArrowRight size={15}/></Link>
         </div>
       </div>
-      {data && <Suspense><ArchiveActivity months={data.trends}/></Suspense>}
+      {data && <SeasonActivity seasons={data.seasons}/>}
     </section>
     <State loading={loading} error={error} retry={retry}/>{data && <>
       <div className="stats-grid">
         <Stat label="Games analyzed" value={number(data.games)} sub={`${number(data.series)} professional series`} icon={<Swords size={18}/>}/>
         <Stat label="Players in the dataset" value={number(data.players)} sub={`${number(data.player_records)} player performances`} icon={<Users size={18}/>}/>
-        <Stat label="Rounds observed" value={number(data.rounds)} sub="Verified score progression" icon={<Layers3 size={18}/>}/>
+        <Stat label="Rounds observed" value={number(data.rounds)} sub={data.first_season === null || data.last_season === null ? "Round-by-round score progression" : `Seasons ${data.first_season}–${data.last_season}`} icon={<Layers3 size={18}/>}/>
         <Stat label="Model pipeline" value="Trained" sub={meta?.model_version || "Versioned artifacts"} icon={<FlaskConical size={18}/>} accent/>
       </div>
       <div className="overview-main">
@@ -48,7 +47,7 @@ export default function OverviewPage() {
           <Link href="/agents" className="text-link">View agent analytics <ArrowRight size={15}/></Link>
         </Card>
       </div>
-      <Card title="Latest in the archive" subtitle="Most recent historical matches" action={<Link className="text-link" href="/matches">All matches <ArrowRight size={15}/></Link>}>
+      <Card title="Latest in the archive" subtitle="The last maps played, in order of play" action={<Link className="text-link" href="/matches">All matches <ArrowRight size={15}/></Link>}>
         <State loading={recent.loading} error={recent.error} retry={recent.retry}/>{recent.data && <MatchList games={recent.data}/>}
       </Card>
       <Card title="Model methodology" action={<Link className="text-link" href="/models">Model insights <ArrowUpRight size={15}/></Link>}>

@@ -8,7 +8,7 @@ import { useApi } from "@/hooks/use-api";
 import { Card, Heading, Note, Scoreboard, State } from "@/components/ui";
 import { ImpactBreakdown } from "@/components/impact";
 import { RoundReview } from "@/components/round-review";
-import { date } from "@/lib/format";
+import { mapNumber, stageLine } from "@/lib/format";
 import type { Game, Performance, Round } from "@/types/api";
 
 function Analysis() {
@@ -37,7 +37,7 @@ function Analysis() {
     breakdownHeading.current?.focus({preventScroll: true});
     breakdownHeading.current?.scrollIntoView({block: "start"});
   }
-  return <><Heading eyebrow={`MATCH ${id}`} title={g ? `${g.map} / Match analysis` : "Match analysis"} description={g ? `${g.event} · ${date(g.date)}` : "Loading historical game"}/>
+  return <><Heading eyebrow={`MATCH ${id}`} title={g ? `${g.map} / Match analysis` : "Match analysis"} description={g ? `${g.season} · ${g.tournament_name} · ${stageLine(g)} · ${mapNumber(g)}` : "Loading historical game"}/>
     <State loading={game.loading} error={game.error} retry={game.retry}/>{g && <>
       <section className="match-scorecard" aria-label="Match score">
         <div className="scorecard-meta"><strong>{g.outcome_reliable ? "Final score" : "Unreliable final outcome"}</strong><span>{g.map} · {g.num_rounds} rounds</span></div>
@@ -45,12 +45,12 @@ function Analysis() {
           <div><small>Team {side}</small><h2>{side === 1 ? g.team1_name : g.team2_name}</h2></div>
           <strong>{side === 1 ? g.team1_score : g.team2_score}</strong>
         </div>)}</div>
-        <div className="scorecard-foot"><span>{g.patch || "Patch unavailable"}</span><span>{g.split} partition</span></div>
+        <div className="scorecard-foot"><span>{stageLine(g)} · {mapNumber(g)}</span><span>{g.split} partition</span></div>
       </section>
       <nav className="match-jumps" aria-label="Match sections">
         <a href="#rounds"><Activity size={15}/> Rounds</a><a href="#scoreboards"><List size={15}/> Scoreboards</a><a href="#player-breakdown"><Users size={15}/> Player breakdown</a>
       </nav>
-      <div id="rounds" tabIndex={-1}><Card title="Round-by-round" subtitle="Team 1’s win estimate before each round. Gaps indicate unavailable estimates.">
+      <div id="rounds" tabIndex={-1}><Card title="Round-by-round" subtitle="Team 1’s win estimate before each round. Gaps indicate unavailable estimates. Buys are shown for rounds that have economy data.">
         <State loading={rounds.loading} error={rounds.error} retry={rounds.retry}/>{rounds.data && <RoundReview game={g} rounds={rounds.data}/>}
       </Card></div>
       <h2 className="scoreboards-heading" id="scoreboards" tabIndex={-1}>Team scoreboards</h2>

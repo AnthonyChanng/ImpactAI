@@ -2,7 +2,7 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useQueryState } from "@/hooks/use-query-state";
-import { percent } from "@/lib/format";
+import { buyClass, number, percent } from "@/lib/format";
 import type { Game, Round } from "@/types/api";
 import { TrendChart } from "./charts";
 
@@ -12,6 +12,16 @@ const phases = [
   {label: "Overtime", start: 25, end: Infinity},
 ];
 
+// A round has all its buy-phase values or none. Without them nothing is said about the buy:
+// an absent value is not an eco round.
+function buys(round: Round) {
+  if (round.team1_buy_class === null || round.team2_buy_class === null) return null;
+  return [
+    {buy: round.team1_buy_class, loadout: round.team1_loadout_value, credits: round.team1_remaining_credits},
+    {buy: round.team2_buy_class, loadout: round.team2_loadout_value, credits: round.team2_remaining_credits},
+  ];
+}
+
 export function RoundReview({game, rounds}: {game: Game; rounds: Round[]}) {
   const {params, update} = useQueryState();
   if (!rounds.length) return <p className="round-empty">No rounds were recorded for this game.</p>;
@@ -19,6 +29,8 @@ export function RoundReview({game, rounds}: {game: Game; rounds: Round[]}) {
   const index = requested === null ? 0 : rounds.findIndex(row => String(row.number) === requested);
   const round = rounds[index];
   function select(number: number) { update({round: number}); }
+  const economy = round && buys(round);
+  const teams = [game.team1_name, game.team2_name];
 
   return <>
     <TrendChart data={rounds.map(row => ({label: `R${row.number}`, value: row.probability === null ? null : row.probability * 100}))}
@@ -33,7 +45,7 @@ export function RoundReview({game, rounds}: {game: Game; rounds: Round[]}) {
           <div className="round-phase-heading"><strong>{phase.label}</strong><span aria-label={`${game.team1_name} won ${won} rounds, ${game.team2_name} won ${rows.length - won}`}>{won} – {rows.length - won}</span></div>
           <div className="round-timeline">{rows.map(row => <button type="button" key={row.number} id={`round-choice-${row.number}`}
             className={row.team1_won ? "round-team1" : "round-team2"} aria-label={`Round ${row.number}: team ${row.team1_won ? 1 : 2} won`}
-            title={`Round ${row.number} · ${row.team1_won ? game.team1_name : game.team2_name}`} aria-pressed={round?.number === row.number}
+            title={`Round ${row.number} · ${row.team1_won ? game.team1_name : game.team2_name}${row.team1_buy_class !== null && row.team2_buy_class !== null ? ` · ${buyClass(row.team1_buy_class)} vs ${buyClass(row.team2_buy_class)}` : ""}`} aria-pressed={round?.number === row.number}
             tabIndex={row.number === (round ?? rounds[0]).number ? 0 : -1} onClick={() => select(row.number)}
             onKeyDown={event => {
               const here = rounds.indexOf(row);
@@ -58,9 +70,10 @@ export function RoundReview({game, rounds}: {game: Game; rounds: Round[]}) {
       </div></div>
       <dl className="round-facts" aria-live="polite" aria-atomic="true">
         <div><dt>Pre-round score</dt><dd>{round.team1_pre_score} : {round.team2_pre_score}</dd></div>
-        <div><dt>Team 1 side</dt><dd>{round.team1_side || (round.number > 24 ? "Unknown (overtime)" : "Unknown")}</dd></div>
+        <div><dt>Team 1 side</dt><dd className="capitalize">{round.team1_side}</dd></div>
         <div><dt>Team 1 win estimate</dt><dd>{round.probability === null ? "Unavailable" : percent(round.probability)}</dd></div>
         <div><dt>Round winner</dt><dd>{round.team1_won ? game.team1_name : game.team2_name}<small>{round.win_type}</small></dd></div>
+        {economy && economy.map((side, i) => <div key={i}><dt>{teams[i]} buy</dt><dd>{buyClass(side.buy)}<small>Loadout {number(side.loadout)} · {number(side.credits)} credits left</small></dd></div>)}
       </dl>
     </div> : <div className="round-unavailable"><p>This round is unavailable for this match.</p><button type="button" className="button secondary" onClick={() => select(rounds[0].number)}>View round {rounds[0].number}</button></div>}
   </>;

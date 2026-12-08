@@ -16,7 +16,7 @@ export function Stat({label, value, sub, icon, accent}: {label: string; value: s
 export function State({loading, error, retry, empty}: {loading?: boolean; error?: string; retry?: () => void; empty?: boolean}) {
   if (error) return <div className="state-panel" role="alert"><Info size={24}/><h2>Data is unavailable</h2><p>{error}</p>{retry && <button className="button secondary" onClick={retry}><RefreshCw size={14}/> Retry</button>}</div>;
   if (loading) return <div className="state-panel" role="status"><LoaderCircle className="spin" size={24}/><p>Loading historical analysis…</p></div>;
-  if (empty) return <div className="state-panel"><h2>No results found</h2><p>Try a different player, map, or agent.</p></div>;
+  if (empty) return <div className="state-panel"><h2>No results found</h2><p>Try a different search or fewer filters.</p></div>;
   return null;
 }
 export function Note({children}: {children: React.ReactNode}) { return <div className="note"><Info size={16}/><div>{children}</div></div>; }
@@ -38,7 +38,7 @@ export function Scoreboard({players, selected, onInspect}: {players: Performance
         </Link>
         <button type="button" className="inspect-player" aria-label={`Inspect ${p.player_name} in this match`} onClick={() => onInspect(p.player_id)}>Inspect <ArrowDownRight size={13}/></button>
       </div></td>
-      <td className="mono nowrap">{p.kills} / {p.deaths} / {p.assists}</td><td>{number(p.acs)}</td><td>{number(p.adr)}</td><td className="mono">{p.first_kills} / {p.first_deaths}</td>
+      <td className="mono nowrap">{p.kills} / {p.deaths} / {p.assists}</td><td>{number(p.acs)}</td><td>{number(p.adr)}</td><td className="mono">{number(p.first_kills)} / {number(p.first_deaths)}</td>
       <td><span className={`score-chip ${p.impact.score >= 50 ? "positive" : "negative"}`}>{number(p.impact.score, 1)}</span></td>
       <td><div className="percentile-cell"><div><span style={{width: `${p.impact.percentile}%`}}/></div><span>{ordinal(p.impact.percentile)}</span></div></td>
     </tr>)}</tbody>

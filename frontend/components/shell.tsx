@@ -22,7 +22,7 @@ function Navigation({current, close}: {current?: string; close?: () => void}) {
     <nav aria-label="Main navigation">{links.map(({href, label, icon: Icon}) => <Link key={href} href={href} onClick={close} aria-current={href === current ? "page" : undefined} className={`nav-link${href === current ? " active" : ""}`}>
       <Icon size={18}/><span>{label}</span>{href === current && <ChevronRight className="nav-current" size={14}/>}
     </Link>)}</nav>
-    <div className="sidebar-bottom"><div className="dataset-status"><span className="status-dot"/> Historical dataset<small>JUL 2020 — JAN 2022</small></div>
+    <div className="sidebar-bottom"><div className="dataset-status"><span className="status-dot"/> VCT dataset<small>SEASONS 2021 — 2026</small></div>
       <Link className="method-link" href="/models" onClick={close}><CircleHelp size={16}/> Methodology &amp; limitations</Link></div>
   </>;
 }
@@ -50,7 +50,7 @@ export function Shell({children}: {children: React.ReactNode}) {
       <button className="mobile-toggle icon-button" type="button" aria-label="Open navigation" aria-controls="mobile-navigation" aria-expanded={open} onClick={() => {dialog.current?.showModal(); setOpen(true);}}><Menu size={20}/></button>
       <ChartNoAxesCombined size={16}/><span>Workspace</span><ChevronRight size={14}/><strong>{current?.label || "Analysis"}</strong>
     </div><Link href="/coach" className="header-coach"><Bot size={16}/> AI Coach <ArrowUpRight size={14}/></Link></header>
-      <main id="main" tabIndex={-1}>{children}</main><footer><span>ImpactAI <span className="muted">/</span> Historical performance intelligence</span><span>Independent research project · Not affiliated with Riot Games</span></footer>
+      <main id="main" tabIndex={-1}>{children}</main><footer><span>ImpactAI <span className="muted">/</span> Historical performance intelligence</span><p className="data-credit">Data from the Kaggle dataset <a href="https://www.kaggle.com/datasets/ryanluong1/valorant-champion-tour-2021-2023-data" target="_blank" rel="noopener noreferrer">Valorant Champion Tour 2021-2026 Data</a>, collected from VLR.gg. A non-commercial fan project, not affiliated with or endorsed by Riot Games or VLR.gg.</p></footer>
     </div>
   </div>;
 }

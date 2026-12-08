@@ -505,9 +505,8 @@ def test_reimporting_changes_nothing_and_the_migration_backfill_agrees(served, m
     assert len(built) == 10 * 5 and {row["games"] for row in built} == {3, 4}
     monkeypatch.setattr(import_data, "engine", served.engine)
     monkeypatch.setattr(import_data, "upsert", lambda *a: pytest.fail("Nothing to import"))
-    monkeypatch.setattr(
-        import_data, "rebuild_player_summaries", lambda *a: pytest.fail("Totals are complete")
-    )
+    for name in ("rebuild_player_summaries", "refresh_query_statistics"):
+        monkeypatch.setattr(import_data, name, lambda *a: pytest.fail("Totals are complete"))
     import_data.import_version(served.version)
     assert summaries() == built
     # A database imported before the table existed gets the same rows from the migration.

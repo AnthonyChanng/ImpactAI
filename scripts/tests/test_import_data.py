@@ -405,6 +405,9 @@ def test_a_version_import_can_be_repeated_repaired_and_activated(database, train
             complete.setattr(
                 import_data, "rebuild_player_summaries", lambda *a: pytest.fail("Totals complete")
             )
+            complete.setattr(
+                import_data, "refresh_query_statistics", lambda *a: pytest.fail("Nothing changed")
+            )
             import_data.import_version(VERSION)
         # A database imported before a summary table existed: only the totals are rebuilt.
         for summary in (PlayerSummary, PlayerSeasonSummary):

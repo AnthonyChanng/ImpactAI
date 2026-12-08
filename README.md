@@ -66,6 +66,25 @@ of combat, openings, damage, assists, objectives, and clutch counts.
 [Full metrics](docs/evaluation.json) · [Evaluation report](docs/evaluation.md) ·
 [Data audit](docs/data-audit.json)
 
+### API latency on PostgreSQL
+
+The player list used to aggregate all 132,280 player records on every request. Under load it also
+returned HTTP 503 once PostgreSQL ran out of shared memory in Docker. Two fixes followed: more
+shared memory for the database container, then per-player totals that each import computes once.
+Results for the default page with 8 concurrent clients (median of 3 interleaved runs per version):
+
+| `GET /api/players`, 8 concurrent clients | Before | After |
+|---|---:|---:|
+| p50 latency | 419.3 ms | **15.5 ms** |
+| p99 latency | 965.6 ms | **33.7 ms** |
+| Throughput | 16.9 req/s | **486.4 req/s** |
+| Failed requests | 11 of 1,500 | **0 of 1,500** |
+
+Measured with the committed benchmark (`make bench`) against PostgreSQL 17.11 in Docker Compose
+on an Apple M2 laptop; the client, API, and database share one machine. Absolute numbers depend
+on that setup.
+[Method, query plans, and caveats](docs/results.md) · [All endpoints](docs/perf/players_benchmark.md)
+
 ## How the system works
 
 ```mermaid
@@ -171,6 +190,14 @@ PostgreSQL import, 50 checks passed. The other eight use fixture-specific data. 
 historical-data checks with the full application running, run `E2E_DATASET=1 npm run test:e2e`
 from `frontend/`. [Verification record](docs/verification.md#match-review--december-5-2026)
 
+### Benchmark the API
+
+With the full application imported, `make bench` starts PostgreSQL and the API with Docker Compose
+and measures every endpoint in [`bench/endpoints.toml`](bench/endpoints.toml) at 1 and 8
+concurrent clients. It prints a latency table and saves a JSON record under `bench/results/`.
+`make explain-players` captures the PostgreSQL query plans for the player list. See the
+[development guide](docs/development.md#api-latency-benchmark).
+
 ## Repository guide
 
 | Path | Contents |
@@ -178,8 +205,9 @@ from `frontend/`. [Verification record](docs/verification.md#match-review--decem
 | [`frontend/`](frontend/) | Dashboard, charts, shared hooks, and browser tests |
 | [`backend/`](backend/) | API, database models, migrations, repositories, coaching, and tests |
 | [`ml/`](ml/) | Data audits, features, model training, evaluation, and explanations |
-| [`scripts/`](scripts/) | Data extraction/import, research experiments, and artifact verification |
-| [`docs/`](docs/) | Architecture, methodology, metrics, research reports, and setup instructions |
+| [`scripts/`](scripts/) | Data extraction/import, research experiments, artifact verification, and API benchmarks |
+| [`bench/`](bench/) | Benchmark endpoint list and saved benchmark results |
+| [`docs/`](docs/) | Architecture, methodology, metrics, performance results, research reports, and setup instructions |
 
 For reproducible experiment commands and artifact formats, see the [research guide](docs/research.md).
 

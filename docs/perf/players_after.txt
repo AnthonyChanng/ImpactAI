@@ -1,0 +1,46 @@
+GET /api/players query plans
+Generated: 2026-12-08T02:13:57+00:00
+Command: python -m scripts.explain_players --output docs/perf/players_after.txt --compare-live
+Git SHA: f1861ed99d371fe2388f528d1aadec5e3e7eca43
+Database: PostgreSQL 17.11 (Debian 17.11-1.pgdg13+2) at postgresql+psycopg://impactai:***@127.0.0.1:5432/impactai
+Model version: v1-1c8c8207cf73
+Request: {"agent": null, "map_name": null, "page": 1, "page_size": 20, "q": null}
+
+== count query ==
+SELECT count(*) AS count_1 
+FROM player_summaries 
+WHERE player_summaries.version = 'v1-1c8c8207cf73'
+
+Aggregate  (cost=198.16..198.17 rows=1 width=8) (actual time=0.682..0.683 rows=1 loops=1)
+  Buffers: shared hit=90
+  ->  Seq Scan on player_summaries  (cost=0.00..180.14 rows=7211 width=0) (actual time=0.003..0.433 rows=7211 loops=1)
+        Filter: ((version)::text = 'v1-1c8c8207cf73'::text)
+        Buffers: shared hit=90
+Planning Time: 0.023 ms
+Execution Time: 0.691 ms
+
+== page query ==
+SELECT players.id, players.name, player_summaries.games, player_summaries.acs, player_summaries.adr, player_summaries.kills, player_summaries.deaths, player_summaries.score 
+FROM player_summaries JOIN players ON players.id = player_summaries.player_id 
+WHERE player_summaries.version = 'v1-1c8c8207cf73' ORDER BY player_summaries.rank 
+ LIMIT 20 OFFSET 0
+
+Limit  (cost=0.56..8.67 rows=20 width=59) (actual time=0.010..0.028 rows=20 loops=1)
+  Buffers: shared hit=63
+  ->  Nested Loop  (cost=0.56..2923.53 rows=7211 width=59) (actual time=0.010..0.026 rows=20 loops=1)
+        Buffers: shared hit=63
+        ->  Index Scan using ix_player_summaries_rank on player_summaries  (cost=0.28..488.29 rows=7211 width=52) (actual time=0.007..0.009 rows=20 loops=1)
+              Index Cond: ((version)::text = 'v1-1c8c8207cf73'::text)
+              Buffers: shared hit=3
+        ->  Index Scan using players_pkey on players  (cost=0.28..0.34 rows=1 width=11) (actual time=0.001..0.001 rows=1 loops=20)
+              Index Cond: (id = player_summaries.player_id)
+              Buffers: shared hit=60
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.060 ms
+Execution Time: 0.034 ms
+
+== served listing vs live aggregation (all players, listing order) ==
+Rows: served 7211, live 7211; totals: served 7211, live 7211
+Same player order: True
+Largest absolute difference: games 0, acs 0, adr 0, kills 0, deaths 0, score 4.97e-14

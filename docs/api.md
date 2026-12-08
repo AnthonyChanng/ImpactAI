@@ -10,13 +10,13 @@ All successful responses use `{data, meta}` with model/coverage metadata; errors
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health` | Database reachability and whether models are loaded |
-| GET | `/ready` | Complete observation and active-model prediction coverage; 503 until ready |
+| GET | `/ready` | Complete observation, active-model prediction, and player-summary coverage; 503 until ready |
 | GET | `/api/overview` | Counts, distributions, agents, monthly coverage |
 | GET | `/api/matches` | Paginated games; map/agent/player/event/date filters |
 | GET | `/api/matches/{game_id}` | Map-game context, final score, reliability |
 | GET | `/api/matches/{game_id}/players` | Ten-player scoreboard, index, explanations |
 | GET | `/api/matches/{game_id}/rounds` | Observations and versioned pre-round probabilities |
-| GET | `/api/players` | Name search; agent/map filters; pagination |
+| GET | `/api/players` | Name search; agent/map filters; pagination. Unfiltered and name-only requests read per-version player totals built at import; agent/map filters aggregate live |
 | GET | `/api/players/{player_id}` | Historical player summary |
 | GET | `/api/players/{player_id}/matches` | Paginated performances; map/agent filters |
 | GET | `/api/players/{player_id}/impact` | Latest or `?game_id=` contextual breakdown |

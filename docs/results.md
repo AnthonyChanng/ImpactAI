@@ -188,3 +188,180 @@ No application code changed.
      up only in the PostgreSQL log, once the benchmark recorded status codes.
    - Fix it with `shm_size`, or by not aggregating 132,280 rows per request. Log unexpected
      database errors.
+
+---
+
+## M2: Fix the slow `GET /api/players` (2026-12-08)
+
+### Result
+
+`GET /api/players` (default page: 20 players, no filters), PostgreSQL 17.11. Each stage was
+measured in 3 runs, interleaved with the other stages. Values are the median of the 3 runs, with
+the fastest and slowest run in parentheses.
+
+| Concurrency | Stage | p50 ms | p95 ms | p99 ms | req/s | errors |
+|---:|---|---:|---:|---:|---:|---:|
+| 1 | before | 90.2 (86.4–118.6) | 106.5 (94.7–197.9) | 117.6 (105.6–310.7) | 10.8 (7.4–11.3) | 0 / 1500 |
+| 1 | shm fix | 87.9 (86.7–96.2) | 102.4 (96.6–233.4) | 141.4 (112.5–367.8) | 11.0 (8.8–11.3) | 0 / 1500 |
+| 1 | **summaries** | **3.1** (2.9–3.1) | 4.4 (3.7–5.4) | **7.8** (4.6–14.7) | **303.1** (284.9–321.4) | 0 / 1500 |
+| 8 | before | 419.3 (409.9–585.1) | 822.3 (775.5–1327.6) | 965.6 (880.0–1686.2) | 16.9 (11.6–17.4) | **11 / 1500** |
+| 8 | shm fix | 459.8 (418.9–703.1) | 937.9 (781.2–1671.7) | 1094.8 (866.3–2115.9) | 15.1 (9.7–17.0) | **0 / 1500** |
+| 8 | **summaries** | **15.5** (15.0–15.9) | 24.0 (22.8–24.7) | **33.7** (29.6–33.7) | **486.4** (477.2–500.3) | 0 / 1500 |
+
+- **Target met:** p99 under 50 ms at concurrency 8. The slowest of the three runs had p99 33.7 ms.
+- **Concurrency 8:** p99 fell from 965.6 to 33.7 ms (29× lower), p50 from 419.3 to 15.5 ms, and
+  throughput rose from 16.9 to 486.4 requests per second.
+- **Concurrency 1:** p50 fell from 90.2 to 3.1 ms.
+- **Errors:** before the fix, every run had HTTP 503s at concurrency 8 (4, 4 and 3 of 500). With
+  the shared-memory fix, none did. That fix alone did not change latency, as expected.
+- **No regressions:** at concurrency 8, every other endpoint's p50 stayed within 2.1 ms across
+  the three stages. The exception is `/api/players/893/trends` (107.8, 116.3, 116.5 ms), whose run
+  ranges overlap. Their p99 values vary about as much as repeated runs of one stage do.
+  The full table is in [perf/players_benchmark.md](perf/players_benchmark.md).
+
+### Setup
+
+| | |
+|---|---|
+| Session | 2026-12-08, 01:51:02 to 02:13:57 UTC. Three rounds; each round ran `make bench` at the before, shm-fix and summaries commits in turn |
+| Commits | before `c70e69b`; shm fix `997a644` (PostgreSQL `shm_size: 256mb` and error logging; same server code as `16dccb1`); summaries `f1861ed` |
+| Raw results | 9 files in [`bench/results/`](../bench/results/) dated `2026-12-08T01*` and `2026-12-08T02*` |
+| Plans | [`perf/players_before.txt`](perf/players_before.txt) (at `c70e69b`), [`perf/players_after.txt`](perf/players_after.txt) (at `f1861ed`), both from `make explain-players` |
+| Hardware and stack | As in M1: Apple M2, 8 GiB; Docker VM with 8 CPUs and 3.82 GiB; PostgreSQL 17.11 in Compose; one uvicorn worker; same data and model `v1-1c8c8207cf73` |
+| Power | Battery until 01:57:14, AC power until 02:09:09, then battery; Low Power Mode off. Interleaving gave every stage runs on both. Round 2 ran entirely on AC power and shows the same result on its own: p99 at concurrency 8 went from 965.6 to 33.7 ms |
+| Sleep checks | A sentinel sampled wall-clock against monotonic time every 5 seconds: 273 samples, maximum drift 0.0 s. Every run with the new harness recorded `suspended_seconds` 0.0 |
+
+**Discarded runs.** An earlier attempt is not used. The Mac went into clamshell sleep at
+22:46:54 UTC, and five runs continued during brief maintenance wake-ups.
+[`bench/results/excluded/`](../bench/results/excluded/) keeps them, with the reason. After that
+the harness gained sleep detection: it records `suspended_seconds` and exits with code 3 when the
+machine slept. It also records the power source.
+
+### Cause
+
+From [`perf/players_before.txt`](perf/players_before.txt):
+- Every request ran two statements over all 132,280 player records for the active model, only to
+  return 20 rows.
+- The **count** query took 44.0 ms. It built a 7,264 kB parallel hash, held in shared memory.
+- The **page** query took 84.7 ms and touched 398,477 buffers. It looked up `game_players` 132,280
+  times through a cache (Memoize) that never got a hit ("Hits: 0").
+- Both statements already used **index-only scans**, thanks to the covering indexes from migration
+  `b91537ac901e`. So the cost was the aggregation itself, not a missing index.
+- At concurrency 8, eight requests did this work at once. They queued for the CPU and filled
+  Docker's 64 MB `/dev/shm`, which caused the 503s described in M1.
+
+`EXPLAIN ANALYZE` adds timing overhead, which is why 44.0 + 84.7 ms exceeds the 90.2 ms p50
+measured end to end. Use the plans for their shape, and the benchmark for latency.
+
+### Fix
+
+1. **Shared memory (`997a644`).** The Compose `db` service gets `shm_size: 256mb`, and the API logs
+   database errors with their cause. Errors went from 11 per 1,500 requests to 0; latency did not
+   change.
+2. **Precomputed totals (`f1861ed`).** A new `player_summaries` table holds one row per model
+   version and player: games, the averages and sums the list shows, and a precomputed `rank`
+   (most games first, then player id).
+   - The import builds it inside its transaction, using the same query as the live listing.
+   - Migration `c4e2a9d7f1b3` backfills databases imported before the table existed.
+   - The unfiltered listing, with or without a name search, reads it in `rank` order through
+     `ix_player_summaries_rank`.
+   - Agent and map filters change the totals themselves (only that agent's or map's games), so
+     they keep the live aggregation.
+   - `/ready` fails unless the summaries' game counts add up to every player record.
+
+After the fix ([`perf/players_after.txt`](perf/players_after.txt)):
+- The count reads the 7,211 summary rows in 0.691 ms.
+- The page query reads 20 rows by index in 0.034 ms, touching 63 buffers instead of 398,477.
+
+**Correctness.** `make explain-players EXPLAIN_ARGS=--compare-live` checked every served row
+against a fresh aggregation:
+- All 7,211 players match, in the same order.
+- `games`, `acs`, `adr`, `kills` and `deaths` are identical. `score` differs by at most 4.97e-14,
+  which is floating-point summation order.
+
+Tests check on both SQLite and PostgreSQL that:
+- The served rows equal the live aggregation, and `page_size` bounds the rows returned.
+- Missing summaries fail readiness.
+- The default page reads the rank index and never touches `game_players`.
+- A re-import repairs missing summaries without reloading records.
+
+### Limits
+
+- Agent- and map-filtered listings still aggregate live and were not benchmarked. Name searches
+  use the summaries but were not benchmarked either.
+- At concurrency 8 the endpoint now behaves like the other light endpoints (p50 15.5 ms;
+  `/api/matches/60670` is 12.1 ms). The remaining queueing is the single uvicorn worker, not this
+  query.
+- The summaries cannot drift from the records as long as data changes only through the import:
+  - Observations are immutable per source revision; the importer refuses a different revision.
+  - Predictions are immutable per model version.
+  - A manual SQL edit would bypass this. Readiness only checks the game totals.
+- Every number here was measured on one laptop with Docker Desktop. Compare against other numbers
+  only on the same setup.
+
+### Reproduce
+
+```bash
+# Each stage: check out the commit, then run 3 times (interleave stages if you can).
+git checkout c70e69b && make bench                  # before (64 MB /dev/shm, live aggregation)
+git checkout 997a644 && make bench                  # shm fix
+git checkout f1861ed && docker compose run --rm api alembic upgrade head && make bench
+make explain-players OUT=docs/perf/players_after.txt EXPLAIN_ARGS=--compare-live
+python -m scripts.bench_compare "before=..." "shm fix=..." "summaries=..."  # see perf/players_benchmark.md
+```
+
+### What changed and why
+
+**Problem.** The players list was the only slow endpoint: p99 about 1 s at 8 concurrent clients.
+It also failed under load, because each request recomputed totals over every player record to
+show 20 rows.
+
+**Alternatives considered.**
+- **Keyset pagination** (the spec's first suggestion). It replaces `OFFSET` with "rows after the
+  last one seen". The plans show `OFFSET` was never the cost: page 1 has no offset and still read
+  all 132,280 records. The listing also sorts by an aggregate (games played), so a keyset cursor
+  would still need every total computed first.
+- **A covering index.** It already existed, and both plans use index-only scans. An index can make
+  reading the records cheaper, but the aggregation still has to read all of them.
+- **A PostgreSQL materialized view.** It would work on PostgreSQL, but CI also runs on SQLite,
+  which has no materialized views. Refreshing it would also need its own coordination with model
+  activation. A plain table, rebuilt in the import transaction and keyed by model version, works
+  on both databases. Activation and rollback then need no rebuild.
+- **An in-process cache** like `/api/overview`'s 120-second cache. The first request for each search
+  and page would still be slow, each worker would hold its own copy, and the benchmark's warmup
+  would hide the slow requests. The result would look fast without being fast.
+- **Turning off parallel queries** to stop the 503s. That would make every large query slower.
+  Raising `shm_size` is the standard fix for PostgreSQL in Docker. Both were later made unnecessary
+  for this endpoint by not running the big query at all; the larger `/dev/shm` still protects
+  filtered listings and other queries.
+
+**Why this approach.** The data only changes when an import runs, so the work can happen once
+there, not on every request. The fix keeps the response shape, so the frontend needed no change.
+The live query remains, used for filters and as the reference that the precomputed rows are
+tested against.
+
+**Interview questions you should be able to answer**
+
+1. *The spec suggested keyset pagination first. Why wouldn't it have helped, and how did you know
+   before writing any code?*
+   - The `EXPLAIN ANALYZE` plans showed page 1, which has no offset, already reading all 132,280
+     records twice.
+   - The cost was aggregating to sort by games played, and both scans were already index-only.
+   - Pagination changes which rows are returned, not how many records must be aggregated to
+     rank them.
+2. *You now serve precomputed data. How do you know it is correct, and how could it go stale?*
+   - It is built from the same query as the live path, in the import transaction, keyed by model
+     version.
+   - Records are immutable per source revision and model version, so only an import can change
+     the inputs, and the import rebuilds the summaries.
+   - `/ready` fails unless the totals cover every record.
+   - Tests compare the two paths on SQLite and PostgreSQL, and a full-data check matched all
+     7,211 players.
+   - It could go stale through a manual database edit. Say so rather than claiming it can't.
+3. *How do you know the 29× improvement is real and not noise from your laptop?*
+   - Three runs per stage, interleaved, in one session, reporting the median and the range.
+   - The ranges don't overlap: the before stage's fastest run had p99 880 ms; the slowest
+     summaries run had 33.7 ms.
+   - Every run passed the sleep checks. An earlier session that ran during sleep was thrown out.
+   - The power source changed mid-session, but the AC-only round shows the same result.
+   - Other endpoints did not change, so the gain is specific to this query, not the machine.

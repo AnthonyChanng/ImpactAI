@@ -1,5 +1,10 @@
 # Fresh-data and human-review protocol
 
+**This plan was written on November 10, 2026 for the project's previous dataset and is kept as
+written: since then the models were retrained on the VCT 2021–2026 data and scored once on the
+2026 season (see the [results log](results.md)), while the human review described below has
+still not been run.**
+
 Status: prepared November 10, 2026; not executed. Fresh authorized observations and independent
 reviewers are not available in this checkout. Existing development results and software tests
 must not be presented as a new external validation.

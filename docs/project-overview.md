@@ -1,69 +1,120 @@
 # ImpactAI: project overview
 
-ImpactAI is a working local VALORANT analytics application for reviewing **historical professional player performances**. It combines contextual statistics, machine learning, explanations, and an evidence-based coach. The practical workflow is: search for a player, open one of their matches, inspect the component breakdown and peer comparisons, then generate review priorities grounded in that record.
+[Back to the project](../README.md) · [Methodology](methodology.md) · [Results log](results.md)
 
-The supplied data covers July 2020–January 2022: **13,228 map-games, 6,404 series, 7,211 player IDs, 132,280 player-game records, and 273,163 rounds**. It is not a live Riot integration or a modern ranked-game dataset.
+ImpactAI is an analytics application for reviewing professional VALORANT matches. It runs
+locally. The usual path through it is: find a player, open one of their maps, read how each part
+of the performance compares with other players on the same agent and map, and then ask the coach
+page for review priorities that point back to that record.
+
+The data is the Kaggle dataset "Valorant Champion Tour 2021-2026 Data", collected from VLR.gg.
+After the project's checks it holds **27,380 maps, 12,757 series, 559,386 rounds and 273,800
+player rows for 15,452 players**, from the seasons 2021 to 2026. A *map* is one game, a *series*
+is one match between two teams, and a *player row* is one player's scoreboard line for one map.
+It is not a live connection to the game and it does not describe ranked play.
 
 ## How the pieces work together
 
 ```mermaid
 flowchart LR
-    A[Supplied historical CSVs] --> B[Data audit and fixed chronological splits]
-    B --> C[Train models and fit peer references]
-    C --> D[Versioned artifacts, predictions, explanations]
-    B --> E[Validated database import]
-    D --> E
-    E --> F[(PostgreSQL)]
-    F --> G[FastAPI]
-    D --> G
-    G --> H[Next.js dashboard]
-    G --> I[Evidence-based coaching]
-    I --> H
+    A[Kaggle CSV files] --> B[Build: checked tables<br/>and an order of play]
+    B --> C[(PostgreSQL)]
+    B --> D[Train: choose on 2025,<br/>score once on 2026]
+    D --> E[Model version: models,<br/>predictions, explanations]
+    E --> C
+    C --> F[FastAPI]
+    E --> F
+    F --> G[Next.js dashboard]
+    F --> H[Evidence-based coaching]
+    H --> G
 ```
 
-**Data processing.** The audit checks schemas, missing values, observation keys, five-player teams, score progression, outcome consistency, and chronological separation. Original source bytes are preserved and hashed. A source-labeled 14–14 win and an incomplete 5–6 game are retained as observations but excluded from supervised player-outcome training. Unknown economy timing, extremely sparse KAST, and uncertain overtime sides are not silently filled with invented facts.
+**Build.** `scripts/build_vct.py` reads the download and writes eight tables. A map is kept only
+if it passes every check, such as round winners that add up to the final score and a scoreboard
+of ten players. Nothing is repaired or filled in. The dataset has no dates, so the build also
+gives every series a place in an inferred order of play. The result has a revision, a hash of
+its tables, and everything later is tied to it.
 
-**Training.** Pandas/NumPy prepare allowed features; scikit-learn and XGBoost fit statistical models. All observations from the same esports series stay in the same time partition. Encoders, missing-value handling, and peer references are fitted on training data. Versioned artifacts contain models, feature schemas, evaluation results, explanations, predictions, source hashes, and package metadata.
+**Training.** pandas and NumPy prepare the inputs; scikit-learn and XGBoost fit the models. The
+split is by season: 2021–2024 for training, 2025 for validation and 2026 for testing, so a series
+is never divided. The candidates are declared in code before any is trained. A first step
+chooses among them on 2025 without loading a 2026 row and writes a selection record, which is
+committed. A second step refuses to run unless it reproduces that record, and only then scores
+2026, once. The output is a versioned directory with the models, their predictions for every
+round and player row, the explanations and checksums.
 
-**Storage and serving.** SQLAlchemy models and Alembic migrations organize matches, games, teams, players, player-game stats, rounds, model versions, predictions, and coaching reports in PostgreSQL. The importer is transactional and idempotent. FastAPI/Pydantic exposes typed endpoints with filtering, pagination, and version metadata. Historical predictions are materialized, so ordinary page requests do not retrain a model or reread all CSVs. The pre-round analysis endpoint also supports inference from explicitly supplied valid pre-round context.
+**Storage and serving.** SQLAlchemy models and Alembic migrations hold tournaments, series, maps,
+teams, players, player rows, rounds, model versions, predictions and coaching reports in
+PostgreSQL. Each import is one transaction and can be repeated without changing anything.
+FastAPI and Pydantic expose typed endpoints with filters and pagination. Predictions are stored,
+so an ordinary page request does not run a model; only a request for a new round estimate does.
+A value the dataset lacks is returned as `null`, never as zero.
 
-**Dashboard.** Next.js, React, TypeScript, Tailwind, and Recharts provide overview, players, match details, agents, model insights, and coaching pages. The interface shows statistics, trends, component breakdowns, explanation charts, and observed-versus-predicted round timelines. Docker Compose packages the database, API, and frontend. SQLite is supported for local smoke tests; PostgreSQL is the deployment database.
+**Dashboard.** Next.js, React, TypeScript, Tailwind CSS and Recharts provide the overview, the
+match archive and round review, the player explorer and profiles, the agents page, the models
+page and the coach page.
 
-## What each score means
+## What each output means
 
 | Output | How it is produced | What it tells you |
 |---|---|---|
-| Contextual index and percentile | Six standardized components, smoothed training-only peer groups, equal-weight 0–100 formula | A descriptive comparison with historical peers; explicitly heuristic |
-| Postgame win association | Individual end-of-game stats plus agent/map/patch/length context | How the observed statistical performance relates to the team's completed-game outcome |
-| Component peer means | Hierarchical references; research candidates also learn selected component means from context | Whether combat, openings, damage, assists, objectives, or clutches exceeded the expected historical reference |
-| Component peer ranges (research) | Context-only quantile regressors with a separate interval-calibration period | Whether a statistic falls outside the expected historical range; coverage is measured empirically |
-| Pre-round win probability | Information known before that round, such as prior score, map, patch, and valid side | A probability for the upcoming round, not a kill-by-kill contribution |
-| Model explanation | SHAP or explicitly identified model-specific explanation methods | Which inputs moved a model output relative to its reference; not proof of causation |
+| Contextual index and percentile | Six components, each standardized against training-season players in the same context, averaged with equal weights on a 0–100 scale | A description of how a stat line compares with peers. It is a heuristic |
+| Component peer means | Reference means that start from all players and are pulled toward the same agent, then the same agent and map, then the same agent, map and map length | Whether combat, openings, damage, assists, objectives or clutches were above or below what similar players recorded |
+| Win association (player model) | XGBoost on one player's finished scoreboard, with agent, map and map length | How strongly that stat line goes with the team having won. It is not a forecast and not the player's share of the win |
+| Round win probability (round model) | XGBoost on what is known before the round: map, score, side, previous round and both teams' buys | A probability for the round about to be played, not a running estimate within it |
+| Model explanation | SHAP terms for the player model | Which inputs moved the model's output. It is not proof of cause |
 
-The contextual index combines combat efficiency, opening engagements, damage, assists, objective participation, and clutch counts. Small peer groups fall back toward broader groups. Score, percentile, peer count, fallback level, and raw component evidence remain visible. **The win-association probability is never relabeled as an individual impact score.**
+The index combines combat, opening duels, damage, assists, objectives and clutches. Small peer
+groups fall back toward wider ones, and the page shows which group was used. A component the
+scoreboard does not record for a map is named as missing and left out; it is never counted as
+zero. **The win-association probability is never relabelled as an impact score.**
 
-The coach describes strengths, neutral context, and review priorities from actual component values and peer means. It compares up to nine earlier same-agent games from earlier series, labels repeated patterns versus isolated dips or limited history, and permits a no-clear-weakness result. The thresholds are heuristic and require human validation. It attaches source game/player/metric references and gives bounded suggestions such as reviewing opening engagements in a VOD. It works without a paid language-model API. An optional provider can reorder verified evidence items; arbitrary provider prose and invented statistics are not accepted.
+The coach describes strengths and review priorities from the stored component values and peer
+means. It compares a performance with up to nine of the player's earlier maps on the same agent,
+separates a repeated pattern from an isolated dip or a short history, and can report no clear
+weakness. Its thresholds are descriptive rules that no independent reviewer has assessed. Each
+statement links to the map, player, metric and model version behind it. It works without a paid
+language-model API; an optional provider may only reorder the verified evidence.
 
-## Current application versus research candidates
+## What is measured
 
-The application's active artifact is **`v1-1c8c8207cf73`**. Its original historical test results are player ROC-AUC **0.9146** and pre-round ROC-AUC **0.6650**. See the [original evaluation](evaluation.md).
+The [results log](results.md) holds every measurement with its command, commit and machine. For
+the current data it records the dataset build, both models scored on the 2026 season against
+baselines, the API's latency and memory, and the dashboard checked against the real API. The
+[README](../README.md#measured-results) summarizes them.
 
-Subsequent research trained richer individual features, longer boosting runs, ensembles, outcome-free peer regressors, and alternative calibration methods. Those candidates are saved separately from the active application model. Their reported improvements use previously inspected development validation, so their numbers must not be compared directly with the application's original test metrics as if the samples were identical.
+## What is verified, and what is not
 
-The [latest training report](experiments/2026-10-17-peer-interval-results.md) evaluates contextual performance ranges. Earlier [player experiments](experiments/2026-10-16-results.md), [calibration search](experiments/2026-10-16-final-search-results.md), and [component-specific benchmark follow-up](experiments/2026-10-16-peer-followup-results.md) retain their configurations and negative findings. Integrating a research candidate requires matching its features, calibration, and explanation behavior to the serving contract and regenerating versioned database predictions; saving a trained bundle does not silently activate it. The dashboard now has a separate experimental view of saved peer-range comparisons for matching development-sample observations; this does not promote the research predictor or change the active index.
+Automated checks cover the build's rules, the season split, the inputs each model may read,
+the frozen peer references, missing and unseen values, team-swap symmetry of the round model,
+checksums of a model version, database constraints and migrations, every API endpoint, the
+coach's grounding, and the dashboard's pages at desktop and phone size. They run on a small
+artificial dataset, so they need no download; a separate set runs against the real build when it
+is present. The [development guide](development.md#verification) gives the commands.
 
-The classifier search completed **40 additional boosted-model fits** and 28 probability/calibration comparisons. The existing three-member XGBoost ensemble remained the selection winner. A sigmoid calibrator reduced development log loss from **0.306223 to 0.306112** (0.036%); ROC-AUC stayed **0.938737**, and accuracy at the fixed 0.5 cutoff decreased from **84.52% to 84.50%**. This is a very small probability adjustment, not evidence of a breakthrough in individual-performance analysis. The separate component-specific peer benchmark previously reduced expected-statistic error by 0.175%.
+These checks support the behaviour that was implemented. They do not show that every input is
+handled or that the models are the best possible.
 
-The latest continuation completed **72 quantile-regressor fits** to learn performance ranges from agent, map, patch, and match length. On the same reused development segment, calibrated interval score improved **3.75%** and quantile prediction loss improved **2.05%** relative to empirical peer ranges. Five components improved interval score; objectives worsened. Nominal 80% intervals covered about 77.9% of combat and 77.8% of damage observations, while sparse objectives/clutches exceeded 90%. These mixed coverage results are retained, and no independent generalization or guaranteed-coverage claim is made.
+The limits that matter most:
 
-## What is verified, and what remains limited
+- The dataset has no positions, no ability use, no communication and no full kill feed. The
+  project cannot say how much a player caused a win, cannot estimate a rank, and cannot follow
+  win probability within a round.
+- The order of play is inferred, because the dataset has no dates.
+- About a quarter of rounds have no economy data, and the round model is no better than 50% in
+  overtime.
+- One season, 2026, was the test, and it was read once.
+- The coach's rules have not been reviewed by people who coach. The
+  [validation plan](validation-plan.md) describes that review; it has not been run.
+- The saved "expected range" comparisons from earlier research apply to a previous dataset
+  only, so the dashboard reports them as unavailable.
 
-Automated checks cover data integrity, chronological isolation, feature exclusion, frozen peer references, unknown categories, probability arithmetic, round team-swap symmetry, artifact serialization/hashes, database constraints, API responses, coaching grounding, and frontend workflows. Detailed execution records are in [verification](verification.md). Readiness checks distinguish a reachable database from a fully imported model version.
+## Earlier work on a previous dataset
 
-On December 4, the full historical-data Python suite passed **164 tests** and an isolated PostgreSQL database passed **40 contract and migration checks**. The local Docker dashboard served all 13,228 games. All 5,070 saved development interval predictions reloaded exactly, and the verifier recomputed empirical references, calibration, selection, and interval metrics. Earlier classifier explanation reconstruction passed on 512 observations for each of the selected ensemble's three members. The dated [verification record](verification.md#full-historical-import-and-dashboard-reliability--december-4-2026) includes the desktop and mobile browser results.
-
-These checks support the implemented behavior; they do not prove every possible input is correct or that the model is globally optimal. More training can improve a metric without improving every other metric. A new model is not automatically preferable just because it is larger or newer.
-
-The dataset lacks positions, movement, utility timing, communication, event-level kill sequences, reliable current economy, and modern ranked matches. The system cannot substantiate causal player impact, Riot rank/MMR/RR, actual kill-by-kill win probability added, or tactical claims about an unobserved event. Clutch counts lack attempt denominators. Independent later matches and human-reviewed performance benchmarks are needed to assess broader player-analysis quality.
-
-Use the [README](../README.md) for setup, reproducible training, imports, tests, and local startup. This is a functional local application and research pipeline; no public production deployment has been performed.
+The project was first built on a different dataset of 13,228 maps played from July 2020 to
+January 2022. The first three entries of the results log, the [evaluation report](evaluation.md)
+with its JSON files, the reports in [`experiments/`](experiments/), the
+[verification record](verification.md) and the [research guide](research.md)'s experiment
+commands all describe that dataset and the models trained on it. They are kept as written, as
+the record of how the project got here. Their numbers must not be compared with the current
+ones: the data, the split and the models are different.

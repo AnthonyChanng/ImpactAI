@@ -21,7 +21,7 @@ All successful responses use `{data, meta}` with model/coverage metadata; errors
 | GET | `/api/players/{player_id}` | All-time player summary |
 | GET | `/api/players/{player_id}/matches` | Paginated performances, newest first; map/agent filters |
 | GET | `/api/players/{player_id}/impact` | Latest or `?game_id=` contextual breakdown |
-| GET | `/api/players/{player_id}/peer-ranges` | Optional saved experimental comparison; requires `?game_id=`. Unavailable for this dataset build |
+| GET | `/api/players/{player_id}/peer-ranges` | Optional saved experimental comparison; requires `?game_id=`. Answers "unavailable" for the current data, because the saved comparison was made on a previous dataset |
 | GET | `/api/players/{player_id}/trends` | Latest 200 performances in order of play, each with its season and tournament |
 | GET | `/api/agents` | Agent metrics and distributions, optional map filter; computed at most once in 120 seconds |
 | GET | `/api/models` | Active model manifest and schema, including the round request contract |
@@ -38,8 +38,8 @@ error instead of reaching the database driver.
 The dataset has no dates, events or patches. A map carries `season`, `tournament_id`,
 `tournament_name`, `stage`, `round_name`, `map_number`, and its place in the order of play:
 `series_sequence` and `map_sequence`, 1 for the first played. "Newest first", "latest" and
-"earlier" all mean that order. The old filters `event`, `date_from` and `date_to` are refused
-with 422. A `season` is a year from 1 through 9999.
+"earlier" all mean that order. The filters `event`, `date_from` and `date_to`, which an earlier
+version of the API accepted, are refused with 422. A `season` is a year from 1 through 9999.
 
 A value the dataset lacks is `null`, never zero or an average: `acs`, `adr`, `first_kills`,
 `first_deaths` and `hs_percent` on a performance, a round's six economy fields, and the averages

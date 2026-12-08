@@ -2,17 +2,19 @@
 
 [Back to the project](../README.md) · [API reference](api.md) · [Research guide](research.md)
 
-## Rebuild in progress: the VCT 2021–2026 dataset
+## Status
 
-The data, both models, the API and the frontend run on the VCT dataset (stages 2, 4, 3a and 3b
-of the rebuild; see the [results log](results.md)). One part has not moved yet:
+The data, both models, the API and the frontend run on the Kaggle dataset "Valorant Champion
+Tour 2021-2026 Data" (VCT); the measurements are in the [results log](results.md). The project
+was first built on a different, earlier dataset, which this guide calls the previous dataset.
+One part has not been run on the VCT data:
 
-- **The Docker Compose flow has not been run on the VCT data.** `docker compose config --quiet`
-  and `docker compose build` pass, as in CI. A Compose database volume created before the
-  rebuild holds the old dataset, which the migration refuses, and `ml/artifacts/current.json`
-  must name a model version imported into that database before the `api` service can start.
-  Use the native flow below. The `api` service mounts `ml/artifacts` and `data/research`
-  read-only and nothing else; the importer runs on the host.
+- **The Docker Compose flow.** `docker compose config --quiet` and `docker compose build` pass,
+  as in CI. A Compose database volume that still holds the previous dataset is refused by the
+  migration, and `ml/artifacts/current.json` must name a model version imported into the
+  Compose database before the `api` service can start. Use the native flow below. The `api`
+  service mounts `ml/artifacts` and `data/research` read-only and nothing else; the importer
+  runs on the host.
 
 ## Requirements
 
@@ -39,7 +41,8 @@ may be picked up as code.
 
 ## The flow: build, migrate, import, train, import the model, run
 
-Times and sizes measured on one laptop are in the stage 2, 4 and 3a entries of the
+Times and sizes measured on one laptop are summarized in the
+[README](../README.md#import-time-database-size-and-memory) and recorded in the
 [results log](results.md).
 
 ### 0. A database
@@ -54,7 +57,9 @@ export DATABASE_URL=postgresql+psycopg://impactai:change-me@127.0.0.1:55432/impa
 ```
 
 `--shm-size 256m` matters: parallel queries keep hash tables in `/dev/shm`, and Docker's 64 MB
-default ran out under concurrent requests (results log, M2). `DATABASE_URL` can also be set in
+default ran out under concurrent requests (see
+[the player-list fix](results.md#m2-fix-the-slow-get-apiplayers-2026-12-08) in the results
+log). `DATABASE_URL` can also be set in
 `.env`. URL-encode special characters in the password. Remove the container and its data with
 `docker rm -f -v impactai-pg`.
 
@@ -75,7 +80,7 @@ alembic upgrade head
 ```
 
 The migration refuses a database that already holds matches, players or rounds: rows of the
-old dataset cannot be given the new columns.
+previous dataset cannot be given the new columns.
 
 ### 3. Import the observations
 
@@ -136,11 +141,11 @@ One process, one worker. Restart it after activating another version.
 ### SQLite
 
 `DATABASE_URL=sqlite:///./data/impactai-vct.db` works for the same commands and is what the
-test suite uses by default. Give the file a new name: `data/impactai.db` from before the rebuild
-holds the old dataset and cannot be migrated. SQLite is a local convenience: its connection pool
-serializes database sessions, so use one API process and do not import while serving. In stage
-3a the full VCT import was run on PostgreSQL only; on SQLite the suite imports the small
-artificial build.
+test suite uses by default. Give the file a new name: a `data/impactai.db` that holds the
+previous dataset cannot be migrated. SQLite is a local convenience: its connection pool
+serializes database sessions, so use one API process and do not import while serving. The full
+VCT import has been run on PostgreSQL only; on SQLite the suite imports the small artificial
+build.
 
 ### Settings
 

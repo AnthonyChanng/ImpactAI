@@ -1,5 +1,9 @@
 # Implementation record
 
+**This is the original implementation record, written for the project's previous dataset and
+kept as written; the [project overview](project-overview.md) describes the system as it is
+now.**
+
 1. Audit authoritative cleaned CSVs; preserve inputs and series splits; build import validation.
 2. Train reproducible round and retrospective player models, train-only peer references, explanations.
 3. Migrate/import relational storage, expose paginated typed APIs and materialized predictions.

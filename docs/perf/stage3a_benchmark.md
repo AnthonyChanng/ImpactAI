@@ -1,8 +1,11 @@
-# Stage 3a benchmark: every endpoint, three runs
+# API benchmark on the VCT 2021–2026 data: every endpoint, three runs
 
 Native uvicorn (one worker) at commit `4e38a5b`, PostgreSQL 17.11, build `f79f87ff5c34`, model
-`v1-4755c6c4a49d`. 20 warmup and 500 timed requests per endpoint and concurrency. Setup and
-limits: the "Rebuild stage 3a" entry of [results.md](../results.md).
+`v1-4755c6c4a49d`. 20 warmup and 500 timed requests per endpoint and concurrency. Each value is
+the median of three runs, with the fastest and slowest run in parentheses. Setup and limits are
+in the [results log](../results.md#rebuild-stage-3a-the-api-on-the-vct-build-and-the-new-model-measured-again-2026-12-08).
+The Stage column holds the label these runs were given when they were compared; "stage 3a" is
+the name of that results-log entry.
 
 | Endpoint | Concurrency | Stage | Runs | p50 ms | p95 ms | p99 ms | req/s | errors |
 |---|---:|---|---:|---:|---:|---:|---:|---:|

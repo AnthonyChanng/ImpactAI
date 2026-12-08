@@ -1,176 +1,226 @@
 # Methodology and boundaries
 
-## Population and source integrity
+[Back to the project](../README.md) · [Results log](results.md) · [Data audit](data-audit-vct.md)
 
-The supplied cleaned CSVs describe professional VALORANT esports from **2020-07-31 through
-2022-01-08**: 13,228 map-games, 6,404 series, 7,211 distinct player IDs, 132,280 player-game
-observations, and 273,163 rounds. They do not represent modern ranked matchmaking. Dates are
-source timestamps without a verified timezone; their original ordering is preserved.
+This page says how the data is prepared, how the two models and the contextual index are
+defined, how they are evaluated, and what none of them can tell you. The measured numbers are in
+the [results log](results.md).
 
-`python -m ml.preprocessing.audit` validates required schemas, numeric types, missingness,
-distributions, keys, complete five-person teams, source team outcomes, score increments,
-game/round totals, regulation sides, cross-file context, and grouped chronology. It preserves
-source bytes and records SHA-256 hashes. The source `build_impactai.py` needs four unavailable
-raw CSVs and an original `/mnt/data` path. It is retained for provenance and never executed by
-the clean-data pipeline. Rebuilding the original raw-to-clean filtering requires those raw inputs.
+Words used here: a **map** is one game. A **series** is one match between two teams, made of one
+or more maps. A **season** is one year of the VALORANT Champions Tour (VCT). A **player row** is
+one player's finished scoreboard line for one map.
 
-Discovered issues beyond the supplied quality report:
+## Data and its checks
 
-- Game **52669** is **14–14**, but the source assigns team 2 as winner through an `else` branch.
-- Game **20210** is **5–6**, an incomplete final outcome.
-- Their 20 player rows remain stored, with `team_won=null` and `outcome_reliable=false` in the
-  normalized API; the exact original labels remain in raw JSON. These rows are excluded from
-  supervised player outcome fitting/evaluation. Their consistent round histories remain eligible.
-- Patch labels sometimes include descriptive text (up to 80 characters). They are preserved as
-  supplied categorical labels, not truncated or silently normalized.
-- Patch is missing in 6,540 player records; KAST in 129,250; headshot percentage in seven.
-  Unknown categories remain explicit; numerical imputation fits only training rows. KAST and Econ
-  are excluded. Headshot values are fractions, not whole percentages.
-- 4,982 rounds have unknown sides, corresponding to overtime. No sides are invented.
-- The raw source-team-1 round win rate is 58.13%, so order is not an exchangeable team label.
-- Winner-to-abbreviation mappings can be checked for internal consistency, but cannot be
-  independently rederived from original round-winner strings without the absent raw sources.
+The data is the Kaggle dataset "Valorant Champion Tour 2021-2026 Data", which was collected from
+VLR.gg. It describes professional matches, not ranked play. The [data audit](data-audit-vct.md)
+describes its files.
 
-## Partition and evaluation protocol
+`python -I -m scripts.build_vct` turns the download into eight tables. A map is kept only if it
+passes every check, and nothing is repaired or filled in. The checks include: the map has a
+name and is not a showmatch; its round-by-round winners add up to its final score; its rounds
+agree about which team attacked; and its scoreboard has ten players, five a side. 27,380 of
+28,166 maps pass (97.21%), in 12,757 series, with 273,800 player rows and 559,386 rounds. The
+results log counts the 786 excluded maps by the check each failed.
 
-| Supplied split | Series | Games | Source dates |
-|---|---:|---:|---|
-| Train | 4,482 | 9,118 | 2020-07-31 to 2021-07-20 15:00:00 |
-| Validation | 961 | 2,191 | 2021-07-20 15:00:19 to 2021-10-12 |
-| Test | 961 | 1,919 | 2021-10-13 to 2022-01-08 |
+The build is deterministic. Its *revision* is a hash of its tables, and every model version and
+database import is tied to one revision.
 
-No row shuffling changes partition membership. All rows in a series stay together. Within
-validation, chronological series 1–480 select minimum log loss; the other 481 fit a scalar
-temperature in [0.5, 3] on logits. Temperature uses no intercept, preserving round symmetry.
-Models, hyperparameters, and calibration are frozen before test evaluation. Every predeclared
-candidate is evaluated on test for reporting, with no reselection. Confidence intervals resample
-series 300 times (seed 42). Repeated player identities across periods are expected; no identity
-feature is used. This is temporal generalization, not a new-player holdout.
+What the dataset does not have, and what the project does about it:
 
-The separate first-kill-only ablation in `scripts/research_report.py` uses validation only and
-does not modify the selected model or repeat test evaluation. Error inspection reads already
-saved predictions. For future development, reserve a new chronological holdout before tuning
-against the findings of this test period.
+- **No dates and no game patch.** The build gives every series a place in an inferred *order of
+  play*, from tournament, stage and bracket-round names, with VLR.gg's match number as the
+  tie-break. It is an order, not a clock: it cannot say how many days passed between two
+  series. It was checked against 2021 only, where a previous dataset has dates, and the rules
+  were written while looking at those dates. Within one league phase of 2024 to 2026, the order
+  of two series from different regions is not reliable.
+- **Economy for about a quarter of rounds.** 429,993 of 559,386 rounds (76.87%) record what each
+  team bought and kept. For the others the values are missing. They are stored and served as
+  missing, never as zero.
+- **Some scoreboard columns for some maps.** Older scoreboards lack damage, first kills, first
+  deaths, headshot share, or the clutch and plant counts. Of the 245,260 training player rows,
+  56,482 lack at least one input of the player model, nearly all of them the clutch and
+  objective counts. A missing value stays missing everywhere: in the database, in the models'
+  inputs and on the page.
+- **No full kill feed.** Nothing is estimated inside a round.
 
-## Pre-round probability
+## Splits and the evaluation protocol
 
-Explicit allowed inputs: map, patch, round number, pre-round team scores, score differential,
-previous round's observed outcome (grouped shift within the same GameID), phase, and reconstructed
-regulation side. The cumulative pre-scores are prior rounds won; no duplicate prior-win fields
-are added. Round one has a neutral 0.5 previous outcome sentinel. Unknown overtime sides remain
-`unknown`. Patch/map one-hot encoding handles unseen categories without using test-fitted means.
+The split is by season, so every map of a series is in the same part.
 
-The cleaning script's pre-scores are independently recomputed from earlier outcomes during audit.
-All current-round post-scores, win type, target, team IDs, and `ObservedTimingUnknown` economy
-fields are excluded from feature construction. A test mutates outcome/economy columns and verifies
-that the same round's features do not change.
+| Part | Seasons | Series | Maps | Rounds | Player rows |
+|---|---|---:|---:|---:|---:|
+| Training | 2021–2024 | 11,637 | 24,526 | 498,905 | 245,260 |
+| Validation | 2025 | 498 | 1,267 | 26,784 | 12,670 |
+| Test | 2026 | 622 | 1,587 | 33,697 | 15,870 |
 
-M3 checked the buy-type field's timing on training rows only. Both teams are `eco` in every pistol
-round. The buy-type difference predicts the previous round's winner (AUC 0.774) better than the
-current one (0.681), and barely predicts the next one (0.490). So it describes the round's own buy
-phase, not its outcome. Only the M3 buy-type baseline uses it. The active model still does not;
-adding it needs a new experiment and a fresh holdout. See
-[results](results.md#m3-honest-model-evaluation-with-real-baselines-2026-12-08).
+The protocol has two steps, and the second cannot start until the first is committed.
 
-Training duplicates each round with reversed team scores, sides, previous outcome, and target.
-Inference computes `p_sym(x) = (p(x) + 1 - p(swap(x))) / 2`, then applies temperature calibration.
-Thus team-order changes produce complementary predictions within floating-point tolerance. The
-constant prior after balancing is 0.5. Logistic regression and two XGBoost depths are compared.
-Score differential is redundant with pre-scores in the linear model; regularization stabilizes
-coefficients, which are not interpreted causally. XGBoost uses a deterministic histogram method.
+1. **Development.** `python -I -m ml.train --development` loads no 2026 row. It trains every
+   candidate declared in [`ml/candidates.py`](../ml/candidates.py): 19 for the round model and
+   21 for the player model. The first 249 validation series, in order of play, choose one
+   candidate per model by lowest log loss. The other 249 fit one *temperature* per model: a
+   single number in the range 0.5 to 3 that divides the model's log-odds, which softens or
+   sharpens every probability without changing their order. The step writes its choice and
+   every candidate's validation score to [`ml/selection.json`](../ml/selection.json), the
+   *selection record*, which is committed.
+2. **The test run.** `python -I -m ml.train` repeats the selection, still without a 2026 row,
+   and stops if it differs from the committed record. Only then does it load 2026, score it once
+   and write the model version. The served model is the scored model; nothing is refitted on
+   more seasons afterwards.
 
-This estimates **pre-round win probability**, never event-level WPA. It does not observe team
-strength, current lineup quality, verified economy, or tactical state. Calibration and map/side/
-patch slices are reported, including unknown sides. See [measured evaluation](evaluation.md).
+Each candidate has a *training scope*: all of 2021–2024, or only 2023–2024, the two seasons
+closest to the validation season. The scope is chosen on validation like everything else.
 
-## Player association model
+Every declared candidate is also scored on the test season, uncalibrated, for reporting. None is
+reselected. `python -I -m ml.evaluate` then compares the chosen models with baselines on the
+same test rows. Its intervals come from 1,000 resamples of whole series, with every predictor
+scored on the same resamples, because rounds and players of one series are not independent. The
+seed is 42 throughout.
 
-Each row contains one player's end-of-game statistics. Primary numerical inputs are KPR, DPR,
-APR, ADR, first kills/round, first deaths/round, clutch count/round, plants+defuses/round, and HS
-fraction. Context is agent, map, patch, and a postgame length band (≤18, 19–24, >24 rounds).
-No player/team IDs, team-side labels, outcome-derived winner fields, KAST, Econ, plus-minus, or
-simultaneously duplicated ACS/KD are primary inputs. Multi-kill rates are computed in the feature
-dataset but omitted from the primary model to reduce overlap with kills and damage.
+A model version's name, such as `v1-4755c6c4a49d`, is a hash of the build revision, the training
+code, the locked package versions and the selection record. Changing any of them gives a new
+version.
 
-Baselines include prior, K/D, ACS, ADR, and ACS+context. Ablations remove openings, then remove
-opening/objective/clutch/HS/length features. Other-nine-player controls use leave-self-out
-teammate averages and opponent averages of KPR, DPR, ADR. Controls-only and controls+player
-models diagnose incremental association conditional on the surrounding scoreboard. They are
-never eligible for primary selection because the completed scoreboard nearly reconstructs the
-outcome. Even the individual model is retrospective and must not be presented as a prediction
-made before the game or as the player's share of team victory.
+Two limits of the protocol are stated in the results log and repeated here. The candidate list
+was written before the first training run but committed after development runs had begun, so
+history proves only the commit order from `1e7ea9b` on. And the validation season chose the
+candidates, the scopes and the temperatures, so validation scores are optimistic; the test
+scores are the ones to quote.
 
-## Contextual index (explicitly heuristic)
+## Round model: win probability before the round
 
-Six components per player-game:
+The round model estimates the probability that a team wins the next round.
 
-| Component | Observable quantity |
+**Inputs.** The map; the round number; both teams' scores before the round and their difference;
+the side the team plays; the phase (rounds 1–12, rounds 13–24, or overtime); and the result of
+the previous round, with a neutral 0.5 in round one. The *economy* inputs are both teams'
+loadout value (what their equipment for the round is worth) and remaining credits (what they
+kept), the two differences, and the difference in *buy class*. A team's buy class is eco below
+5,000 credits of loadout value, semi-eco from 5,000, semi-buy from 10,000 and full-buy from
+20,000.
+
+**Why economy is allowed.** These are buy-phase values, fixed before the round is played. The
+[data audit](data-audit-vct.md#4-economy-timing) shows this on training seasons only: in round
+one, loadout value plus remaining credits comes to about the same amount for every team, the
+starting money, so money earned during the round is not in the numbers.
+
+**Excluded.** The round's winner, how it was won and the score after it. A test changes a
+round's result, its win method and the economy of later rounds, and checks that the round's
+inputs do not move.
+
+**Missing economy.** The candidates treat it in three ways: no economy input at all; one model
+for every round, with economy marked missing where the data has none; or two models, one trained
+on rounds with economy and a second, without economy inputs, for the rest. The third way was
+chosen on validation. The chosen round model is XGBoost (gradient-boosted trees) of depth 5
+trained on 2021–2024, with a fallback of the same kind for rounds without economy.
+
+**Team order.** Which team the data calls "team 1" must not matter. Every training round is
+shown from both teams' sides, and a prediction is the average of the model's answer and one
+minus its answer for the swapped round, before the temperature is applied. Swapping the teams
+therefore gives the complementary probability, to within floating-point error.
+
+**Baselines.** A constant 50%; a one-input logistic regression on the buy-class difference; and
+a logistic regression with the round model's inputs, scope and treatment of missing economy.
+
+**What it is not.** It is a probability before the round, not a running estimate within it. It
+does not see team strength, the players on the server or tactics. In overtime it does no better
+than 50%.
+
+## Player model: how a stat line goes with winning
+
+The player model reads one player row and estimates how strongly that stat line goes with the
+player's team having won the map.
+
+**Inputs.** Per-round rates of kills, deaths, assists, first kills and first deaths; average
+damage per round; headshot share; clutches won per round; plants plus defuses per round; and
+the agent, the map and a length band (18 rounds or fewer, 19 to 24, more than 24).
+
+**Excluded.** The player's identity, the side, and five columns the scoreboard also carries:
+KAST, the economy rating, the two plus-minus columns and VLR.gg's rating.
+
+**Candidates.** K/D alone, average combat score alone, damage alone, average combat score with
+the agent, map and length band, logistic regressions on the full input set and on two smaller
+ones, and XGBoost on the full set. The chosen model is XGBoost trained on 2023–2024. Two further
+candidates also see the other nine players' scoreboards. Those nearly determine who won, so they
+are reported as a diagnostic and can never be chosen.
+
+**Missing and unseen values.** XGBoost is given a missing input as missing. Each prediction
+names the inputs it lacked and any agent or map the model never saw in training; an unseen agent
+or map contributes nothing to the estimate.
+
+**What it is not.** It looks at the finished map, so it is an association with having won. It is
+not a forecast, and it is not the player's share of the win. The dashboard never labels this
+probability as an impact score.
+
+## Contextual index (a heuristic)
+
+The index compares one player row with training-season rows in a similar context. It has six
+components:
+
+| Component | What is measured |
 |---|---|
-| Combat | (Kills − Deaths) / rounds |
-| Openings | (FirstKills − FirstDeaths) / rounds |
-| Damage | ADR |
-| Assists | Assists / rounds |
-| Objectives | (Plants + Defuses) / rounds |
-| Clutches | (1v1 + 1v2 + 1v3 + 1v4 + 1v5 counts) / rounds |
+| Combat | (Kills − deaths) per round |
+| Openings | (First kills − first deaths) per round |
+| Damage | Average damage per round |
+| Assists | Assists per round |
+| Objectives | (Plants + defuses) per round |
+| Clutches | Clutches won (1v1 to 1v5) per round |
 
-References fit **training rows only**, including valid statistics from the incomplete training
-game, without using its unreliable winner label. Start from global first and second moments,
-then smooth through agent → agent/map → agent/map/patch → agent/map/patch/length band. Each level
-uses weight `n / (n + 50)` for its local moments and the remaining weight for the parent. Variance
-is reconstructed from second moments and floored at 10% of global variance. Standardized values
-are clipped to [−3, 3]. The score is `clip(50 + 15 × mean(six component z-scores), 0, 100)`.
+**Reference groups.** Means and variances are fitted on the training seasons only. They start
+from all training rows and are then pulled toward narrower groups in turn: the same agent; the
+same agent and map; the same agent, map and length band. A group with `n` rows that have the
+component gets weight `n / (n + 50)` and the wider group keeps the rest, so a small group cannot
+move the reference far. Variance is floored at 10% of the overall variance.
 
-Equal weights are a transparent design choice, **not learned or validated causal weights**.
-Empirical score percentiles use training scores from agent/map peers with at least 50 examples,
-otherwise agent, otherwise the global reference. Midranks handle ties. Peer count, fallback level,
-exact context count, raw component values, smoothed means, and z-scores are returned. Training
-percentiles are descriptive in-sample references. Test scores never update reference distributions.
-An average of game scores on a profile is a descriptive mean, not a percentile of player ability.
+**Score.** Each component becomes a standardized value, clipped to the range −3 to 3. The score
+is `50 + 15 × the mean of those values`, clipped to 0–100. A component the row lacks is left out
+of the mean and named in the result; nothing is filled in for it.
 
-Damage and combat correlate; leave-one-component-out sensitivity is reported. Objective and clutch
-counts lack opportunity denominators and can reflect role or assignment. Assists do not establish
-utility quality. A low component is a review prompt, not proof of a mistake. This index is not MMR,
-RR, Riot rank, causal attribution, or a validated universal skill score.
+**Percentile.** A score is ranked among training scores on the same agent and map when at least
+50 exist, otherwise among those on the same agent, otherwise among all. The result says which of
+the three was used. Ties share a rank.
+
+**What it is not.** The equal weights are a design choice, not learned and not validated.
+Clutch and objective counts have no count of opportunities and can reflect a role. A score made
+from fewer than six components is ranked among scores made from all six. A low component is a
+prompt to review a map, not proof of a mistake. The index is not a rank, a rating or a measure
+of how much a player caused a result.
 
 ## Explanations and coaching
 
-For selected tree models, TreeSHAP uses tree-path-dependent references and explains uncalibrated
-log-odds. Local records store the baseline, eight largest terms, remaining-term sum, and total.
-Applying the stored temperature to total logits reproduces the displayed association probability.
-Global SHAP uses a deterministic 2,000-row test sample for the research tree; selected-model
-global importance uses held-out rows. Linear fallback reports explicit standardized linear terms,
-not mislabeled SHAP. Contributions explain model behavior, not causal effects.
+**Explanations.** For a tree model, each player estimate is explained with TreeSHAP, which
+splits the model's output, in log-odds before calibration, among its inputs. A record stores the
+starting value, the eight largest terms and the sum of the rest, so the terms add up to the
+estimate. The effect of an input the row lacks is reported under a name that says it was
+missing, never under the input's own name. These terms describe what the model did. They are
+not causes.
 
-Coaching retrieves a stored performance and up to nine same-agent games from strictly earlier
-series. Templates render measured values and peer means with game/player/metric/version references.
-A component at or below −0.5 standardized units is a review candidate. A repeated pattern requires
-at least four prior games and at least 60% crossing that threshold; other candidates are labeled
-isolated or limited-history. The report can also find no clear weakness. These thresholds are
-heuristics awaiting human validation. Recommendations ask for VOD review without asserting unseen
-actions. Cached reports refresh when their evidence signature or coaching revision changes.
+**Coaching.** The coach reads one stored performance and up to nine of the player's maps on the
+same agent from strictly earlier series. A component at or below −0.5 standardized units is a
+candidate for review. It is called a repeated pattern only with at least four earlier maps of
+which at least 60% cross the same threshold; otherwise it is labelled isolated or limited
+history, and a report can find no clear weakness. A component the performance lacks is not
+assessed. Every statement carries the player, map, metric and model version it came from. The
+thresholds are descriptive rules that no independent reviewer has assessed; the
+[validation plan](validation-plan.md) describes that review.
 
-An optional server-configured chat-completions-compatible provider may reorder evidence IDs for
-presentation. Its free-form prose and invented numbers are never accepted. Invalid, duplicate,
-missing, or unknown IDs trigger the deterministic fallback. This intentionally constrained MVP
-does not offer unrestricted LLM narration. No paid provider was required for verification.
+An optional language-model provider, configured on the server, may only reorder the verified
+evidence items. Its free text and any number it invents are discarded, and a malformed answer
+falls back to the fixed order. Nothing requires a paid provider.
 
-## Artifact and operational boundaries
+## Artifacts and operations
 
-Training writes versioned feature datasets, metrics, calibration figures, native XGBoost JSON,
-materialized predictions, a Joblib bundle, and checksummed manifests. Source hashes plus ML code
-identify a version; package versions are recorded. Joblib is executable serialization: load only
-locally trained, trusted artifacts. Hashes detect corruption, not a maliciously rewritten manifest.
+Training writes a version directory with the models, their inputs' schema, the metrics, the
+predictions for every round and player row, and a manifest of checksums. The models are stored
+with Joblib, which can run code when loaded, so only locally trained files are ever loaded; the
+checksums detect corruption, not a deliberate rewrite. No API accepts an uploaded model.
 
-PostgreSQL stores normalized observations and separately versioned predictions. The importer is
-transactional and idempotent; completed matching versions are verified by hashes and row counts.
-To ingest changed source bytes under overlapping IDs, use a new database or an explicitly designed
-source revision migration; the importer does not silently overwrite observations. Restart API
-processes after changing the active artifact version. Overview caching lasts at most 120 seconds.
+PostgreSQL stores the observations and, separately, each model version's predictions. An import
+is one transaction and can be repeated without changing anything. A database holds one build,
+and a model version is refused unless it was trained on that build. The API reads which version
+to serve when it starts.
 
-This is a local-first portfolio application with a deployable container configuration. Internet
-deployment should add infrastructure-managed authentication, rate limiting, TLS, backups, and
-observability according to the target environment. No Riot client access or scraping is present.
-
-Implementation references: [Next.js installation](https://nextjs.org/docs/app/getting-started/installation),
-[scikit-learn calibration](https://scikit-learn.org/stable/modules/calibration.html), and
-[XGBoost model serialization](https://xgboost.readthedocs.io/en/stable/tutorials/saving_model.html).
+The application runs locally. Before exposing it to the internet it would need authentication,
+rate limiting, TLS and backups. It does not scrape any site and does not connect to a Riot
+account.

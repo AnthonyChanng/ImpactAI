@@ -1,5 +1,10 @@
 # Implementation and verification record
 
+**This is a dated record of checks run from October 15 to December 5, 2026 on the project's
+previous dataset, kept as written, so commands, modes and files it names may no longer exist;
+the checks for the current code are in the [development guide](development.md#verification) and
+the [results log](results.md).**
+
 Executed locally on October 15, 2026, using the supplied archive. This is a local repository build,
 not a published website. Original CSVs, feature datasets, trained artifacts, caches, and databases
 are ignored by Git. Git was initialized; no remote was created or pushed.

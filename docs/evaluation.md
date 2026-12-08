@@ -1,5 +1,9 @@
 # Measured evaluation
 
+**This report is a record of the project's previous dataset and of the model trained on it
+(`v1-1c8c8207cf73`), kept as written; the current models' results are in the
+[results log](results.md).**
+
 Frozen artifact version: `v1-1c8c8207cf73`. Seed: 42. No modern ranked claims.
 
 M3 (December 8, 2026) added stronger baselines and paired series-bootstrap intervals; see

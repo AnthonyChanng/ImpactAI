@@ -1,33 +1,67 @@
 # Training and research guide
 
-[Back to the project](../README.md) · [Methodology](methodology.md) · [Measured results](evaluation.md)
+[Back to the project](../README.md) · [Methodology](methodology.md) · [Results log](results.md)
 
 ## Training and evaluation
 
+Training reads the tables in `data/normalized/`, which `scripts.build_vct` writes from the
+Kaggle download (see the [development guide](development.md)). It has two steps.
+
 ```bash
-python -m ml.preprocessing.audit
-python -m ml.train
-python -m scripts.research_report
+python -I -m ml.train --development   # loads no 2026 row; writes the selection record
+python -I -m ml.train                 # checks the record, then scores 2026 once
+python -I -m ml.evaluate --version v1-4755c6c4a49d
 ```
 
-The authoritative supplied MatchID splits are preserved. The first half of validation series
-selects models; the second half calibrates them. Test predictions are computed after that freeze.
-`scripts.research_report` reads frozen predictions for error analysis and fits a **validation-only**
-first-kill ablation; it does not retune or replace the final models. Completed identical training
-versions are reused. ML code changes produce a new version; test-derived tuning should use a new
-future holdout rather than repeatedly treating this test set as unseen.
+The development step trains every candidate declared in `ml/candidates.py` on the training
+seasons (2021–2024). The first half of the 2025 series, in order of play, chooses one candidate
+per model; the second half fits its calibration. The step writes what it chose, and every
+candidate's validation score, to `ml/selection.json`. That file is the *selection record*, and
+it is committed before the second step is run.
 
-Generated files:
+The second step repeats the selection and stops if it differs from the committed record. Only
+then does it load the 2026 season, score it once and write the model version. If the version
+directory already exists, the step only verifies its checksums and loads nothing from 2026.
+`ml.evaluate` compares the chosen models with baselines on the 2026 season, with intervals from
+1,000 resamples of whole series, and stops if it cannot reproduce the test score stored in the
+version.
+
+A version's name is a hash of the build's revision, the training code, `requirements.lock` and
+the selection record. A new development run writes a new record, with its own time and commit,
+and so leads to a new version. To check that a selection can be reproduced without changing the
+committed record, write the new one elsewhere with `--selection /some/other/path.json`.
+
+Do not tune anything against the 2026 results. A change that is chosen by looking at them needs
+a new season to test on.
+
+Files written:
 
 ```text
-ml/data/<version>/round.parquet, player.parquet
+data/normalized/*.csv, quality_report.json           the build; ignored by Git
+ml/selection.json                                    the selection record; committed
+ml/data/<version>/round.parquet, player.parquet      the models' input tables
+ml/artifacts/<version>/bundle.joblib, manifest.json
 ml/artifacts/<version>/feature-schema.json, audit.json, metrics.json
-ml/artifacts/<version>/bundle.joblib, manifest.json, *.json (native tree models)
 ml/artifacts/<version>/player-predictions.jsonl, round-predictions.parquet
 ml/artifacts/<version>/calibration.png, feature-importance.png
-ml/artifacts/current.json
-docs/data-audit.json, evaluation.json, evaluation.md, research-diagnostics.json
+ml/artifacts/current.json                            written when a version is activated
+docs/vct-model-evaluation.json, docs/figures/vct-round-calibration.png
 ```
+
+Do not load Joblib files from anyone else. Joblib can run code when a file is loaded. The
+manifest's hashes detect corruption; they are not signatures. No API accepts an uploaded model.
+The dataset and everything made from it stay out of Git.
+
+## Research experiments on the previous dataset
+
+**The rest of this page is a record. It describes experiments run in October 2026 on the
+project's previous dataset (13,228 maps, July 2020 to January 2022), and it is kept as written.**
+The scripts it names were not moved to the current data, so its commands do not reproduce
+anything on the VCT build, and "the active model" and "the original test partition" in it mean
+the model and split of that time. The same holds for the reports in
+[`experiments/`](experiments/), for [`evaluation.md`](evaluation.md) and for the JSON files
+beside it: `evaluation.json`, `baseline-evaluation.json`, `research-diagnostics.json` and
+`data-audit.json`. Current results are in the [results log](results.md).
 
 For the separate, bounded improvement experiment (42 configurations across two chronological
 training folds), run:
@@ -98,7 +132,3 @@ ranges and measured development coverage. Missing or invalid files leave ranges 
 blocking ordinary analysis. Restart the API after changing research files. No research Joblib bundle
 is loaded, no new research predictions are made, and the active score/model is not replaced.
 Empirical coverage is not a guarantee for new matches or a validated causal-impact score.
-
-Do not load externally supplied Joblib files. They are executable serialization. Manifest hashes
-detect corruption; they are not cryptographic signatures. No API accepts uploaded model artifacts.
-Keep data and generated models ignored until distribution rights are established.

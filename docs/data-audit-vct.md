@@ -2,8 +2,13 @@
 
 [Back to the project](../README.md) · [Development guide](development.md)
 
-This is stage 1 of rebuilding ImpactAI on a newer dataset: an audit of the data and a plan for
-mapping it onto the app. No import code, database schema, model or app code has changed.
+**This audit was written before ImpactAI was rebuilt on this dataset, and it is kept as
+written.** In it, "the current dataset" and "today" mean the previous dataset of 13,228 games,
+and the plans and open decisions describe work that has since been done; the
+[results log](results.md) records what was built. The findings about the VCT files still hold.
+
+It is an audit of the data and a plan for mapping it onto the app. When it was written, no
+import code, database schema, model or app code had changed.
 
 | | |
 |---|---|

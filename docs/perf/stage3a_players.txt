@@ -1,0 +1,90 @@
+GET /api/players query plans
+Generated: 2026-12-08T10:30:30+00:00
+Command: python -m scripts.explain_players --compare-live --output docs/perf/stage3a_players.txt
+Git SHA: 19692e62a880fb7d8f9a97991f54fd7de8a54d8a
+Database: PostgreSQL 17.11 (Debian 17.11-1.pgdg13+2) at postgresql+psycopg://impactai:***@127.0.0.1:55432/impactai_vct
+Model version: v1-4755c6c4a49d
+Request: {"agent": null, "map_name": null, "page": 1, "page_size": 20, "q": null, "season": null}
+
+== count query ==
+SELECT count(*) AS count_1 
+FROM player_summaries 
+WHERE player_summaries.version = 'v1-4755c6c4a49d'
+
+Aggregate  (cost=422.78..422.79 rows=1 width=8) (actual time=4.301..4.303 rows=1 loops=1)
+  Buffers: shared hit=191
+  ->  Seq Scan on player_summaries  (cost=0.00..384.15 rows=15452 width=0) (actual time=0.016..2.964 rows=15452 loops=1)
+        Filter: ((version)::text = 'v1-4755c6c4a49d'::text)
+        Buffers: shared hit=191
+Planning Time: 0.042 ms
+Execution Time: 4.375 ms
+
+== page query ==
+SELECT players.id, players.name, player_summaries.games, player_summaries.acs, player_summaries.adr, player_summaries.kills, player_summaries.deaths, player_summaries.score 
+FROM player_summaries JOIN players ON players.id = player_summaries.player_id 
+WHERE player_summaries.version = 'v1-4755c6c4a49d' ORDER BY player_summaries.rank 
+ LIMIT 20 OFFSET 0
+
+Limit  (cost=0.57..8.64 rows=20 width=59) (actual time=0.035..0.057 rows=20 loops=1)
+  Buffers: shared hit=63
+  ->  Nested Loop  (cost=0.57..6232.25 rows=15452 width=59) (actual time=0.034..0.055 rows=20 loops=1)
+        Buffers: shared hit=63
+        ->  Index Scan using ix_player_summaries_rank on player_summaries  (cost=0.29..1030.07 rows=15452 width=52) (actual time=0.019..0.021 rows=20 loops=1)
+              Index Cond: ((version)::text = 'v1-4755c6c4a49d'::text)
+              Buffers: shared hit=3
+        ->  Index Scan using players_pkey on players  (cost=0.29..0.34 rows=1 width=11) (actual time=0.001..0.001 rows=1 loops=20)
+              Index Cond: (id = player_summaries.player_id)
+              Buffers: shared hit=60
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.091 ms
+Execution Time: 0.070 ms
+
+== served listing vs live aggregation (all players, listing order) ==
+Rows: served 15452, live 15452; totals: served 15452, live 15452
+Same player order: True
+Largest absolute difference: games 0, acs 0, adr 0, kills 0, deaths 0, score 7.82e-14
+NULL in both served and live: acs 6, adr 11
+NULL on one side only: 0
+
+== season 2021: served listing vs live aggregation ==
+Rows: served 11051, live 11051; totals: served 11051, live 11051
+Same player order: True
+Largest absolute difference: games 0, acs 0, adr 0, kills 0, deaths 0, score 4.97e-14
+NULL in both served and live: acs 5, adr 5
+NULL on one side only: 0
+
+== season 2022: served listing vs live aggregation ==
+Rows: served 7517, live 7517; totals: served 7517, live 7517
+Same player order: True
+Largest absolute difference: games 0, acs 0, adr 0, kills 0, deaths 0, score 5.68e-14
+NULL in both served and live: none
+NULL on one side only: 0
+
+== season 2023: served listing vs live aggregation ==
+Rows: served 284, live 284; totals: served 284, live 284
+Same player order: True
+Largest absolute difference: games 0, acs 0, adr 0, kills 0, deaths 0, score 3.55e-14
+NULL in both served and live: adr 4
+NULL on one side only: 0
+
+== season 2024: served listing vs live aggregation ==
+Rows: served 260, live 260; totals: served 260, live 260
+Same player order: True
+Largest absolute difference: games 0, acs 0, adr 0, kills 0, deaths 0, score 2.84e-14
+NULL in both served and live: adr 10
+NULL on one side only: 0
+
+== season 2025: served listing vs live aggregation ==
+Rows: served 313, live 313; totals: served 313, live 313
+Same player order: True
+Largest absolute difference: games 0, acs 0, adr 0, kills 0, deaths 0, score 4.26e-14
+NULL in both served and live: adr 6
+NULL on one side only: 0
+
+== season 2026: served listing vs live aggregation ==
+Rows: served 385, live 385; totals: served 385, live 385
+Same player order: True
+Largest absolute difference: games 0, acs 0, adr 0, kills 0, deaths 0, score 3.55e-14
+NULL in both served and live: acs 1, adr 1
+NULL on one side only: 0

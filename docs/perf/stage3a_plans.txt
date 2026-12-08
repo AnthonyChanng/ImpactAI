@@ -1,0 +1,339 @@
+Query plans behind GET /api/agents, GET /ready and GET /api/overview on the VCT build
+Database: PostgreSQL 17.11 (throwaway postgres:17 container), build f79f87ff5c34, model v1-4755c6c4a49d
+Each file was run twice with psql; the second (warm) pass is kept.
+
+#### GET /api/agents (before the 120 s cache; the statement is unchanged)
+Sort  (cost=44526.89..44526.96 rows=28 width=141) (actual time=244.938..248.221 rows=29 loops=1)
+  Sort Key: (count(*)) DESC
+  Sort Method: quicksort  Memory: 29kB
+  Buffers: shared hit=830713
+  ->  Finalize GroupAggregate  (cost=44516.60..44526.22 rows=28 width=141) (actual time=244.865..248.192 rows=29 loops=1)
+        Group Key: game_players.agent
+        Buffers: shared hit=830710
+        ->  Gather Merge  (cost=44516.60..44523.14 rows=56 width=237) (actual time=244.856..248.153 rows=86 loops=1)
+              Workers Planned: 2
+              Workers Launched: 2
+              Buffers: shared hit=830710
+              ->  Sort  (cost=43516.58..43516.65 rows=28 width=237) (actual time=242.644..242.648 rows=29 loops=3)
+                    Sort Key: game_players.agent
+                    Sort Method: quicksort  Memory: 33kB
+                    Buffers: shared hit=830710
+                    Worker 0:  Sort Method: quicksort  Memory: 33kB
+                    Worker 1:  Sort Method: quicksort  Memory: 33kB
+                    ->  Partial HashAggregate  (cost=43515.63..43515.91 rows=28 width=237) (actual time=242.591..242.598 rows=29 loops=3)
+                          Group Key: game_players.agent
+                          Batches: 1  Memory Usage: 48kB
+                          Buffers: shared hit=830694
+                          Worker 0:  Batches: 1  Memory Usage: 48kB
+                          Worker 1:  Batches: 1  Memory Usage: 48kB
+                          ->  Hash Join  (cost=1032.90..30396.31 rows=114081 width=41) (actual time=7.599..180.395 rows=91267 loops=3)
+                                Hash Cond: (game_players.game_id = games.id)
+                                Buffers: shared hit=830694
+                                ->  Nested Loop  (cost=0.85..29064.75 rows=114081 width=45) (actual time=1.000..155.559 rows=91267 loops=3)
+                                      Buffers: shared hit=829400
+                                      ->  Parallel Index Only Scan using ix_impact_version_player on impact_predictions  (cost=0.42..12467.07 rows=114081 width=16) (actual time=0.061..12.169 rows=91267 loops=3)
+                                            Index Cond: (version = 'v1-4755c6c4a49d'::text)
+                                            Heap Fetches: 70
+                                            Buffers: shared hit=7995
+                                      ->  Memoize  (cost=0.43..0.51 rows=1 width=37) (actual time=0.001..0.001 rows=1 loops=273800)
+                                            Cache Key: impact_predictions.game_id, impact_predictions.player_id
+                                            Cache Mode: logical
+                                            Hits: 0  Misses: 91351  Evictions: 33015  Overflows: 0  Memory Usage: 8193kB
+                                            Buffers: shared hit=821405
+                                            Worker 0:  Hits: 0  Misses: 91372  Evictions: 33051  Overflows: 0  Memory Usage: 8193kB
+                                            Worker 1:  Hits: 0  Misses: 91077  Evictions: 32764  Overflows: 0  Memory Usage: 8193kB
+                                            ->  Index Only Scan using ix_game_players_summary on game_players  (cost=0.42..0.50 rows=1 width=37) (actual time=0.001..0.001 rows=1 loops=273800)
+                                                  Index Cond: ((player_id = impact_predictions.player_id) AND (game_id = impact_predictions.game_id))
+                                                  Heap Fetches: 0
+                                                  Buffers: shared hit=821405
+                                ->  Hash  (cost=689.80..689.80 rows=27380 width=8) (actual time=6.276..6.276 rows=27380 loops=3)
+                                      Buckets: 32768  Batches: 1  Memory Usage: 1326kB
+                                      Buffers: shared hit=1288
+                                      ->  Seq Scan on games  (cost=0.00..689.80 rows=27380 width=8) (actual time=0.031..3.118 rows=27380 loops=3)
+                                            Buffers: shared hit=1288
+Planning:
+  Buffers: shared hit=501
+Planning Time: 1.159 ms
+Execution Time: 248.915 ms
+
+#### GET /ready
+== /ready: games
+                                                               QUERY PLAN                                                                
+-----------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=591.44..591.45 rows=1 width=8) (actual time=2.233..2.233 rows=1 loops=1)
+   Buffers: shared hit=28
+   ->  Index Only Scan using ix_games_map on games  (cost=0.29..522.99 rows=27380 width=0) (actual time=0.023..1.351 rows=27380 loops=1)
+         Heap Fetches: 0
+         Buffers: shared hit=28
+ Planning:
+   Buffers: shared hit=115
+ Planning Time: 0.261 ms
+ Execution Time: 2.260 ms
+(9 rows)
+
+== /ready: game_players
+                                                                                   QUERY PLAN                                                                                   
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize Aggregate  (cost=4711.55..4711.56 rows=1 width=8) (actual time=8.947..9.778 rows=1 loops=1)
+   Buffers: shared hit=231
+   ->  Gather  (cost=4711.34..4711.55 rows=2 width=8) (actual time=8.944..9.776 rows=3 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=231
+         ->  Partial Aggregate  (cost=3711.34..3711.35 rows=1 width=8) (actual time=7.939..7.939 rows=1 loops=3)
+               Buffers: shared hit=231
+               ->  Parallel Index Only Scan using ix_game_players_agent on game_players  (cost=0.30..3426.13 rows=114083 width=0) (actual time=0.011..4.747 rows=91267 loops=3)
+                     Heap Fetches: 0
+                     Buffers: shared hit=231
+ Planning:
+   Buffers: shared hit=108
+ Planning Time: 0.143 ms
+ Execution Time: 9.787 ms
+(15 rows)
+
+== /ready: rounds
+                                                               QUERY PLAN                                                                
+-----------------------------------------------------------------------------------------------------------------------------------------
+ Finalize Aggregate  (cost=10576.68..10576.69 rows=1 width=8) (actual time=26.719..27.780 rows=1 loops=1)
+   Buffers: shared hit=3856 read=2807
+   ->  Gather  (cost=10576.47..10576.68 rows=2 width=8) (actual time=26.679..27.777 rows=3 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=3856 read=2807
+         ->  Partial Aggregate  (cost=9576.47..9576.48 rows=1 width=8) (actual time=25.804..25.804 rows=1 loops=3)
+               Buffers: shared hit=3856 read=2807
+               ->  Parallel Seq Scan on rounds  (cost=0.00..8993.77 rows=233078 width=0) (actual time=0.213..18.674 rows=186462 loops=3)
+                     Buffers: shared hit=3856 read=2807
+ Planning:
+   Buffers: shared hit=22
+ Planning Time: 0.054 ms
+ Execution Time: 27.788 ms
+(14 rows)
+
+== /ready: impact_predictions of the version
+                                                                                        QUERY PLAN                                                                                        
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize Aggregate  (cost=12952.53..12952.54 rows=1 width=8) (actual time=20.847..21.809 rows=1 loops=1)
+   Buffers: shared hit=2152
+   ->  Gather  (cost=12952.32..12952.53 rows=2 width=8) (actual time=20.814..21.801 rows=3 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=2152
+         ->  Partial Aggregate  (cost=11952.32..11952.33 rows=1 width=8) (actual time=19.826..19.826 rows=1 loops=3)
+               Buffers: shared hit=2152
+               ->  Parallel Index Only Scan using impact_predictions_pkey on impact_predictions  (cost=0.42..11667.12 rows=114081 width=0) (actual time=0.031..15.998 rows=91267 loops=3)
+                     Index Cond: (version = 'v1-4755c6c4a49d'::text)
+                     Heap Fetches: 70
+                     Buffers: shared hit=2152
+ Planning:
+   Buffers: shared hit=82
+ Planning Time: 0.139 ms
+ Execution Time: 21.822 ms
+(16 rows)
+
+== /ready: round_predictions of the version
+                                                                     QUERY PLAN                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize Aggregate  (cost=8610.38..8610.39 rows=1 width=8) (actual time=32.237..32.596 rows=1 loops=1)
+   Buffers: shared hit=3053 read=1061
+   ->  Gather  (cost=8610.16..8610.37 rows=2 width=8) (actual time=32.234..32.594 rows=3 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=3053 read=1061
+         ->  Partial Aggregate  (cost=7610.16..7610.17 rows=1 width=8) (actual time=30.276..30.276 rows=1 loops=3)
+               Buffers: shared hit=3053 read=1061
+               ->  Parallel Seq Scan on round_predictions  (cost=0.00..7027.47 rows=233078 width=0) (actual time=0.082..23.510 rows=186462 loops=3)
+                     Filter: ((version)::text = 'v1-4755c6c4a49d'::text)
+                     Buffers: shared hit=3053 read=1061
+ Planning:
+   Buffers: shared hit=28
+ Planning Time: 0.064 ms
+ Execution Time: 32.603 ms
+(15 rows)
+
+== /ready: player_summaries
+                                                        QUERY PLAN                                                        
+--------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=422.78..422.79 rows=1 width=8) (actual time=1.851..1.851 rows=1 loops=1)
+   Buffers: shared hit=191
+   ->  Seq Scan on player_summaries  (cost=0.00..384.15 rows=15452 width=4) (actual time=0.006..1.120 rows=15452 loops=1)
+         Filter: ((version)::text = 'v1-4755c6c4a49d'::text)
+         Buffers: shared hit=191
+ Planning:
+   Buffers: shared hit=43
+ Planning Time: 0.095 ms
+ Execution Time: 1.857 ms
+(9 rows)
+
+== /ready: player_season_summaries
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=542.15..542.16 rows=1 width=8) (actual time=2.290..2.290 rows=1 loops=1)
+   Buffers: shared hit=245
+   ->  Seq Scan on player_season_summaries  (cost=0.00..492.62 rows=19810 width=4) (actual time=0.007..1.401 rows=19810 loops=1)
+         Filter: ((version)::text = 'v1-4755c6c4a49d'::text)
+         Buffers: shared hit=245
+ Planning:
+   Buffers: shared hit=46
+ Planning Time: 0.060 ms
+ Execution Time: 2.295 ms
+(9 rows)
+
+
+#### GET /api/overview (computed at most once in 120 s)
+== overview: agents
+                                                                                      QUERY PLAN                                                                                      
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=5004.55..5004.62 rows=28 width=13) (actual time=15.020..15.776 rows=29 loops=1)
+   Sort Key: (count(*)) DESC
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=234
+   ->  Finalize GroupAggregate  (cost=1000.32..5003.87 rows=28 width=13) (actual time=14.965..15.740 rows=29 loops=1)
+         Group Key: agent
+         Buffers: shared hit=231
+         ->  Gather Merge  (cost=1000.32..5003.31 rows=56 width=13) (actual time=14.817..15.730 rows=49 loops=1)
+               Workers Planned: 2
+               Workers Launched: 2
+               Buffers: shared hit=231
+               ->  Partial GroupAggregate  (cost=0.30..3996.83 rows=28 width=13) (actual time=0.717..9.368 rows=16 loops=3)
+                     Group Key: agent
+                     Buffers: shared hit=231
+                     ->  Parallel Index Only Scan using ix_game_players_agent on game_players  (cost=0.30..3426.13 rows=114083 width=5) (actual time=0.013..4.625 rows=91267 loops=3)
+                           Heap Fetches: 0
+                           Buffers: shared hit=231
+ Planning:
+   Buffers: shared hit=180
+ Planning Time: 0.249 ms
+ Execution Time: 15.827 ms
+(21 rows)
+
+== overview: seasons
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ GroupAggregate  (cost=3192.75..3603.51 rows=6 width=84) (actual time=17.179..18.900 rows=6 loops=1)
+   Group Key: m.season
+   Buffers: shared hit=545
+   ->  Sort  (cost=3192.75..3261.20 rows=27380 width=18) (actual time=15.397..16.208 rows=27380 loops=1)
+         Sort Key: m.season, m.id
+         Sort Method: quicksort  Memory: 1838kB
+         Buffers: shared hit=545
+         ->  Hash Join  (cost=413.03..1174.73 rows=27380 width=18) (actual time=2.249..7.760 rows=27380 loops=1)
+               Hash Cond: (g.match_id = m.id)
+               Buffers: shared hit=542
+               ->  Seq Scan on games g  (cost=0.00..689.80 rows=27380 width=8) (actual time=0.003..2.396 rows=27380 loops=1)
+                     Buffers: shared hit=416
+               ->  Hash  (cost=253.57..253.57 rows=12757 width=14) (actual time=2.213..2.213 rows=12757 loops=1)
+                     Buckets: 16384  Batches: 1  Memory Usage: 703kB
+                     Buffers: shared hit=126
+                     ->  Seq Scan on matches m  (cost=0.00..253.57 rows=12757 width=14) (actual time=0.005..1.006 rows=12757 loops=1)
+                           Buffers: shared hit=126
+ Planning:
+   Buffers: shared hit=189
+ Planning Time: 0.281 ms
+ Execution Time: 19.008 ms
+(21 rows)
+
+== overview: rounds per season
+                                                                         QUERY PLAN                                                                          
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize GroupAggregate  (cost=13828.37..13829.89 rows=6 width=12) (actual time=68.154..69.552 rows=6 loops=1)
+   Group Key: m.season
+   Buffers: shared hit=5679 read=2630
+   ->  Gather Merge  (cost=13828.37..13829.77 rows=12 width=12) (actual time=68.151..69.548 rows=18 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=5679 read=2630
+         ->  Sort  (cost=12828.34..12828.36 rows=6 width=12) (actual time=67.179..67.181 rows=6 loops=3)
+               Sort Key: m.season
+               Sort Method: quicksort  Memory: 25kB
+               Buffers: shared hit=5679 read=2630
+               Worker 0:  Sort Method: quicksort  Memory: 25kB
+               Worker 1:  Sort Method: quicksort  Memory: 25kB
+               ->  Partial HashAggregate  (cost=12828.21..12828.27 rows=6 width=12) (actual time=67.170..67.172 rows=6 loops=3)
+                     Group Key: m.season
+                     Batches: 1  Memory Usage: 24kB
+                     Buffers: shared hit=5665 read=2630
+                     Worker 0:  Batches: 1  Memory Usage: 24kB
+                     Worker 1:  Batches: 1  Memory Usage: 24kB
+                     ->  Hash Join  (cost=1445.08..11662.82 rows=233078 width=4) (actual time=5.571..53.550 rows=186462 loops=3)
+                           Hash Cond: (g.match_id = m.id)
+                           Buffers: shared hit=5665 read=2630
+                           ->  Hash Join  (cost=1032.05..10637.75 rows=233078 width=4) (actual time=3.868..34.255 rows=186462 loops=3)
+                                 Hash Cond: (r.game_id = g.id)
+                                 Buffers: shared hit=5281 read=2630
+                                 ->  Parallel Seq Scan on rounds r  (cost=0.00..8993.77 rows=233078 width=4) (actual time=0.018..11.864 rows=186462 loops=3)
+                                       Buffers: shared hit=4033 read=2630
+                                 ->  Hash  (cost=689.80..689.80 rows=27380 width=8) (actual time=3.776..3.776 rows=27380 loops=3)
+                                       Buckets: 32768  Batches: 1  Memory Usage: 1326kB
+                                       Buffers: shared hit=1248
+                                       ->  Seq Scan on games g  (cost=0.00..689.80 rows=27380 width=8) (actual time=0.003..1.555 rows=27380 loops=3)
+                                             Buffers: shared hit=1248
+                           ->  Hash  (cost=253.57..253.57 rows=12757 width=8) (actual time=1.677..1.678 rows=12757 loops=3)
+                                 Buckets: 16384  Batches: 1  Memory Usage: 627kB
+                                 Buffers: shared hit=378
+                                 ->  Seq Scan on matches m  (cost=0.00..253.57 rows=12757 width=8) (actual time=0.004..0.745 rows=12757 loops=3)
+                                       Buffers: shared hit=378
+ Planning:
+   Buffers: shared hit=51
+ Planning Time: 0.187 ms
+ Execution Time: 69.572 ms
+(41 rows)
+
+== overview: score histogram
+                                                                                                                                                                                                                         QUERY PLAN                                                                                                                                                                                                                         
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ HashAggregate  (cost=35625.57..46576.74 rows=271143 width=12) (actual time=46.884..47.056 rows=9 loops=1)
+   Group Key: CASE WHEN (score < '10'::double precision) THEN 0 WHEN (score < '20'::double precision) THEN 10 WHEN (score < '30'::double precision) THEN 20 WHEN (score < '40'::double precision) THEN 30 WHEN (score < '50'::double precision) THEN 40 WHEN (score < '60'::double precision) THEN 50 WHEN (score < '70'::double precision) THEN 60 WHEN (score < '80'::double precision) THEN 70 WHEN (score < '90'::double precision) THEN 80 ELSE 90 END
+   Planned Partitions: 4  Batches: 1  Memory Usage: 3097kB
+   Buffers: shared hit=7617
+   ->  Index Only Scan using ix_impact_version_player on impact_predictions  (cost=0.42..20224.60 rows=273795 width=4) (actual time=0.026..28.416 rows=273800 loops=1)
+         Index Cond: (version = 'v1-4755c6c4a49d'::text)
+         Heap Fetches: 70
+         Buffers: shared hit=7617
+ Planning:
+   Buffers: shared hit=85
+ Planning Time: 0.136 ms
+ Execution Time: 47.463 ms
+(12 rows)
+
+== overview: maps
+                                                               QUERY PLAN                                                                
+-----------------------------------------------------------------------------------------------------------------------------------------
+ Unique  (cost=0.29..591.44 rows=13 width=6) (actual time=0.004..2.489 rows=13 loops=1)
+   Buffers: shared hit=28
+   ->  Index Only Scan using ix_games_map on games  (cost=0.29..522.99 rows=27380 width=6) (actual time=0.004..1.322 rows=27380 loops=1)
+         Heap Fetches: 0
+         Buffers: shared hit=28
+ Planning:
+   Buffers: shared hit=3
+ Planning Time: 0.036 ms
+ Execution Time: 2.494 ms
+(9 rows)
+
+== overview: count players
+                                                   QUERY PLAN                                                    
+-----------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=280.15..280.16 rows=1 width=8) (actual time=1.240..1.240 rows=1 loops=1)
+   Buffers: shared hit=87
+   ->  Seq Scan on players  (cost=0.00..241.52 rows=15452 width=0) (actual time=0.005..0.698 rows=15452 loops=1)
+         Buffers: shared hit=87
+ Planning:
+   Buffers: shared hit=59
+ Planning Time: 0.074 ms
+ Execution Time: 1.245 ms
+(8 rows)
+
+== overview: count matches
+                                                                   QUERY PLAN                                                                   
+------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=275.53..275.54 rows=1 width=8) (actual time=1.058..1.058 rows=1 loops=1)
+   Buffers: shared hit=13
+   ->  Index Only Scan using ix_matches_season on matches  (cost=0.29..243.64 rows=12757 width=0) (actual time=0.010..0.625 rows=12757 loops=1)
+         Heap Fetches: 0
+         Buffers: shared hit=13
+ Planning:
+   Buffers: shared hit=9
+ Planning Time: 0.026 ms
+ Execution Time: 1.061 ms
+(9 rows)
+

@@ -9,6 +9,7 @@ data/source/*
 !data/source/.gitkeep
 data/*.db*
 data/research/
+data/vct/
 ml/artifacts/*
 !ml/artifacts/.gitkeep
 ml/data/*

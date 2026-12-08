@@ -96,6 +96,9 @@ async def lifespan(app):
         app.state.report = json.loads((directory / "metrics.json").read_text())
         app.state.audit = json.loads((directory / "audit.json").read_text())
         app.state.coverage = coverage(app.state.audit)
+        app.state.peer_ranges = PeerRanges(
+            settings.peer_interval_dir, app.state.manifest.get("source_revision")
+        )
     yield
 
 

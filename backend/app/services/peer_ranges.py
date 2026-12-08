@@ -14,8 +14,21 @@ from ml.features.build import COMPONENTS
 logger = logging.getLogger(__name__)
 
 
+def verify(directory, hashes, name):
+    if hashlib.sha256((directory / name).read_bytes()).hexdigest() != hashes[name]:
+        raise ValueError("Research checksum mismatch")
+
+
 class PeerRanges:
-    def __init__(self, directory: Path):
+    """Saved research ranges for one dataset build.
+
+    `source_revision` is the build the active model was trained on. A saved run is read only
+    if its results.json names the same build: game and player IDs of another dataset can
+    collide with this one's, so its rows must never be looked up. Without a matching run every
+    answer is "unavailable" with the reason.
+    """
+
+    def __init__(self, directory: Path, source_revision: str | None = None):
         self.rows = {}
         self.coverage = {}
         self.run = directory.name
@@ -25,10 +38,15 @@ class PeerRanges:
             return
         try:
             hashes = json.loads((directory / "checksums.json").read_text())
-            for name in ("results.json", "diagnostic-predictions.parquet"):
-                if hashlib.sha256((directory / name).read_bytes()).hexdigest() != hashes[name]:
-                    raise ValueError("Research checksum mismatch")
+            verify(directory, hashes, "results.json")
             result = json.loads((directory / "results.json").read_text())
+            if source_revision is None or result.get("source_revision") != source_revision:
+                self.reason = (
+                    "Experimental ranges are unavailable; no research sample exists for the "
+                    "dataset build this model was trained on."
+                )
+                return
+            verify(directory, hashes, "diagnostic-predictions.parquet")
             self.nominal = float(result["nominal_coverage"])
             if not 0 < self.nominal < 1:
                 raise ValueError("Invalid nominal coverage")
@@ -45,10 +63,8 @@ class PeerRanges:
                 "GameID",
                 "PlayerID",
                 "MatchID",
-                "Date",
                 "Map",
                 "Agent",
-                "Patch",
                 "NumRounds",
             }
             required.update(f"{c}_observed" for c in COMPONENTS)
@@ -70,13 +86,8 @@ class PeerRanges:
                         or int(value) != value
                     ):
                         raise ValueError("Invalid research observation identifier or round count")
-                row["Date"] = pd.Timestamp(row["Date"])
-                if pd.isna(row["Date"]):
-                    raise ValueError("Missing research observation date")
                 if any(not isinstance(row[key], str) or not row[key] for key in ("Map", "Agent")):
                     raise ValueError("Invalid research observation context")
-                if row["Patch"] is not None and not isinstance(row["Patch"], str):
-                    raise ValueError("Invalid research patch")
                 for component in COMPONENTS:
                     if not math.isfinite(row[f"{component}_observed"]):
                         raise ValueError("Invalid observed component")
@@ -107,21 +118,19 @@ class PeerRanges:
         row = self.rows.get((game["id"], performance["player_id"]))
         if row is None:
             return response
-        # Do not silently join research from a different source snapshot or feature definition.
+        # Do not silently join research from a different feature definition. A performance
+        # that lacks a component cannot match a research row, which has all six.
+        components = performance["impact"]["components"]
         if (
             row["MatchID"] != game["match_id"]
-            or pd.Timestamp(row["Date"]) != pd.Timestamp(game["date"])
             or row["Map"] != game["map"]
             or row["Agent"] != performance["agent"]
             or row["NumRounds"] != game["num_rounds"]
-            or row["Patch"] != game["patch"]
             or game["split"] != "validation"
             or any(
-                not math.isclose(
-                    row[f"{c}_observed"],
-                    performance["impact"]["components"][c]["value"],
-                    rel_tol=1e-7,
-                    abs_tol=1e-9,
+                c not in components
+                or not math.isclose(
+                    row[f"{c}_observed"], components[c]["value"], rel_tol=1e-7, abs_tol=1e-9
                 )
                 for c in COMPONENTS
             )

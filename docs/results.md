@@ -1033,3 +1033,555 @@ schema assumed all of those.
      values itself.
    - The cost is that "rounds with economy" is not a random sample. It leans to 2022 and away
      from overtime, so results on it must be reported next to results on all rounds.
+
+---
+
+## Rebuild stage 4: both models retrained on the VCT build and scored once on 2026 (2026-12-08)
+
+**The M3 numbers above describe the old dataset and the old model.** These describe
+`v1-4755c6c4a49d`, trained on the build of stage 2 (revision `f79f87ff5c34`). The API does not
+serve it yet: `ml/artifacts/current.json` still names `v1-1c8c8207cf73`, and stage 3 comes next.
+See [Not working until stage 3](#not-working-until-stage-3).
+
+### Result
+
+The round model is XGBoost depth 5 with economy inputs, trained on the 2021–2024 rounds that
+have economy, plus a fallback of the same kind without economy inputs for the rounds that have
+none. One temperature (1.1450) calibrates both. It was compared with three baselines on the 2026
+season: 33,697 rounds in 1,587 maps and 622 series. 25,293 of those rounds have economy and 8,404
+do not. Brackets are 95% intervals from 1,000 paired series-bootstrap resamples. Lower log loss,
+Brier score and ECE are better; higher ROC-AUC and accuracy are better.
+
+**Test rounds with economy** (25,293 rounds in 478 series). Here B1 and M have the same
+information.
+
+| Model | Log loss | Brier | ROC-AUC | Accuracy | ECE (10 bins) |
+|---|---:|---:|---:|---:|---:|
+| B0: constant 0.5 | 0.6931 | 0.2500 | 0.5000 | 49.31% [48.46, 50.20] | 0.0069 [0.0006, 0.0154] |
+| B1: buy-class difference (one input) | 0.6345 [0.6310, 0.6382] | 0.2230 [0.2213, 0.2247] | 0.6706 [0.6650, 0.6762] | 60.03% [59.44, 60.64] | 0.0328 [0.0271, 0.0391] |
+| B2: logistic regression, same inputs as M | 0.6302 [0.6264, 0.6339] | 0.2210 [0.2192, 0.2226] | 0.6824 [0.6761, 0.6888] | 61.33% [60.70, 61.95] | 0.0337 [0.0285, 0.0396] |
+| M: selected XGBoost + temperature | 0.6223 [0.6186, 0.6261] | 0.2181 [0.2165, 0.2197] | 0.6854 [0.6793, 0.6916] | 61.49% [60.89, 62.15] | 0.0152 [0.0114, 0.0210] |
+
+| Difference | Log loss | Brier | ROC-AUC | Accuracy (points) | ECE |
+|---|---:|---:|---:|---:|---:|
+| M − B0 | −0.0708 [−0.0745, −0.0670] | −0.0319 [−0.0335, −0.0303] | +0.1854 [+0.1793, +0.1916] | +12.18 [+11.07, +13.26] | +0.0082 [+0.0008, +0.0179] |
+| M − B1 | **−0.0122 [−0.0141, −0.0103]** | −0.0048 [−0.0056, −0.0041] | +0.0148 [+0.0112, +0.0182] | +1.45 [+0.77, +2.12] | −0.0176 [−0.0223, −0.0107] |
+| M − B2 | **−0.0079 [−0.0091, −0.0066]** | −0.0028 [−0.0033, −0.0023] | +0.0030 [+0.0012, +0.0046] | +0.15 [−0.17, +0.50] | −0.0185 [−0.0220, −0.0134] |
+
+**All test rounds** (33,697 rounds in 622 series). B1 predicts 0.5 on the 8,404 rounds without
+economy, and M answers there with its fallback.
+
+| Model | Log loss | Brier | ROC-AUC | Accuracy | ECE (10 bins) |
+|---|---:|---:|---:|---:|---:|
+| B0: constant 0.5 | 0.6931 | 0.2500 | 0.5000 | 49.56% [48.82, 50.26] | 0.0044 [0.0002, 0.0118] |
+| B1: buy-class difference (one input) | 0.6492 [0.6460, 0.6525] | 0.2297 [0.2283, 0.2313] | 0.6352 [0.6282, 0.6417] | 57.61% [57.02, 58.23] | 0.0238 [0.0203, 0.0294] |
+| B2: logistic regression, same inputs as M | 0.6416 [0.6384, 0.6450] | 0.2261 [0.2246, 0.2276] | 0.6664 [0.6603, 0.6721] | 60.74% [60.18, 61.27] | 0.0266 [0.0216, 0.0321] |
+| M: selected XGBoost + temperature | 0.6288 [0.6257, 0.6322] | 0.2209 [0.2196, 0.2223] | 0.6786 [0.6727, 0.6838] | 61.23% [60.69, 61.76] | 0.0130 [0.0094, 0.0181] |
+
+| Difference | Log loss | Brier | ROC-AUC | Accuracy (points) | ECE |
+|---|---:|---:|---:|---:|---:|
+| M − B0 | −0.0643 [−0.0675, −0.0609] | −0.0291 [−0.0304, −0.0277] | +0.1786 [+0.1727, +0.1838] | +11.67 [+10.83, +12.63] | +0.0086 [+0.0017, +0.0154] |
+| M − B1 | −0.0204 [−0.0226, −0.0181] | −0.0088 [−0.0099, −0.0078] | +0.0433 [+0.0375, +0.0494] | +3.62 [+2.94, +4.36] | −0.0108 [−0.0156, −0.0057] |
+| M − B2 | −0.0128 [−0.0144, −0.0114] | −0.0052 [−0.0058, −0.0046] | +0.0122 [+0.0099, +0.0146] | +0.49 [+0.16, +0.83] | −0.0136 [−0.0171, −0.0089] |
+
+**Test rounds without economy** (8,404 rounds in 256 series). B1 is B0 here. This is the fallback
+on its own.
+
+| Model | Log loss | Brier | ROC-AUC | Accuracy | ECE (10 bins) |
+|---|---:|---:|---:|---:|---:|
+| B0 and B1: 0.5 | 0.6931 | 0.2500 | 0.5000 | 50.33% [49.01, 51.69] | 0.0033 [0.0002, 0.0169] |
+| B2: logistic regression, no economy | 0.6760 [0.6718, 0.6801] | 0.2415 [0.2394, 0.2435] | 0.6039 [0.5923, 0.6153] | 58.97% [57.96, 60.01] | 0.0148 [0.0090, 0.0246] |
+| M: fallback XGBoost + temperature | 0.6483 [0.6439, 0.6529] | 0.2292 [0.2272, 0.2314] | 0.6541 [0.6434, 0.6641] | 60.47% [59.38, 61.44] | 0.0112 [0.0093, 0.0219] |
+
+M − B2 here is −0.0277 log loss [−0.0310, −0.0245]. M − B0 is −0.0448
+[−0.0493, −0.0402].
+
+- **M beats B1 where both know the buy.** On rounds with economy its log loss is 0.0122 lower
+  (95% CI 0.0103 to 0.0141), and it is better on Brier score, ROC-AUC, accuracy and ECE. In M3
+  the old model, which had no economy input, lost to the buy-type baseline by 0.0212.
+- **The margin over B1 is small.** One input, the buy-class difference, reaches 0.6345. The two
+  loadout values, the credits kept, the score, the side and the map together add 0.0122.
+- **M beats B2 by less than in M3.** 0.0079 log loss with economy (0.0281 in M3). Its accuracy is
+  not clearly higher: +0.15 points [−0.17, +0.50]. With economy among the inputs, a linear model
+  gets most of the signal.
+- **The gap on all rounds is wider for a reason that is not skill.** B1 has nothing to look at
+  on a quarter of the test rounds. Read M − B1 on the first table.
+- **B0 has the lowest ECE.** Team 1 wins 49.56% of test rounds, so a constant 0.5 is almost
+  perfectly calibrated and says nothing. M's ECE (0.0130) is below B1's and B2's.
+- **In overtime M is no better than a coin.** On the 690 overtime rounds of the test season its
+  log loss is 0.6958, ROC-AUC 0.4788 and accuracy 48.12% (no interval was computed for slices).
+
+![Round model calibration on the 2026 season](figures/vct-round-calibration.png)
+
+**Player model.** XGBoost on the finished scoreboard of one player in one map, trained on
+2023–2024, temperature 0.9047. It says how strongly a stat line goes with the team having won; it
+predicts nothing. 15,870 test rows in 622 series.
+
+| Model | Log loss | Brier | ROC-AUC | Accuracy | ECE (10 bins) |
+|---|---:|---:|---:|---:|---:|
+| B0: constant 0.5 | 0.6931 | 0.2500 | 0.5000 | 50.00% | 0.0000 |
+| K/D only | 0.5326 [0.5235, 0.5422] | 0.1800 [0.1765, 0.1839] | 0.8046 [0.7961, 0.8125] | 72.19% [71.35, 72.97] | 0.0132 [0.0105, 0.0208] |
+| ACS only | 0.6482 [0.6451, 0.6514] | 0.2287 [0.2273, 0.2302] | 0.6641 [0.6580, 0.6698] | 61.42% [60.78, 62.02] | 0.0108 [0.0068, 0.0188] |
+| M: selected XGBoost + temperature | 0.4230 [0.4102, 0.4363] | 0.1398 [0.1350, 0.1449] | 0.8832 [0.8747, 0.8911] | 78.71% [77.77, 79.60] | 0.0185 [0.0158, 0.0243] |
+
+| Difference | Log loss | Brier | ROC-AUC | Accuracy (points) | ECE |
+|---|---:|---:|---:|---:|---:|
+| M − B0 | −0.2702 [−0.2829, −0.2568] | −0.1102 [−0.1150, −0.1051] | +0.3832 [+0.3747, +0.3911] | +28.71 [+27.77, +29.60] | +0.0185 [+0.0158, +0.0243] |
+| M − K/D | −0.1097 [−0.1154, −0.1038] | −0.0402 [−0.0424, −0.0381] | +0.0786 [+0.0754, +0.0821] | +6.53 [+5.92, +7.17] | +0.0053 [−0.0019, +0.0108] |
+| M − ACS | −0.2252 [−0.2354, −0.2140] | −0.0889 [−0.0926, −0.0849] | +0.2192 [+0.2144, +0.2239] | +17.30 [+16.49, +18.07] | +0.0077 [+0.0002, +0.0145] |
+
+M is better than K/D alone and ACS alone on log loss, Brier score, ROC-AUC and accuracy. Its ECE
+is not better than either.
+
+#### What was chosen, and over what
+
+Chosen on the first 249 series of 2025 in order of play (13,353 rounds, 6,340 player rows), by
+lowest log loss, before any 2026 row was loaded. The second 249 series fitted the temperatures.
+The record is [`ml/selection.json`](../ml/selection.json).
+
+Round candidates, validation log loss by training scope (the prior scores 0.69315):
+
+| Kind | Economy | 2021–2024 | 2023–2024 |
+|---|---|---:|---:|
+| XGBoost depth 5 | economy model + fallback | **0.63299** | 0.63311 |
+| XGBoost depth 5 | one model, missing economy as NaN | 0.63685 | 0.63793 |
+| XGBoost depth 5 | no economy | 0.64710 | 0.64649 |
+| XGBoost depth 3 | economy model + fallback | 0.63584 | 0.63423 |
+| XGBoost depth 3 | one model, missing economy as NaN | 0.63980 | 0.63901 |
+| XGBoost depth 3 | no economy | 0.65520 | 0.65179 |
+| Logistic regression | economy model + fallback | 0.64524 | 0.64359 |
+| Logistic regression | one model, missing economy as NaN | 0.64562 | 0.64426 |
+| Logistic regression | no economy | 0.67355 | 0.67229 |
+
+- **Economy helps every kind of model.** The best model without it scores 0.64649.
+- **Two models beat one.** For depth 5 on 2021–2024, the two ways score alike on the 9,759
+  selection rounds with economy (0.62631 and 0.62659). On the 3,594 without, the one model that
+  was shown missing economy scores 0.66471 and the model that never had economy scores 0.65112.
+- **The training scope barely matters for the round model.** 0.63299 against 0.63311. The first
+  and second candidates differ by 0.00012, and no interval was computed for it.
+
+Player candidates, validation log loss (the prior scores 0.69315):
+
+| Recipe | 2021–2024 | 2023–2024 |
+|---|---:|---:|
+| `xgboost` | 0.41480 | **0.41198** |
+| `logistic` | 0.42739 | 0.41617 |
+| `no_openings` | 0.43272 | 0.42159 |
+| `conservative` | 0.43328 | 0.42310 |
+| `kd_only` | 0.52931 | 0.52708 |
+| `acs_context` | 0.64439 | 0.64346 |
+| `acs_only` | 0.64741 | 0.64654 |
+| `adr_only` | 0.65651 | 0.65625 |
+| `diagnostic_controls_plus_player` (never selectable) | 0.13951 | 0.13971 |
+| `diagnostic_controls_only` (never selectable) | 0.14538 | 0.14528 |
+
+Every selectable recipe did better on 2025 when trained on 2023–2024 only. The two diagnostic
+recipes see the other nine players' scoreboards, which nearly determine who won; they show that
+and are never selected.
+
+What the test season says about those choices, without having been used for them: the selected
+round candidate also has the lowest uncalibrated test log loss of the 19 (0.62921; next
+0.62987). For the player model the other scope would have scored slightly better on 2026
+(`xgboost__2021-2024` 0.42360 against 0.42421, uncalibrated, no interval).
+
+#### The first-listed team
+
+| Split | Seasons | Series | Maps | Rounds | Rounds with economy | Team 1 wins the round | Team 1 wins the map |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Train | 2021–2024 | 11,637 | 24,526 | 498,905 | 384,023 | 52.91% | 57.68% |
+| Validation | 2025 | 498 | 1,267 | 26,784 | 20,677 | 50.70% | 51.07% |
+| Test | 2026 | 622 | 1,587 | 33,697 | 25,293 | 49.56% | 47.76% |
+
+By season, Team 1 wins 53.05% of rounds in 2021, 53.15% in 2022, 50.71% in 2023, 51.09% in 2024,
+50.70% in 2025 and 49.56% in 2026 (`scripts/first_listed_team.py`).
+
+The excess sits in the qualifier brackets of 2021–2022:
+- In 2021–2022, stages or tournaments named "qualifier" hold 15,343 maps. Team 1 wins 59.93% of
+  them and 53.87% of their rounds. In the other 7,252 maps of those seasons it wins 54.54% and
+  51.51%.
+- In 2023–2026 only 203 maps are in such stages. Team 1 wins 50.07% of the other 4,582 maps.
+- By round name, Team 1 wins 69.41% of the 2,416 "Round of 128" maps and 62.31% of the 2,672
+  "Round of 64" maps.
+
+That is what a bracket that lists the higher seed first would produce. The dataset does not say
+how the source orders the two teams: NOT FOUND. The round model cannot use the order either
+way, since it sees every round from both sides.
+
+#### Rows that used a fallback
+
+Round model:
+
+| Split | Rounds | Predicted by the fallback (no economy) | On a map the model never saw |
+|---|---:|---:|---:|
+| Train | 498,905 | 114,882 | 0 |
+| Validation | 26,784 | 6,107 | 1,494 (Corrode) |
+| Test | 33,697 | 8,404 | 2,992 (Corrode 946, Summit 2,046) |
+
+An unseen map contributes nothing: all its one-hot columns are zero. On the test rounds of
+Corrode and Summit the log loss is 0.6409 and 0.6263; the eleven known maps range from 0.6173 to
+0.6369.
+
+Player model (inputs: per-round rates of kills, deaths, assists, first kills and first deaths,
+ADR, headshot share, clutch rate, objective rate, agent, map, map length):
+
+| Split | Rows | A model input missing | ADR | First kills | First deaths | Headshot % | Clutch and objective rates | Agent never seen | Map never seen | Either |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Train | 245,260 | 56,482 | 2,180 | 2,130 | 2,180 | 2,186 | 56,480 | 0 | 0 | 0 |
+| Validation | 12,670 | 2,690 | 930 | 920 | 919 | 900 | 2,690 | 1,483 | 700 | 2,111 |
+| Test | 15,870 | 3,740 | 480 | 400 | 400 | 420 | 3,740 | 1,397 | 1,400 | 2,641 |
+
+- **A missing input stays missing.** XGBoost is given NaN and learned where to send it. The
+  record lists the inputs in `missing_inputs`. In its explanation the effect of an absent input
+  is under `missingindicator_<input>`, never under the input's own name.
+- **A missing component is left out of the index.** The six-component index of 56,480 training,
+  2,690 validation and 3,740 test rows is the mean of the components the row has. The record
+  names the others in `missing_components` and has no entry for them in `components`.
+- **Unseen agents in 2026:** waylay (756 rows), vyse (365), tejo (179), veto (94), miks (3).
+  **Unseen maps:** Summit (950) and Corrode (450). "Unseen" means absent from 2023–2024, the
+  seasons the selected player model was trained on. The record lists them in
+  `unseen_categories`.
+- **Peer reference level** (fitted on all of 2021–2024): test rows compared within the same
+  agent and map 11,060, within the agent 3,337, with everyone 1,473. Validation: 8,895, 1,916
+  and 1,859. Train: 244,007, 1,152 and 101.
+- Test log loss on rows with a missing input is 0.4149 (3,740 rows), and 0.4255 on complete rows
+  (12,130). On the unseen agents it runs from 0.3483 (tejo) to 0.4861 (waylay), leaving out
+  the three rows of miks. On Summit it is 0.4462 and on Corrode 0.4322. No intervals.
+
+#### Time, memory and size
+
+| Step | Wall time | Peak memory (resident) |
+|---|---:|---:|
+| `python -m ml.train --development` (40 candidates, no 2026 row) | 38.0 s | 1,530,150,912 bytes |
+| `python -m ml.train` (selection again, 2026, 273,800 explanations) | 71.1 s | 1,284,734,976 bytes |
+| `python -m ml.evaluate` (1,000 resamples × 4 populations) | 77.6 s | 1,413,136,384 bytes |
+| Import the build into an empty PostgreSQL 17 | 51.5 s | 1,011,564,544 bytes |
+| Import the model version | 98.8 s | 1,235,943,424 bytes |
+| Import the model version again (3 times) | 7.3 s, 2.3 s, 1.8 s | not measured |
+
+Importing the version again changed nothing: the four model tables kept their row counts and
+content hashes, the insert, update and delete counters of every table stayed the same, and the
+database stayed at 876,132,019 bytes.
+
+| Table | Rows | Total | Heap | Indexes | Per row |
+|---|---:|---:|---:|---:|---:|
+| `impact_predictions` | 273,800 | 495,353,856 (472 MB) | 447,684,608 | 47,529,984 | 1,809 bytes |
+| `game_players` | 273,800 | 220,241,920 (210 MB) | 172,253,184 | 47,906,816 | 804 bytes |
+| `round_predictions` | 559,386 | 70,230,016 (67 MB) | 33,701,888 | 36,495,360 | 126 bytes |
+| `rounds` | 559,386 | 68,648,960 (65 MB) | 54,583,296 | 14,016,512 | 123 bytes |
+| `games` | 27,380 | 5,578,752 | 3,407,872 | 2,129,920 | 204 bytes |
+| `player_summaries` | 15,452 | 3,072,000 | 1,564,672 | 1,482,752 | 199 bytes |
+| Whole database | | 876,132,019 (836 MB) | | | |
+
+The database was 307,361,459 bytes (293 MB) with the build alone. The model adds 568,770,560
+bytes, and `impact_predictions` is 87% of that.
+
+Where the bytes of a prediction record go. The `detail` column is `json`, stored as text and not
+compressed (a row is under PostgreSQL's 2 kB threshold). It averages 1,378 bytes of a 1,454-byte
+row:
+
+| Part of `detail` | Average bytes | Share |
+|---|---:|---:|
+| `explanation` (of which the eight `top` terms: 483) | 647 | 46.9% |
+| `components` (5.5 entries on average) | 383 | 27.8% |
+| Every other value | 89 | 6.5% |
+| Key names and punctuation | 260 | 18.9% |
+
+The precomputed player totals have 15,452 rows, one per player, and all of them equal a fresh
+aggregation of the records. The two statements `GET /api/players` runs, executed directly in SQL
+21 times each:
+
+| Statement | Median | Fastest | Slowest | Plan |
+|---|---:|---:|---:|---|
+| Count | 1.637 ms | 1.501 ms | 1.927 ms | Sequential scan of the 15,452 summary rows, 191 buffers |
+| Page of 20 | 0.069 ms | 0.064 ms | 0.093 ms | `ix_player_summaries_rank`, then `players_pkey`, 63 buffers |
+| Count, aggregating every record instead | 130.5 ms | 129.2 ms | 187.7 ms | |
+| Page of 20, aggregating every record instead | 163.9 ms | 155.5 ms | 249.9 ms | |
+
+In M2 the same statements read 7,211 summary rows in 0.691 ms and a page in 0.034 ms.
+
+### What `POST /api/analysis/round` must send
+
+The endpoint is unchanged in this stage. This is the contract stage 3 builds on. It is stored in
+the version directory as `round_request` in `feature-schema.json`, and in the bundle's schema.
+
+One row, passed to `ml.models.inference.probabilities(bundle["round_model"], frame, True,
+bundle["round_temperature"])`. The answer is P(Team 1 wins the round); swapping the teams gives
+one minus it.
+
+| Column | Type | Required | Notes |
+|---|---|---|---|
+| `Map` | string | yes | Trained on Abyss, Ascent, Bind, Breeze, Fracture, Haven, Icebox, Lotus, Pearl, Split and Sunset. Any other map is accepted and contributes nothing. |
+| `RoundNumber` | integer ≥ 1 | yes | |
+| `Team1_PreScore`, `Team2_PreScore` | integer ≥ 0 | yes | Rounds won before this one. |
+| `ScoreDiff` | integer | yes | `Team1_PreScore − Team2_PreScore`. |
+| `Team1_Side` | `attack` or `defend` | yes | Known in overtime too: teams swap every round from round 25, and round 25 is played on the sides of round 1. `unknown` is accepted and contributes nothing. |
+| `Phase` | string | yes | `first_half` for rounds 1–12, `second_half` for 13–24, `overtime` after. |
+| `PreviousWin` | 0, 0.5 or 1 | yes | 1 if Team 1 won the previous round of the map, 0 if it lost it, 0.5 on round 1. |
+| `Team1_LoadoutValue`, `Team2_LoadoutValue` | number ≥ 0, credits | no | What each team bought for the round. Known once both have bought. |
+| `Team1_RemainingCredits`, `Team2_RemainingCredits` | number ≥ 0, credits | no | What each team kept after buying. |
+
+- **Send all four economy values or none.** With all four, the economy model answers. It
+  computes `LoadoutDiff`, `RemainingCreditsDiff` and `BuyClassDiff` itself (buy level 0 under
+  5,000 credits of loadout value, 1 from 5,000, 2 from 10,000, 3 from 20,000); values a caller
+  sends under those names are overwritten.
+- **Without economy, or with only some of the four,** the fallback answers: the same kind of
+  model, trained on every 2021–2024 round, with no economy input. The probability is calibrated
+  with the same temperature and is less sharp (test log loss 0.6483 against 0.6223).
+- **Never send 0 for a value that is not known.** Zero is a real loadout value. Leave the column
+  out or send null.
+- **`Patch` and season are not inputs.** A `Patch` column is ignored.
+- **What the endpoint sends today** (`Map`, `Patch`, `RoundNumber`, both pre-scores,
+  `ScoreDiff`, `Team1_Side`, `Phase`, `PreviousWin`, no economy) still returns a prediction, from
+  the fallback. It forces `Team1_Side` to `unknown` in overtime, which this model does not need,
+  and it reports `economy_used: false`, which stays true only until it sends economy.
+- **One imprecision in the stored copy.** Its `known_values` for `Map` lists the 13 maps of the
+  build, as the API's validator does. Corrode and Summit are among them and the model was not
+  trained on either. The table above is exact.
+
+### Setup
+
+| Item | Value |
+|---|---|
+| Commands | `python -I -m ml.train --development`, then `python -I -m ml.train`, then `python -I -m ml.evaluate --version v1-4755c6c4a49d` |
+| Code | Development run at `e69ac49`. Selection record committed as `495e163`. Training run that read 2026 and the evaluation: `495e163`. Clean tree each time, recorded by the scripts |
+| Runs | Development 2026-12-08 08:57:39 UTC; training 08:59:30 UTC; evaluation 09:01:01 UTC |
+| Machine | Apple M2, 8 GB RAM, macOS 27.0, Python 3.12.11 |
+| Packages | numpy 2.2.6, pandas 2.3.3, scikit-learn 1.7.2, xgboost 3.0.5, shap 0.49.1, joblib 1.5.2, scipy 1.18.1 |
+| Data | `data/normalized`, build revision `f79f87ff5c3415492c73e7560953cf3bf18aebc746e5f7ac6ba10fdd725ede72`, read through `vct_build.load`, which checks every file's hash |
+| Database | None for training and evaluation. Sizes and query times: PostgreSQL 17.11 in a throwaway `postgres:17` container (`shared_buffers` 128 MB, 256 MB of shared memory, port 55432), removed with its volume afterwards |
+| Outputs | [`vct-model-evaluation.json`](vct-model-evaluation.json), [`figures/vct-round-calibration.png`](figures/vct-round-calibration.png), [`ml/selection.json`](../ml/selection.json). The version directory `ml/artifacts/v1-4755c6c4a49d` is not in Git |
+
+### Method
+
+- **Split.** By the split stored on each series: 2021–2024 train, 2025 validation, 2026 test.
+- **Order.** The series sequence of stage 2 replaces the date everywhere. It decides which half
+  of 2025 a series falls in, and `ml/features/history.py` follows it.
+- **Candidates.** Declared in [`ml/candidates.py`](../ml/candidates.py): 19 for the round model
+  and 21 for the player model. Nothing was added or dropped after a result.
+- **Selection.** Lowest log loss on the first 249 series of 2025. One temperature per model on
+  the other 249 series: 1.1450 for the round model (validation log loss 0.63215 before, 0.63123
+  after) and 0.9047 for the player model (0.42161 before, 0.42048 after).
+- **The test season was read by one training run.** `--development` drops 2026 rows when it
+  loads, before any feature is built. The second step repeats the selection the same way,
+  compares it with the committed record, and loads 2026 only if they agree. No bug was found
+  afterwards and nothing was run again. The served model is the evaluated model: nothing is
+  refitted on more seasons.
+- **Economy inputs.** Both teams' loadout value and remaining credits, their two differences,
+  and the buy-class difference recomputed from loadout value. All are buy-phase values (stage 2
+  audit). A round without them has NaN, never zero.
+- **B0** predicts 0.5. Every round is trained from both teams' side, so the training prior is
+  exactly 0.5.
+- **B1** is a logistic regression on the buy-class difference alone, fitted on the 384,023
+  training rounds with economy, from both sides. Its coefficient is 0.7937 log-odds per level.
+  Its temperature (1.1547) is fitted on the validation rounds with economy. It predicts 0.5 on a
+  round without economy.
+- **B2** is the declared candidate `logistic__economy_routed__2021-2024`: logistic regression
+  with M's inputs, M's training scope and M's two-model treatment of missing economy.
+  Temperature 1.1836. Uncalibrated, it reproduces the test log loss frozen in the version
+  directory, 0.6429848949.
+- **M** is loaded from its checksummed bundle. Its recomputed test log loss equals the frozen
+  one, 0.6287995211, and the script fails if it does not.
+- **Player baselines.** The declared `kd_only` and `acs_only` candidates of M's scope, each with
+  its own temperature (0.9798 and 0.9456).
+- **Metrics and intervals.** As in M3: log loss, Brier score, ROC-AUC, accuracy at 0.5, ECE over
+  10 equal-width bins; 1,000 resamples of whole series, every model scored on the same draw.
+- **Swap symmetry.** The largest |p + p(swapped) − 1| over 1,000 test rounds is 2.2e-16.
+
+**Mean |SHAP| of the economy model** on the 25,293 test rounds it predicts, one-hot columns
+summed per input:
+
+| Input | Mean \|SHAP\| |
+|---|---:|
+| LoadoutDiff | 0.5555 |
+| ScoreDiff | 0.0984 |
+| Team1_LoadoutValue | 0.0954 |
+| Team2_LoadoutValue | 0.0951 |
+| Team1_Side | 0.0472 |
+
+`BuyClassDiff` follows at 0.0206 and `PreviousWin` at 0.0111. In M3, without economy,
+`PreviousWin` led at 0.4228.
+
+### Not working until stage 3
+
+- **Nothing is activated.** `current.json` was not changed. To serve this version:
+  `python -m scripts.import_data --version v1-4755c6c4a49d --activate` into a database that holds
+  the build.
+- **Records leave out missing components.** `coach.py` does arithmetic on
+  `components[c]["z"]` and `peer_ranges.py` reads `components[c]["value"]` for all six. 62,910
+  records lack Objectives and Clutches, and some lack Damage or Openings.
+- **`ImpactOut` drops the new keys.** `missing_inputs`, `unseen_categories` and
+  `missing_components` are in every record and not in the response schema.
+- **Player totals can be NULL.** 6 players have no average combat score and 11 no ADR;
+  `PlayerOut` requires numbers. `scripts/explain_players.py --compare-live` stops on them with a
+  `TypeError`.
+- **The round endpoint** sends no economy, forces an unknown side in overtime and reports
+  `economy_used: false`.
+- **Not ported, by decision:** `ml/player_research.py`, `ml/improve.py` and the `peer_intervals`,
+  `refine_peer_benchmarks`, `optimize_player`, `research_report`, `explain_players`,
+  `check_holdout` and `verify_*` scripts. They still import. `ml/improve.py` calls `TeamHistory`
+  with dated games, which now needs a sequence, and the `verify_*` scripts recompute old numbers
+  with feature lists that no longer hold `Patch`.
+- **Tests.** The three stage 3 expected failures are unchanged. The 20 `dataset`-marked tests in
+  `backend/tests/test_api.py` still expect the old data.
+
+### Limits
+
+- **One season, read once.** 622 series of 2026. The intervals cover which series were drawn,
+  not another season.
+- **2025 was looked at many times.** It chose the candidates, the economy treatment and the
+  scopes, and its second half fitted the temperatures. Validation numbers are optimistic;
+  the test numbers are the ones to quote.
+- **The candidate list was written before the first training run but committed after it.**
+  Development runs on 2021–2025 happened while the code was still uncommitted. The list's hash in
+  the first scratch record equals the committed one (`86609a97cbce`), and that scratch record is
+  not in Git, so only the commit order from `1e7ea9b` on can be checked from history.
+- **The first two round candidates are 0.00012 apart on validation,** with no interval. The
+  choice between the two scopes is close to a coin flip for the round model, and for the player
+  model the scope chosen on 2025 was not the better one on 2026.
+- **Rounds with economy are not a random sample** (stage 2): they lean to 2022 and away from
+  overtime. The first result table describes those rounds only.
+- **Overtime.** The model has the side in overtime now and still does not beat 0.5 there.
+- **The player model looks at the finished map.** Its probability is an association with having
+  won, not a forecast and not a causal contribution.
+- **A score from fewer than six components is ranked among scores from all six.** The record
+  says which components are missing; the percentile does not adjust for it.
+- **Unseen agents and maps get no special estimate.** They are scored as "no agent in
+  particular". The counts above say how often; the per-agent numbers have no intervals.
+- **The order of play inside a season is inferred** (stage 2). It decides the two halves of
+  2025 but not the train, validation and test seasons.
+- **Slices, the per-agent numbers and the SHAP ranking have no intervals.** SHAP describes the
+  economy model from Team 1's side, before the symmetric average and the temperature.
+- **Size.** The database is 836 MB with one model version. A second version adds about 542 MB.
+- **Timings are single runs** on a laptop, except the two listing statements (21 runs).
+
+### Reproduce
+
+```bash
+git checkout 495e163
+# data/normalized must hold build f79f87ff5c34 (stage 2: python -I -m scripts.build_vct ...)
+python -I -m ml.train --development --selection /tmp/selection.json   # loads no 2026 row
+python -I -m ml.train            # checks ml/selection.json, then reads 2026: v1-4755c6c4a49d
+python -I -m ml.evaluate --version v1-4755c6c4a49d
+python -I -m scripts.first_listed_team data/normalized
+pytest -q -m 'not dataset'
+pytest -q -m dataset ml/tests/test_integrity.py   # needs the build and the version
+
+# Sizes and query times, in a throwaway PostgreSQL 17:
+alembic upgrade head
+python -I -m scripts.import_data --observations data/normalized
+python -I -m scripts.import_data --version v1-4755c6c4a49d     # no --activate
+```
+
+The version ID hashes the build revision, the training code, `requirements.lock` and the bytes
+of `ml/selection.json`. A development run writes a new record with its own time and commit, so
+write it elsewhere when the aim is to get the same ID. At a commit whose training code and
+record are unchanged, `python -m ml.train` finds the version directory and only verifies it
+(9.8 s), without loading a 2026 row.
+
+### What changed and why
+
+**Problem.** The old models were trained on a dataset that ends in January 2022 and could not be
+imported next to the VCT build. The old round model had no economy input and lost to a
+one-input economy baseline (M3). Evaluating a new model honestly needed a season nobody had
+tuned on, and a way to show afterwards that nobody had.
+
+**What was added.**
+- [`ml/preprocessing/dataset.py`](../ml/preprocessing/dataset.py): frames from the build, with a
+  switch that keeps the test season out.
+- [`ml/features/build.py`](../ml/features/build.py): economy inputs, no patch, rates that stay
+  missing. [`ml/models/round.py`](../ml/models/round.py): one object that answers for every
+  round. [`ml/models/context.py`](../ml/models/context.py): a peer index that leaves out what a
+  row does not have.
+- [`ml/candidates.py`](../ml/candidates.py) and a two-step [`ml/train.py`](../ml/train.py);
+  [`ml/selection.json`](../ml/selection.json).
+- [`ml/evaluate.py`](../ml/evaluate.py) for a named version, with separate tables for rounds
+  with and without economy.
+- [`scripts/first_listed_team.py`](../scripts/first_listed_team.py).
+- 44 tests, and the train-to-import test no longer expected to fail. The fast suite is 365
+  passed and 3 expected failures, on SQLite and on PostgreSQL 17. The 7 `dataset`-marked tests in
+  `ml/tests/test_integrity.py` were moved to the new build and pass on it.
+
+**Decisions and alternatives.**
+- **Selection is a committed file, checked by the run that reads the test season.**
+  - A convention ("do not look at 2026") cannot be verified later. A record committed first can:
+    `495e163` holds the choices, and the training run recorded `495e163` as its commit.
+  - The second step does not trust the record blindly. It repeats the selection without 2026 and
+    stops if a selected candidate, a temperature or any candidate's validation log loss differs.
+  - The alternative was one command that selects and scores in a single pass, as before. It
+    gives the same numbers and no evidence of the order.
+- **An economy model plus a fallback, not one model with missing values.**
+  - Both were declared and compared on 2025. With economy they score alike; without it the
+    single model is worse (0.66471 against 0.65112 for depth 5).
+  - A round without economy is not a round with unusual economy. It comes from maps whose
+    economy the source did not record, and a tree that learned "missing goes left" on a quarter
+    of its rows learned something about those maps, not about the round.
+  - The cost is two estimators in the bundle and a rule for partial input: some of the four
+    values is treated as none.
+- **NaN, never zero or a median, for a tree model.** Zero is a real loadout value. A median
+  would give a made-up buy to 114,882 training rounds. Logistic candidates cannot take NaN, so
+  they get the training median and a column that says the value was missing.
+- **Unseen agents and maps contribute nothing.** The one-hot encoder ignores them. Mapping a new
+  agent to its role, or to the most similar known agent, would need knowledge the dataset does
+  not have, and would be a guess presented as data.
+- **Missing inputs are marked in the record, and missing components are left out of it.** A
+  component filled with the peer mean would read as "average" for a player nobody measured.
+- **Two training scopes, chosen on 2025.** 2021–2022 are mostly qualifier brackets (15,343 of
+  22,595 maps), and from 2023 on almost none are (203 of 4,785). For the round model the scope
+  did not matter; for the player model the recent seasons did better on 2025.
+- **The peer context uses all of 2021–2024,** whatever scope the player model chose. It is a
+  reference population, not a fitted predictor, and more rows mean fewer global fallbacks.
+- **B1 predicts 0.5 without economy** rather than being dropped from the all-rounds table. A
+  model that cannot answer has to answer something, and 0.5 is what it knows.
+- **Records are rounded to six decimals.** A line of the prediction file averages 1,379 bytes,
+  against 1,634 in the old version, with three more keys in it.
+- **`Patch` is dropped and the season is not put in its place.** The test season would be a
+  category the model never saw.
+
+**Failure modes.**
+- **The record and a fresh selection disagree** (new data, changed code, another library
+  version): the training run stops before loading 2026 and says which number differs.
+- **The record is edited by hand to pick another candidate:** same stop. A new record is also a
+  new version ID.
+- **The data changes under the model:** the manifest names the build revision, and the importer
+  and `ml.evaluate` refuse another build.
+- **A caller sends zero for unknown economy:** the economy model answers as if both teams bought
+  nothing. The contract forbids it; nothing in the model can detect it.
+- **A new map or agent arrives:** predictions continue, less informed, and the counts in
+  `metrics.json` rise. Summit and Corrode already make up 2,992 of 33,697 test rounds.
+- **A season without any economy:** every round goes to the fallback, and the model is the
+  no-economy model (test log loss 0.6483 on such rounds).
+- **A resample with one outcome only:** ROC-AUC is undefined there; the script counts those
+  resamples instead of failing. There were none in this evaluation.
+
+**Interview questions you should be able to answer**
+
+1. *Your model now beats the economy baseline. How do you know that is not tuning on the test
+   season?*
+   - Every choice was made on 2025: the candidate, the way missing economy is handled, the
+     training scope and the temperature. The development command drops 2026 rows when it loads.
+   - The choices were committed as a file before the run that reads 2026, and that run refuses
+     to continue unless it reproduces them. The commit order is in the history.
+   - It was run once. The margin is small and stated with its interval: 0.0122 log loss, 0.0103
+     to 0.0141, on rounds where both models know the buy.
+   - What it does not show: another season, or rounds without economy, where the baseline has
+     nothing to look at.
+2. *A quarter of the rounds have no economy. Why two models instead of one that handles missing
+   values?*
+   - Both designs were declared in advance and compared on validation. On rounds with economy
+     they are equal. On rounds without, the single model is clearly worse.
+   - Missing economy is a property of the map's source, not of the round. A model trained with
+     it mixes two populations in one set of trees.
+   - The fallback is exactly the no-economy candidate, so its behaviour is known on its own:
+     0.6483 on the test rounds without economy.
+   - The price is a routing rule. A request with some of the four values is treated as having
+     none, and the response should say which model answered.
+3. *The 2026 season has agents and maps the model never saw. What happens to those rows?*
+   - Their one-hot columns are all zero, so the model answers from the other inputs. Nothing is
+     substituted.
+   - They are counted: 2,992 test rounds on two new maps, and 2,641 player rows with a new agent
+     or map. The record of each such row lists what was unseen.
+   - On those slices the numbers are close to the rest (round log loss 0.6409 and 0.6263 against
+     0.6288 overall), but they have no intervals, and one new agent (waylay, 756 rows) is the
+     worst player slice at 0.4861.
+   - The peer index falls back from agent and map to agent, then to everyone, and the record
+     says which level was used.

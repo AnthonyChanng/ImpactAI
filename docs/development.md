@@ -5,9 +5,10 @@
 ## Rebuild in progress: the VCT 2021–2026 dataset
 
 The database schema at head holds the VCT dataset, not the one the rest of this guide describes.
-Stage 2 of the rebuild is done: the data can be built and imported. Training (stage 4) and the
-API and frontend (stage 3) still expect the old dataset, so **the quick start below does not
-work at head**. See the stage 2 entry in the [results log](results.md) for what fails.
+Stages 2 and 4 of the rebuild are done: the data can be built and imported, and both models are
+trained on it. The API and frontend (stage 3) still expect the old dataset, so **the quick start
+below does not work at head**. See the stage 2 and stage 4 entries in the
+[results log](results.md) for what fails.
 
 What works now, from the repo root, with the Kaggle dataset unpacked in `data/vct/`:
 
@@ -15,6 +16,9 @@ What works now, from the repo root, with the Kaggle dataset unpacked in `data/vc
 python -I -m scripts.build_vct data/vct --output data/normalized --report docs/vct-build-report.json
 alembic upgrade head            # needs a new, empty database
 python -m scripts.import_data --observations data/normalized
+python -I -m ml.train           # verifies or trains the version that ml/selection.json describes
+python -m scripts.import_data --version v1-4755c6c4a49d
+python -I -m ml.evaluate --version v1-4755c6c4a49d
 ```
 
 - The build writes eight CSVs and `quality_report.json` to `data/normalized/` (git-ignored).
@@ -22,8 +26,13 @@ python -m scripts.import_data --observations data/normalized
   dataset cannot be given the other's columns.
 - Importing the same build again changes nothing. A database holds one build; another build is
   refused.
-- `python -m scripts.import_data --version ...` needs a model trained on the imported build.
-  None exists until stage 4.
+- Training has two steps. `python -I -m ml.train --development` loads no 2026 row, compares
+  every candidate in `ml/candidates.py` on 2025 and writes `ml/selection.json`. That file is
+  committed before `python -I -m ml.train` is run: the second step repeats the selection,
+  stops if it differs from the file, and only then reads 2026 and writes
+  `ml/artifacts/<version>/`. A new selection record is a new version.
+- `python -m scripts.import_data --version ...` needs a version trained on the imported build.
+  Add `--activate` to make it the served version; nothing has been activated yet.
 
 ## Quick start with Docker Compose
 

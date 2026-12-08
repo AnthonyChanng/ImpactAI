@@ -113,6 +113,26 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def cache_headers(request, call_next):
+    """Let a CDN keep successful GET /api responses, when the host asks for it.
+
+    Off unless CDN_CACHE_SECONDS is set. A browser keeps a response for a minute and a CDN for
+    the configured time. Never on /health or /ready, on a POST, or on an error response.
+    """
+    response = await call_next(request)
+    seconds = settings.cdn_cache_seconds
+    if (
+        seconds > 0
+        and request.method == "GET"
+        and request.url.path.startswith("/api/")
+        and response.status_code == 200
+    ):
+        response.headers["Cache-Control"] = "public, max-age=60"
+        response.headers["CDN-Cache-Control"] = f"max-age={seconds}"
+    return response
+
+
 @app.exception_handler(StarletteHTTPException)
 async def http_error(_, exc):
     return JSONResponse(
@@ -750,13 +770,18 @@ def coach(body: CoachRequest, request: Request, db: Session = DB, version: str =
     ).first()
     if not row:
         raise HTTPException(404, "Player performance not found")
-    cached = db.scalar(
-        select(CoachingReport).where(
-            CoachingReport.game_id == body.game_id,
-            CoachingReport.player_id == body.player_id,
-            CoachingReport.version == version,
+    # With storage off the report is computed and returned, and the table is neither read
+    # nor written.
+    store = settings.store_coach_reports
+    cached = None
+    if store:
+        cached = db.scalar(
+            select(CoachingReport).where(
+                CoachingReport.game_id == body.game_id,
+                CoachingReport.player_id == body.player_id,
+                CoachingReport.version == version,
+            )
         )
-    )
     performance = performance_out(row)
     history = earlier_performances(db, version, row)
     signature = evidence_signature(performance, history)
@@ -766,7 +791,7 @@ def coach(body: CoachRequest, request: Request, db: Session = DB, version: str =
         and cached.report.get("history_signature") == signature
     )
     report = cached.report if fresh else evidence_coach(performance, history)
-    if not fresh:
+    if store and not fresh:
         if cached:
             cached.report = report
         else:

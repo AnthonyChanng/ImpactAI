@@ -17,7 +17,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateSchema, DropSchema
@@ -25,7 +25,7 @@ from sqlalchemy.schema import CreateSchema, DropSchema
 from backend.app.core.config import settings
 from backend.app.core.database import create_database_engine, get_db
 from backend.app.main import app
-from backend.app.models import PlayerSeasonSummary
+from backend.app.models import CoachingReport, PlayerSeasonSummary
 from backend.app.repositories.analytics import live_player_list_queries
 from backend.app.schemas import PlayerOut
 from ml.features.build import COMPONENTS, ECONOMY_VALUES
@@ -341,6 +341,68 @@ def test_an_agent_and_a_map_the_model_never_saw_are_named(served):
     new_map = game_where(served, Map="Corrode")
     rows = get(served, f"/api/matches/{new_map.GameID}/players")["data"]
     assert all("Map" in row["impact"]["unseen_categories"] for row in rows)
+
+
+def cache_headers(response):
+    return response.headers.get("cache-control"), response.headers.get("cdn-cache-control")
+
+
+def test_cache_headers_only_when_asked_and_only_on_successful_api_gets(served, monkeypatch):
+    client = served.client
+    coach = {
+        "player_id": player_named(served, "Beta 4"),
+        "game_id": int(game_where(served, Season=2025, MatchType="Week 2").GameID),
+    }
+    # Off by default: a local API sends none.
+    assert cache_headers(client.get("/api/matches")) == (None, None)
+
+    monkeypatch.setattr(settings, "cdn_cache_seconds", 86400)
+    for url in ("/api/matches", "/api/models/metrics", "/api/players?season=2025"):
+        response = client.get(url)
+        assert response.status_code == 200, url
+        assert cache_headers(response) == ("public, max-age=60", "max-age=86400"), url
+    for response, status in (
+        (client.get("/health"), 200),
+        (client.get("/ready"), 200),
+        (client.get("/api/matches/2147483647"), 404),
+        (client.get("/api/matches", params={"page": 0}), 422),
+        (client.get("/api/unknown"), 404),
+        (client.post("/api/analysis/coach", json=coach), 200),
+        (client.post("/api/analysis/round", json={}), 422),
+    ):
+        assert response.status_code == status, response.request.url
+        assert cache_headers(response) == (None, None), response.request.url
+
+
+def stored_reports(served):
+    with served.engine.connect() as connection:
+        return connection.scalar(select(func.count()).select_from(CoachingReport))
+
+
+def test_the_coach_stores_a_report_unless_storage_is_off(served, monkeypatch):
+    body = {
+        "player_id": player_named(served, "Beta 4"),
+        "game_id": int(game_where(served, Season=2025, MatchType="Week 3").GameID),
+    }
+    before = stored_reports(served)
+    monkeypatch.setattr(settings, "store_coach_reports", False)
+    off = served.client.post("/api/analysis/coach", json=body)
+    assert off.status_code == 200, off.text
+    assert off.json()["data"]["evidence"]
+    assert stored_reports(served) == before
+
+    monkeypatch.setattr(settings, "store_coach_reports", True)
+    on = served.client.post("/api/analysis/coach", json=body)
+    assert on.json()["data"] == off.json()["data"]
+    assert stored_reports(served) == before + 1
+    again = served.client.post("/api/analysis/coach", json=body)
+    assert again.json()["data"] == on.json()["data"]
+    assert stored_reports(served) == before + 1
+
+    # Off again: a stored report is neither read nor replaced.
+    monkeypatch.setattr(settings, "store_coach_reports", False)
+    assert served.client.post("/api/analysis/coach", json=body).json()["data"] == on.json()["data"]
+    assert stored_reports(served) == before + 1
 
 
 def round_request(served, **body):

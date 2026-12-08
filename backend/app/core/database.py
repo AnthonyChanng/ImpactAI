@@ -17,6 +17,11 @@ def create_database_engine(url):
             "pool_size": 1,
             "max_overflow": 0,
         }
+    else:
+        # A hosted PostgreSQL may suspend when idle and close its connections (Neon's free
+        # compute does after five minutes). pool_pre_ping below replaces a dead connection
+        # before a request uses it; recycling retires connections before that idle limit.
+        options = {"pool_recycle": 240}
     engine = create_engine(url, pool_pre_ping=True, hide_parameters=True, **options)
     if url.startswith("sqlite"):
 

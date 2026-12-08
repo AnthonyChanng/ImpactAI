@@ -1,0 +1,711 @@
+{
+  "protocol": "M3: evaluate the frozen round model against stronger baselines on the unchanged held-out split.\n\nProtocol, fixed before any test outcome is read:\n\n- Splits are the supplied chronological MatchID splits. Nothing is re-split or re-sampled.\n- Models, all predicting P(Team1 wins the round):\n  - B0: constant 0.5. Training sees every round from both teams' perspectives (as ml/train.py\n    does), so the training prior is exactly 0.5. The unbalanced Team1 training win rate is\n    reported separately as an asymmetric reference, not as B0.\n  - B1: one-feature logistic regression on the buy-type difference (Team1 level minus Team2\n    level, eco=0 < semi-eco=1 < semi-buy=2 < full-buy=3).\n  - B2: logistic regression on the same standardized features as the round model.\n  - M: the active, frozen calibrated XGBoost round model, loaded from its checked bundle.\n- B1 and B2 follow M's recipe: fit on train with both perspectives, then fit one temperature on\n  the second half of validation series.\n- Diagnostics that inform decisions (buy-type timing, bank quality, ablations) use train or\n  validation only. The test period is read once, for the final metrics.\n- Uncertainty: 1,000 paired series-cluster bootstrap resamples. Maps in one series are\n  correlated, so whole series are resampled, and every model is scored on the same resample.",
+  "environment": {
+    "command": "python -m ml.evaluate",
+    "git_sha": "0065d93a124d08d10d5395f763c8592969ddf423",
+    "git_dirty": false,
+    "run_at": "2026-12-08T04:25:07+00:00",
+    "hardware": {
+      "machine": "arm64",
+      "cpu": "Apple M2",
+      "memory_bytes": 8589934592,
+      "os": "macOS-27.0-arm64-arm-64bit"
+    },
+    "python": "3.12.11",
+    "packages": {
+      "numpy": "2.2.6",
+      "pandas": "2.3.3",
+      "scikit-learn": "1.7.2",
+      "xgboost": "3.0.5",
+      "shap": "0.49.1",
+      "scipy": "1.18.1"
+    },
+    "data": {
+      "directory": "data/source",
+      "sha256": {
+        "games_joined.csv": "6a2931cfaecb0b59614513565d0f9f74e4b4ac21ee1437b62542f327b39b3f4a",
+        "players_joined.csv": "349fa8af560f36ea75a36d6ddcc115ef405b01af5ee0ddd23c05bcbbfcd18b94",
+        "rounds_normalized.csv": "5653d2d0fe79ad66759788def36fe37d8d406cdc2827e95e63d3a3f4c99b05b2"
+      }
+    }
+  },
+  "artifact_version": "v1-1c8c8207cf73",
+  "splits": {
+    "train": {
+      "first": "2020-07-31T14:00:00",
+      "last": "2021-07-20T15:00:00",
+      "series": 4482,
+      "games": 9118,
+      "rounds": 188453,
+      "team1_win_rate": 0.5819063639209776
+    },
+    "validation": {
+      "first": "2021-07-20T15:00:19",
+      "last": "2021-10-12T22:20:00",
+      "series": 961,
+      "games": 2191,
+      "rounds": 45125,
+      "team1_win_rate": 0.5751578947368421
+    },
+    "test": {
+      "first": "2021-10-13T05:00:00",
+      "last": "2022-01-08T15:30:00",
+      "series": 961,
+      "games": 1919,
+      "rounds": 39585,
+      "team1_win_rate": 0.5852469369710749
+    }
+  },
+  "definitions": {
+    "B0": "constant 0.5; the perspective-balanced training prior",
+    "B1": "logistic regression on BuyTypeDiff (eco=0, semi-eco=1, semi-buy=2, full-buy=3), both perspectives, temperature on the second half of validation series",
+    "B2": "logistic regression (C=0.3) on ROUND_CAT + ROUND_NUM, standardized, both perspectives, temperature on the second half of validation series",
+    "M": "frozen xgboost_depth5 from v1-1c8c8207cf73, temperature 0.8740564300563524",
+    "ece": "10 equal-width bins, weighted by bin size",
+    "accuracy": "predict Team1 when p >= 0.5; B0 therefore always predicts Team1"
+  },
+  "temperatures": {
+    "B1": 0.9506245880312252,
+    "B2": 0.9740561453835199,
+    "M": 0.8740564300563524
+  },
+  "b1_coefficient": 0.7729052461533756,
+  "timing_diagnostics_train": {
+    "rows": 188453,
+    "buy_type_diff_auc": {
+      "current_round_winner": 0.681071445051609,
+      "previous_round_winner": 0.7740965533422479,
+      "next_round_winner": 0.49036702720848
+    },
+    "pistol_rounds": 18235,
+    "pistol_rounds_both_eco_share": 1.0,
+    "bank_diff_auc_current_round_winner": 0.5208545722897037,
+    "bank_values_above_team_maximum": 2,
+    "bank_max": 500000.0
+  },
+  "test": {
+    "clusters": 961,
+    "resamples": 1000,
+    "models": {
+      "B0": {
+        "log_loss": {
+          "estimate": 0.6931471805599453,
+          "ci95": [
+            0.6931471805599452,
+            0.6931471805599454
+          ]
+        },
+        "brier": {
+          "estimate": 0.25,
+          "ci95": [
+            0.25,
+            0.25
+          ]
+        },
+        "roc_auc": {
+          "estimate": 0.5,
+          "ci95": [
+            0.5,
+            0.5
+          ]
+        },
+        "accuracy": {
+          "estimate": 0.5852469369710749,
+          "ci95": [
+            0.5786483777501279,
+            0.5916384394284822
+          ]
+        },
+        "ece": {
+          "estimate": 0.0852469369710749,
+          "ci95": [
+            0.07864837775012791,
+            0.0916384394284822
+          ]
+        }
+      },
+      "B1": {
+        "log_loss": {
+          "estimate": 0.6143571837292388,
+          "ci95": [
+            0.6107116743332518,
+            0.6175612569563946
+          ]
+        },
+        "brier": {
+          "estimate": 0.21411037270860467,
+          "ci95": [
+            0.21255394471416972,
+            0.21553692355014298
+          ]
+        },
+        "roc_auc": {
+          "estimate": 0.6938362536787465,
+          "ci95": [
+            0.6896057801299448,
+            0.6985459534672183
+          ]
+        },
+        "accuracy": {
+          "estimate": 0.6613363647846406,
+          "ci95": [
+            0.6563744216518859,
+            0.6663922651437338
+          ]
+        },
+        "ece": {
+          "estimate": 0.06244727701614799,
+          "ci95": [
+            0.057800256657289495,
+            0.06734783550651018
+          ]
+        }
+      },
+      "B2": {
+        "log_loss": {
+          "estimate": 0.6636568955533992,
+          "ci95": [
+            0.6612655554224681,
+            0.6661317163250202
+          ]
+        },
+        "brier": {
+          "estimate": 0.23543330955473335,
+          "ci95": [
+            0.23426349934153903,
+            0.23663506548664384
+          ]
+        },
+        "roc_auc": {
+          "estimate": 0.6143864266396921,
+          "ci95": [
+            0.6083645942442885,
+            0.6202592217594467
+          ]
+        },
+        "accuracy": {
+          "estimate": 0.6144499178981938,
+          "ci95": [
+            0.6099148078497395,
+            0.6193638771216088
+          ]
+        },
+        "ece": {
+          "estimate": 0.05865331001338273,
+          "ci95": [
+            0.054258259423232855,
+            0.06302807237722412
+          ]
+        }
+      },
+      "M": {
+        "log_loss": {
+          "estimate": 0.6356013700814557,
+          "ci95": [
+            0.6325396188275073,
+            0.6387302787930524
+          ]
+        },
+        "brier": {
+          "estimate": 0.22353015700040677,
+          "ci95": [
+            0.22215589337510944,
+            0.22494758423216538
+          ]
+        },
+        "roc_auc": {
+          "estimate": 0.6649856266424391,
+          "ci95": [
+            0.6595951151121819,
+            0.6705276727886136
+          ]
+        },
+        "accuracy": {
+          "estimate": 0.6217001389415182,
+          "ci95": [
+            0.616630030667005,
+            0.6268418526919386
+          ]
+        },
+        "ece": {
+          "estimate": 0.054215081403867396,
+          "ci95": [
+            0.050127224172508505,
+            0.05853356751041077
+          ]
+        }
+      }
+    },
+    "differences": {
+      "M - B0": {
+        "log_loss": {
+          "estimate": -0.05754581047848961,
+          "ci95": [
+            -0.060607561732437934,
+            -0.054416901766892796
+          ],
+          "verdict": "M better"
+        },
+        "brier": {
+          "estimate": -0.026469842999593235,
+          "ci95": [
+            -0.027844106624890556,
+            -0.025052415767834613
+          ],
+          "verdict": "M better"
+        },
+        "roc_auc": {
+          "estimate": 0.1649856266424391,
+          "ci95": [
+            0.1595951151121819,
+            0.17052767278861353
+          ],
+          "verdict": "M better"
+        },
+        "accuracy": {
+          "estimate": 0.03645320197044333,
+          "ci95": [
+            0.029577314084413536,
+            0.04384188672255959
+          ],
+          "verdict": "M better"
+        },
+        "ece": {
+          "estimate": -0.0310318555672075,
+          "ci95": [
+            -0.03405450900441233,
+            -0.027588214984848883
+          ],
+          "verdict": "M better"
+        }
+      },
+      "M - B1": {
+        "log_loss": {
+          "estimate": 0.02124418635221692,
+          "ci95": [
+            0.01829423865714789,
+            0.024526549548072353
+          ],
+          "verdict": "B1 better"
+        },
+        "brier": {
+          "estimate": 0.009419784291802097,
+          "ci95": [
+            0.008140386037937184,
+            0.010880465818721232
+          ],
+          "verdict": "B1 better"
+        },
+        "roc_auc": {
+          "estimate": -0.028850627036307364,
+          "ci95": [
+            -0.03411466802735818,
+            -0.02415184432012429
+          ],
+          "verdict": "B1 better"
+        },
+        "accuracy": {
+          "estimate": -0.03963622584312243,
+          "ci95": [
+            -0.044966012614093935,
+            -0.03455214038736545
+          ],
+          "verdict": "B1 better"
+        },
+        "ece": {
+          "estimate": -0.008232195612280592,
+          "ci95": [
+            -0.010027060819031793,
+            -0.006343773069576213
+          ],
+          "verdict": "M better"
+        }
+      },
+      "M - B2": {
+        "log_loss": {
+          "estimate": -0.028055525471943565,
+          "ci95": [
+            -0.029878357011250294,
+            -0.026101550087372104
+          ],
+          "verdict": "M better"
+        },
+        "brier": {
+          "estimate": -0.011903152554326585,
+          "ci95": [
+            -0.012645938820353902,
+            -0.011132763914911577
+          ],
+          "verdict": "M better"
+        },
+        "roc_auc": {
+          "estimate": 0.05059920000274698,
+          "ci95": [
+            0.047670821368369524,
+            0.0534927558018239
+          ],
+          "verdict": "M better"
+        },
+        "accuracy": {
+          "estimate": 0.007250221043324401,
+          "ci95": [
+            0.003835056612568366,
+            0.010321860699276805
+          ],
+          "verdict": "M better"
+        },
+        "ece": {
+          "estimate": -0.004438228609515336,
+          "ci95": [
+            -0.005520150896101207,
+            -0.0030632516186249598
+          ],
+          "verdict": "M better"
+        }
+      }
+    }
+  },
+  "test_b2_uncalibrated": {
+    "log_loss": 0.6636653524088212,
+    "brier": 0.23543837854686966,
+    "roc_auc": 0.6143507337442878,
+    "accuracy": 0.6144499178981938,
+    "ece": 0.05894715531441235
+  },
+  "test_asymmetric_team1_rate_reference": {
+    "p": 0.5819063639209776,
+    "log_loss": 0.6785648068511624,
+    "brier": 0.24274411916535263,
+    "roc_auc": 0.5,
+    "accuracy": 0.5852469369710749,
+    "ece": 0.0033405730500687715
+  },
+  "ablation_validation": [
+    {
+      "removed": "none (full model)",
+      "validation_log_loss": 0.6355255676360129,
+      "delta_log_loss": 0.0,
+      "validation_roc_auc": 0.6698916335074907,
+      "delta_roc_auc": 0.0
+    },
+    {
+      "removed": "score state",
+      "validation_log_loss": 0.6422219630176516,
+      "delta_log_loss": 0.006696395381638687,
+      "validation_roc_auc": 0.6591529937324623,
+      "delta_roc_auc": -0.010738639775028425
+    },
+    {
+      "removed": "previous-round winner",
+      "validation_log_loss": 0.6600110960322486,
+      "delta_log_loss": 0.024485528396235745,
+      "validation_roc_auc": 0.6082083390279092,
+      "delta_roc_auc": -0.06168329447958154
+    },
+    {
+      "removed": "round number/phase",
+      "validation_log_loss": 0.6413801647723016,
+      "delta_log_loss": 0.005854597136288775,
+      "validation_roc_auc": 0.6644438111771136,
+      "delta_roc_auc": -0.005447822330377106
+    },
+    {
+      "removed": "map",
+      "validation_log_loss": 0.6356756148806515,
+      "delta_log_loss": 0.00015004724463862917,
+      "validation_roc_auc": 0.6692730378753546,
+      "delta_roc_auc": -0.0006185956321360653
+    },
+    {
+      "removed": "patch",
+      "validation_log_loss": 0.635381620696629,
+      "delta_log_loss": -0.0001439469393839099,
+      "validation_roc_auc": 0.670281930931943,
+      "delta_roc_auc": 0.00039029742445229054
+    },
+    {
+      "removed": "side",
+      "validation_log_loss": 0.6358644127859114,
+      "delta_log_loss": 0.00033884514989857006,
+      "validation_roc_auc": 0.6693573747419663,
+      "delta_roc_auc": -0.0005342587655243758
+    }
+  ],
+  "shap": {
+    "method": "TreeSHAP (tree-path dependent)",
+    "rows": 39585,
+    "ranking": [
+      {
+        "feature": "PreviousWin",
+        "mean_abs_shap": 0.42278460592946215
+      },
+      {
+        "feature": "ScoreDiff",
+        "mean_abs_shap": 0.12579945142297327
+      },
+      {
+        "feature": "RoundNumber",
+        "mean_abs_shap": 0.11537107682286486
+      },
+      {
+        "feature": "Team1_PreScore",
+        "mean_abs_shap": 0.05503478162881035
+      },
+      {
+        "feature": "Team2_PreScore",
+        "mean_abs_shap": 0.04901632073376441
+      },
+      {
+        "feature": "Team1_Side",
+        "mean_abs_shap": 0.036968368874374144
+      },
+      {
+        "feature": "Map",
+        "mean_abs_shap": 0.02037527490488984
+      },
+      {
+        "feature": "Phase",
+        "mean_abs_shap": 0.006759408201211209
+      },
+      {
+        "feature": "Patch",
+        "mean_abs_shap": 0.0029546107524460654
+      }
+    ]
+  },
+  "reliability_test": {
+    "B0": [
+      {
+        "bin": [
+          0.5,
+          0.6
+        ],
+        "n": 39585,
+        "mean_predicted": 0.5,
+        "observed": 0.5852469369710749
+      }
+    ],
+    "B1": [
+      {
+        "bin": [
+          0.0,
+          0.1
+        ],
+        "n": 188,
+        "mean_predicted": 0.08023563548049598,
+        "observed": 0.1276595744680851
+      },
+      {
+        "bin": [
+          0.1,
+          0.2
+        ],
+        "n": 3404,
+        "mean_predicted": 0.16436534452586177,
+        "observed": 0.17068155111633374
+      },
+      {
+        "bin": [
+          0.3,
+          0.4
+        ],
+        "n": 4534,
+        "mean_predicted": 0.3072409571113437,
+        "observed": 0.4305249228054698
+      },
+      {
+        "bin": [
+          0.5,
+          0.6
+        ],
+        "n": 20058,
+        "mean_predicted": 0.5,
+        "observed": 0.5759796589889321
+      },
+      {
+        "bin": [
+          0.6,
+          0.7
+        ],
+        "n": 5947,
+        "mean_predicted": 0.6927590428886563,
+        "observed": 0.7038843114175214
+      },
+      {
+        "bin": [
+          0.8,
+          0.9
+        ],
+        "n": 5180,
+        "mean_predicted": 0.835634655474138,
+        "observed": 0.8918918918918919
+      },
+      {
+        "bin": [
+          0.9,
+          1.0
+        ],
+        "n": 274,
+        "mean_predicted": 0.919764364519504,
+        "observed": 0.916058394160584
+      }
+    ],
+    "B2": [
+      {
+        "bin": [
+          0.2,
+          0.3
+        ],
+        "n": 18,
+        "mean_predicted": 0.29471665751509374,
+        "observed": 0.3888888888888889
+      },
+      {
+        "bin": [
+          0.3,
+          0.4
+        ],
+        "n": 10052,
+        "mean_predicted": 0.3723714306503716,
+        "observed": 0.4443891762833267
+      },
+      {
+        "bin": [
+          0.4,
+          0.5
+        ],
+        "n": 6848,
+        "mean_predicted": 0.43461384691421917,
+        "observed": 0.49751752336448596
+      },
+      {
+        "bin": [
+          0.5,
+          0.6
+        ],
+        "n": 4225,
+        "mean_predicted": 0.5632888059719602,
+        "observed": 0.6395266272189349
+      },
+      {
+        "bin": [
+          0.6,
+          0.7
+        ],
+        "n": 18279,
+        "mean_predicted": 0.6367820753518774,
+        "observed": 0.6825318671699765
+      },
+      {
+        "bin": [
+          0.7,
+          0.8
+        ],
+        "n": 163,
+        "mean_predicted": 0.7057925268055332,
+        "observed": 0.6625766871165644
+      }
+    ],
+    "M": [
+      {
+        "bin": [
+          0.0,
+          0.1
+        ],
+        "n": 410,
+        "mean_predicted": 0.07341574950189125,
+        "observed": 0.08292682926829269
+      },
+      {
+        "bin": [
+          0.1,
+          0.2
+        ],
+        "n": 1216,
+        "mean_predicted": 0.14044394354507522,
+        "observed": 0.17105263157894737
+      },
+      {
+        "bin": [
+          0.2,
+          0.3
+        ],
+        "n": 653,
+        "mean_predicted": 0.26415229548812824,
+        "observed": 0.33078101071975496
+      },
+      {
+        "bin": [
+          0.3,
+          0.4
+        ],
+        "n": 5320,
+        "mean_predicted": 0.3552804525689523,
+        "observed": 0.43740601503759396
+      },
+      {
+        "bin": [
+          0.4,
+          0.5
+        ],
+        "n": 9002,
+        "mean_predicted": 0.4543635023617527,
+        "observed": 0.5325483225949789
+      },
+      {
+        "bin": [
+          0.5,
+          0.6
+        ],
+        "n": 8740,
+        "mean_predicted": 0.5477928099424942,
+        "observed": 0.605720823798627
+      },
+      {
+        "bin": [
+          0.6,
+          0.7
+        ],
+        "n": 10536,
+        "mean_predicted": 0.6507184302933576,
+        "observed": 0.67625284738041
+      },
+      {
+        "bin": [
+          0.7,
+          0.8
+        ],
+        "n": 1535,
+        "mean_predicted": 0.7335131855663337,
+        "observed": 0.7752442996742671
+      },
+      {
+        "bin": [
+          0.8,
+          0.9
+        ],
+        "n": 1641,
+        "mean_predicted": 0.8560496554877394,
+        "observed": 0.9055453991468617
+      },
+      {
+        "bin": [
+          0.9,
+          1.0
+        ],
+        "n": 532,
+        "mean_predicted": 0.9264158649103982,
+        "observed": 0.9266917293233082
+      }
+    ]
+  },
+  "checks": {
+    "m_test_log_loss": 0.6356013700814557,
+    "frozen_test_log_loss": 0.6356013699836357,
+    "m_reproduces_frozen_artifact": true,
+    "b2_uncalibrated_test_log_loss": 0.6636653524088212,
+    "frozen_logistic_uncalibrated_test_log_loss": 0.6636653524088212,
+    "retrained_full_vs_frozen_max_abs_validation_diff": 0.0,
+    "b2_reproduces_frozen_logistic": true
+  }
+}

@@ -365,3 +365,241 @@ tested against.
    - Every run passed the sleep checks. An earlier session that ran during sleep was thrown out.
    - The power source changed mid-session, but the AC-only round shows the same result.
    - Other endpoints did not change, so the gain is specific to this query, not the machine.
+
+---
+
+## M3: Honest model evaluation with real baselines (2026-12-08)
+
+### Result
+
+The active round model (`v1-1c8c8207cf73`, XGBoost depth 5 with temperature calibration) was
+compared with three baselines on the unchanged test period. That period has 39,585 rounds in 961
+series, from 2021-10-13 to 2022-01-08. Brackets are 95% intervals from 1,000 paired series-bootstrap
+resamples. Lower log loss, Brier score and ECE are better; higher ROC-AUC and accuracy are better.
+
+| Model | Log loss | Brier | ROC-AUC | Accuracy | ECE (10 bins) |
+|---|---:|---:|---:|---:|---:|
+| B0: constant 0.5 | 0.6931 | 0.2500 | 0.5000 | 58.52% [57.86, 59.16] | 0.0852 [0.0786, 0.0916] |
+| B1: buy-type difference (one feature) | 0.6144 [0.6107, 0.6176] | 0.2141 [0.2126, 0.2155] | 0.6938 [0.6896, 0.6985] | 66.13% [65.64, 66.64] | 0.0624 [0.0578, 0.0673] |
+| B2: logistic regression, same features as M | 0.6637 [0.6613, 0.6661] | 0.2354 [0.2343, 0.2366] | 0.6144 [0.6084, 0.6203] | 61.44% [60.99, 61.94] | 0.0587 [0.0543, 0.0630] |
+| M: active XGBoost + temperature | 0.6356 [0.6325, 0.6387] | 0.2235 [0.2222, 0.2249] | 0.6650 [0.6596, 0.6705] | 62.17% [61.66, 62.68] | 0.0542 [0.0501, 0.0585] |
+
+Paired differences, M minus baseline. Each difference is computed on the same resampled series:
+
+| Difference | Log loss | Brier | ROC-AUC | Accuracy (points) | ECE |
+|---|---:|---:|---:|---:|---:|
+| M − B0 | −0.0575 [−0.0606, −0.0544] | −0.0265 [−0.0278, −0.0251] | +0.1650 [+0.1596, +0.1705] | +3.65 [+2.96, +4.38] | −0.0310 [−0.0341, −0.0276] |
+| M − B1 | **+0.0212 [+0.0183, +0.0245]** | +0.0094 [+0.0081, +0.0109] | −0.0289 [−0.0341, −0.0242] | −3.96 [−4.50, −3.46] | −0.0082 [−0.0100, −0.0063] |
+| M − B2 | **−0.0281 [−0.0299, −0.0261]** | −0.0119 [−0.0126, −0.0111] | +0.0506 [+0.0477, +0.0535] | +0.73 [+0.38, +1.03] | −0.0044 [−0.0055, −0.0031] |
+
+- **M beats B2 on every metric.** It uses the same inputs as the logistic regression, and its log
+  loss is 0.0281 lower (95% CI 0.0261 to 0.0299). The trees find structure the linear model misses.
+- **M loses to B1, a one-feature economy baseline.** It loses on log loss, Brier score, ROC-AUC
+  and accuracy. B1's log loss is 0.0212 lower (95% CI 0.0183 to 0.0245), and its accuracy is 3.96
+  points higher. M is better only on calibration error (ECE).
+  - The two have different information. B1 knows each team's buy for the round, which exists only
+    after the buy phase. M predicts before the buy phase, from score and round history only.
+  - So the honest reading is "economy is the largest signal the model is missing", not "the
+    model is good".
+- **The old README claim was weak, as the spec warned.** It said the model reduced log loss by 8.3%
+  relative to a constant prior. B0 is a coin flip, and any informative model beats it.
+
+What this supports on a resume: "On 39,585 chronologically held-out rounds, a paired series
+bootstrap showed the XGBoost model beats a same-feature logistic baseline by 0.028 log loss (95% CI
+0.026–0.030). A one-feature buy-type baseline beats it by 0.021 (0.018–0.025), which identified
+economy as the largest missing signal." It does not support "beat an economy baseline".
+
+### Setup
+
+| Item | Value |
+|---|---|
+| Command | `python -m ml.evaluate` (wall time 67 s) |
+| Code | `0065d93`, clean tree (recorded by the script) |
+| Run | 2026-12-08 04:25:07 UTC |
+| Machine | Apple M2, 8 GB RAM, macOS 27.0, Python 3.12.11 |
+| Packages | numpy 2.2.6, pandas 2.3.3, scikit-learn 1.7.2, xgboost 3.0.5, shap 0.49.1, scipy 1.18.1 |
+| Data | `data/source/*.csv` from the supplied archive. SHA-256 for every file is in the output; `rounds_normalized.csv` begins `5653d2d0fe79`. |
+| Database | None. The script reads the CSVs and the checksummed model bundle directly. |
+| Outputs | [`baseline-evaluation.json`](baseline-evaluation.json), [`figures/calibration.png`](figures/calibration.png) |
+
+The splits are the supplied chronological, series-grouped splits, unchanged:
+
+| Split | First match | Last match | Series | Games | Rounds | Team1 win rate |
+|---|---|---|---:|---:|---:|---:|
+| Train | 2020-07-31 | 2021-07-20 | 4,482 | 9,118 | 188,453 | 58.19% |
+| Validation | 2021-07-20 | 2021-10-12 | 961 | 2,191 | 45,125 | 57.52% |
+| Test | 2021-10-13 | 2022-01-08 | 961 | 1,919 | 39,585 | 58.52% |
+
+### Method
+
+- **B0** predicts 0.5 for every round. Training shows every round from both teams' perspectives,
+  so the training prior is exactly 0.5. The unbalanced Team1 training rate (0.5819) is reported
+  separately as an asymmetric reference: its test log loss is 0.6786 and its ECE is 0.0033. It is
+  not B0, because no symmetric model can use team order.
+- **B1** is a logistic regression on one feature: Team1's buy level minus Team2's, with eco=0,
+  semi-eco=1, semi-buy=2, full-buy=3. Its fitted coefficient is 0.7729 log-odds per level.
+- **B2** is the logistic regression `ml/train.py` already compares, on the same standardized
+  round features as M. Uncalibrated, it reproduces the recorded test log loss, 0.6636653524.
+- **Calibration.** B1 and B2 get M's recipe: trained on both perspectives, with one temperature fitted
+  on the second half of validation series. The temperatures are 0.9506 (B1), 0.9741 (B2) and 0.8741
+  (M, frozen).
+- **M** is loaded from its checksummed bundle. Its recomputed test log loss matches the frozen
+  artifact to within 1e-9, and the script fails if it does not.
+- **Metrics.**
+  - Log loss, Brier score, ROC-AUC, accuracy, and ECE over 10 equal-width bins.
+  - Accuracy predicts Team1 when p ≥ 0.5, so B0 always predicts Team1. That is why its accuracy
+    equals the test Team1 rate.
+- **Intervals.** Each of the 1,000 resamples draws 961 test series with replacement. Every model is
+  scored on the same draw, and the difference is taken within that draw. Percentile intervals.
+- **Is buy type pre-round?** This was checked on 188,453 training rows only.
+  - Both teams are `eco` in 100% of 18,235 pistol rounds (rounds 1 and 13), when every team starts
+    with the same credits. So a row's buy type is that round's own buy.
+  - The buy-type difference predicts the previous round's winner with AUC 0.7741 and the current
+    round's with 0.6811. It barely predicts the next round's winner (0.4904).
+  - Had the field been recorded after the round, it would include the money the round's winner
+    had just earned, so it would track the current round's winner most closely. It tracks the
+    previous round's winner most closely instead.
+  - "Pre-round" for B1 therefore means after the buy phase and before the round is played.
+- **Why not bank.** The bank difference predicts the current round with training AUC 0.5209. It
+  has 2 values above the 45,000-credit team maximum, the largest being 500,000.
+
+**Ablations** retrain M's configuration without one feature group and score uncalibrated
+predictions on all 45,125 validation rounds. The test period is not used.
+
+| Removed group | Validation log loss | Δ log loss | Validation ROC-AUC | Δ ROC-AUC |
+|---|---:|---:|---:|---:|
+| none (full model) | 0.6355 | — | 0.6699 | — |
+| previous-round winner | 0.6600 | +0.0245 | 0.6082 | −0.0617 |
+| score state | 0.6422 | +0.0067 | 0.6592 | −0.0107 |
+| round number / phase | 0.6414 | +0.0059 | 0.6644 | −0.0054 |
+| side | 0.6359 | +0.0003 | 0.6694 | −0.0005 |
+| map | 0.6357 | +0.0002 | 0.6693 | −0.0006 |
+| patch | 0.6354 | −0.0001 | 0.6703 | +0.0004 |
+
+The retrained full model matches the frozen bundle's validation predictions exactly (maximum
+difference 0.0), so each Δ isolates the removed group. The round model has no economy or
+player-form features, so the spec's "economy" and "player form" groups do not exist.
+
+**Top-5 mean |SHAP|.** These are TreeSHAP log-odds contributions on all 39,585 test rounds, with
+one-hot columns summed per input feature:
+
+| Feature | Mean \|SHAP\| |
+|---|---:|
+| PreviousWin | 0.4228 |
+| ScoreDiff | 0.1258 |
+| RoundNumber | 0.1154 |
+| Team1_PreScore | 0.0550 |
+| Team2_PreScore | 0.0490 |
+
+Side (0.0370), map (0.0204), phase (0.0068) and patch (0.0030) follow. The ablations agree: the
+previous round's winner carries most of the signal. That is the same momentum the buy type
+reflects, which helps explain why B1 does well.
+
+### Limits
+
+- **B1 and M differ in information, not just in method.** B1 is a ceiling on what the current
+  features miss, not a like-for-like model comparison. B2 is the like-for-like comparison.
+- **The buy-type timing evidence is strong but indirect.** The source never documents when the
+  field is recorded, and its columns keep the `ObservedTimingUnknown` label. The active model
+  still does not use it.
+- **Every symmetric model under-predicts Team1.** Team1 wins 58.5% of test rounds, and the
+  reliability diagram sits above the diagonal for B0, B1, B2 and M. A constant 0.5819 has ECE
+  0.0033 but worse log loss (0.6786) than M. The data does not say why the listed-first team wins
+  more often.
+- **Ablations are one uncalibrated validation run each, without intervals.** The side, map and
+  patch effects (under 0.0004) are too small to call.
+- **SHAP describes the underlying model from Team1's side,** before symmetric averaging and the
+  temperature. It explains model behavior, not causes.
+- **This test period has now been inspected several times.** Adding buy type to M and judging it
+  here would be tuning on test (forbidden by [verification.md](verification.md)). A model that
+  uses economy needs validation-only development and a fresh holdout.
+- **The bootstrap does not cover drift beyond January 2022,** or ranked play.
+- **Adding `ml/evaluate.py` changes the code fingerprint that `python -m ml.train` hashes into
+  version IDs.** Retraining at this SHA gives a new ID with the same recipe, as verification.md
+  already notes.
+- **Departures from the spec.**
+  - The bootstrap resamples series, not map-games, per the verified correction.
+  - B1 uses buy type, not bank.
+  - The calibration figure is generated by the script, not hand-made.
+
+### Reproduce
+
+```bash
+git checkout 0065d93
+python -m ml.evaluate          # needs data/source/*.csv and ml/artifacts/v1-1c8c8207cf73
+pytest -q ml/tests/test_evaluate.py
+```
+
+### What changed and why
+
+**Problem.** The README compared the model only with a constant prior and called the result an
+8.3% log-loss reduction. Any model with signal beats a coin flip. There were no intervals on the
+differences, and no comparison with the economy information the dataset contains. An interviewer
+could fairly ask "compared to what?".
+
+**What was added.**
+- [`ml/evaluate.py`](../ml/evaluate.py), with tests in
+  [`ml/tests/test_evaluate.py`](../ml/tests/test_evaluate.py).
+- [`baseline-evaluation.json`](baseline-evaluation.json) and
+  [`figures/calibration.png`](figures/calibration.png).
+- An updated README results section, and notes in [evaluation.md](evaluation.md) and
+  [methodology.md](methodology.md).
+
+The active model is unchanged.
+
+**Decisions and alternatives.**
+- **B0 = 0.5, not the Team1 rate.**
+  - The model is perspective-symmetric by design: swapping team order must swap the probability.
+    A constant 0.5819 exploits team order, which the model deliberately ignores. It would make B0
+    look better for a reason unrelated to round play.
+  - Both are reported. Labelling which one is B0 prevents a misleading comparison either way.
+- **B1 on buy type, with "pre-round" defined as after the buy phase.**
+  - Excluding economy entirely would leave no economy baseline, and the spec's question ("does
+    the model beat economy alone?") unanswered.
+  - Bank is weak (training AUC 0.52) and has impossible values.
+  - A full table of buy-type pairs would not be a one-feature heuristic.
+  - The timing check was run on training data, so the decision did not look at test.
+- **The same calibration recipe for every learned model.**
+  - Comparing uncalibrated baselines with a calibrated M would credit M for calibration, not for
+    modeling.
+  - The temperatures B1 and B2 received (0.95 and 0.97) were close to 1, so this barely changes
+    their numbers. The rule is still what makes the comparison fair.
+- **A paired series-cluster bootstrap.**
+  - Rounds within a map, and maps within a series, share the same two teams, so they are not
+    independent. Resampling rounds or map-games would understate uncertainty.
+  - Pairing matters for close comparisons. M's and B2's individual accuracy intervals overlap
+    ([61.66, 62.68] and [60.99, 61.94]). The paired difference is +0.73 points [+0.38, +1.03],
+    which excludes zero.
+- **Ablations on validation.** Retraining and comparing on test would make the test period a
+  development set.
+- **Reproduction gates.** The script refuses to report unless M and B2 reproduce their frozen
+  test log losses. That proves this evaluation measures the same models the README already
+  described.
+- **Equal-width ECE bins.** Quantile bins would follow each model's own spread of predictions, and
+  B1 has only 7 distinct predictions. Fixed bins make ECE comparable across the four models.
+
+**Interview questions you should be able to answer**
+
+1. *Your XGBoost model loses to a one-feature heuristic. Is the model bad?*
+   - It beats the baseline that uses the same information. Against logistic regression on its own
+     features, log loss is 0.028 lower, with a CI excluding zero.
+   - It loses to buy type because buy type is information it never sees: each team's spending once
+     the buy phase ends. The model predicts before that point.
+   - The finding is that economy is the largest missing signal. The next step is a model that
+     includes it, developed on validation and confirmed on a fresh holdout, not on this test set.
+2. *Why a paired series bootstrap, and when does pairing change the conclusion?*
+   - The maps in a series share the same two teams, so they are correlated. Resampling whole
+     series keeps that correlation.
+   - Scoring every model on the same draw removes the variation they share, such as a draw with
+     many upsets. The difference's interval is then much tighter than either model's interval.
+   - M vs B2 accuracy shows it: the individual intervals overlap, but the paired difference
+     excludes zero.
+3. *The buy-type column is labeled "ObservedTimingUnknown". How do you know it isn't leaking
+   the round's outcome?*
+   - In all 18,235 training pistol rounds both teams are recorded as `eco`, and every team starts
+     those rounds with the same money. So the field describes that round's own buy.
+   - It predicts the previous round's winner (AUC 0.774) better than the current one (0.681), and
+     barely predicts the next one (0.490). That fits economy carried in from earlier rounds, not
+     a post-round value.
+   - The evidence comes from training data only, and it remains indirect. That is why the active
+     model still excludes the field and only the baseline uses it.

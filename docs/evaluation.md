@@ -2,6 +2,12 @@
 
 Frozen artifact version: `v1-1c8c8207cf73`. Seed: 42. No modern ranked claims.
 
+M3 (December 8, 2026) added stronger baselines and paired series-bootstrap intervals; see
+[results](results.md#m3-honest-model-evaluation-with-real-baselines-2026-12-08) and
+[baseline-evaluation.json](baseline-evaluation.json). The round model beats logistic regression on
+its own features (log loss 0.0281 lower, 95% CI 0.0261–0.0299). A one-feature buy-type baseline
+beats the round model (log loss 0.0212 lower, 95% CI 0.0183–0.0245).
+
 | Selected calibrated model | Test rows | Log loss | Brier | ROC-AUC | Accuracy |
 |---|---:|---:|---:|---:|---:|
 | Round / xgboost_depth5 | 39,585 | 0.635601 | 0.223530 | 0.664986 | 62.1700% |

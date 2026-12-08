@@ -42,16 +42,30 @@ partition after model selection and calibration were frozen.
 
 ### Pre-round win probability
 
-All three models below were evaluated on the same **39,585 held-out rounds**. Lower log loss and
-Brier scores are better; higher ROC-AUC is better.
+Four predictors of the round winner were scored on the same **39,585 held-out rounds**. These come
+from 961 series, October 13, 2021 to January 8, 2022. Brackets are 95% intervals from 1,000
+paired series-bootstrap resamples. Lower log loss, Brier score and calibration error (ECE) are
+better; higher ROC-AUC is better.
 
-| Model | Log loss ↓ | Brier ↓ | ROC-AUC ↑ |
-|---|---:|---:|---:|
-| Constant-prior baseline | 0.6931 | 0.2500 | 0.5000 |
-| Logistic-regression baseline | 0.6637 | 0.2354 | 0.6144 |
-| **Selected XGBoost + temperature calibration** | **0.6356** | **0.2235** | **0.6650** |
+| Model | Log loss ↓ | Brier ↓ | ROC-AUC ↑ | ECE ↓ |
+|---|---:|---:|---:|---:|
+| Constant 0.5 | 0.6931 | 0.2500 | 0.5000 | 0.0852 |
+| Buy-type difference only (one feature) | 0.6144 [0.6107, 0.6176] | 0.2141 | 0.6938 | 0.0624 |
+| Logistic regression on the model's features | 0.6637 [0.6613, 0.6661] | 0.2354 | 0.6144 | 0.0587 |
+| **Active model: XGBoost + temperature calibration** | 0.6356 [0.6325, 0.6387] | 0.2235 | 0.6650 | 0.0542 |
 
-The selected model reduced log loss by **8.3% relative to the constant-prior baseline**.
+- **The model beats the baselines that share its information.** Its log loss is 0.0281 lower
+  than logistic regression on the same features (paired 95% CI 0.0261 to 0.0299), and 0.0575
+  lower than the constant.
+- **A one-feature economy baseline beats it.** The buy-type baseline's log loss is 0.0212 lower
+  (95% CI 0.0183 to 0.0245). That baseline knows each team's buy for the round, which exists only
+  after the buy phase. The model predicts before that point, from score and round history. Economy
+  is the largest signal the model is missing.
+- **Every model under-predicts Team1,** which wins 58.5% of test rounds. The model gives both
+  team orders complementary probabilities by design, so it cannot use team order.
+
+Method, intervals, ablations and the buy-type timing check are in the
+[M3 results](docs/results.md#m3-honest-model-evaluation-with-real-baselines-2026-12-08).
 
 ### Retrospective player analysis
 
@@ -63,8 +77,8 @@ player impact or pregame forecasting ability.
 The dashboard's contextual performance index is a separate, explicitly **heuristic** comparison
 of combat, openings, damage, assists, objectives, and clutch counts.
 
-[Full metrics](docs/evaluation.json) · [Evaluation report](docs/evaluation.md) ·
-[Data audit](docs/data-audit.json)
+[Full metrics](docs/evaluation.json) · [Baseline comparison](docs/baseline-evaluation.json) ·
+[Evaluation report](docs/evaluation.md) · [Data audit](docs/data-audit.json)
 
 ### API latency on PostgreSQL
 
@@ -114,8 +128,10 @@ flowchart LR
   the supplied training, validation, and test partitions.
 - **Preprocessing fits training data only.** Encoders, imputations, and peer references do not
   learn from validation or test observations.
-- **Round inputs are explicitly pre-round.** Current-round outcomes and economy fields with
-  unverified timing are excluded. Team-order swaps produce complementary probabilities.
+- **Round inputs are explicitly pre-round.** The active model excludes current-round outcomes
+  and the source's economy fields, whose timing the source never documents. A training-data check
+  found the buy type is recorded in the round's own buy phase. Only the buy-type baseline uses
+  it. Team-order swaps produce complementary probabilities.
 - **Selection precedes testing.** Separate chronological validation segments select and calibrate
   models. Evaluation includes baselines, calibration, contextual slices, and series-bootstrap intervals.
 - **Research stays identifiable.** Later experiments use previously inspected development data;
@@ -198,6 +214,17 @@ concurrent clients. It prints a latency table and saves a JSON record under `ben
 `make explain-players` captures the PostgreSQL query plans for the player list. See the
 [development guide](docs/development.md#api-latency-benchmark).
 
+### Evaluate the round model against baselines
+
+With the supplied CSVs extracted and the active artifact trained, `python -m ml.evaluate`
+does the following:
+- refits the baselines and scores them with the active model on the test period;
+- writes [`docs/baseline-evaluation.json`](docs/baseline-evaluation.json) and the
+  [reliability diagram](docs/figures/calibration.png).
+
+It takes about a minute on an Apple M2. It stops with an error if it cannot reproduce the active
+model's recorded test log loss.
+
 ## Repository guide
 
 | Path | Contents |
@@ -217,6 +244,8 @@ The dataset lacks movement, positioning, utility timing, communication, and kill
 The system cannot establish causal player contribution, rank/MMR, or kill-by-kill win probability
 added. SHAP explains model behavior; coaching thresholds remain descriptive heuristics.
 
+- [ ] Add buy-phase economy to the round model. Develop it on validation and confirm it on a fresh
+      holdout, because a one-feature buy-type baseline currently beats the model.
 - [ ] Publish a working demo using data suitable for public distribution.
 - [ ] Evaluate frozen candidates on a fresh chronological holdout.
 - [ ] Have independent reviewers assess coaching relevance and usefulness.

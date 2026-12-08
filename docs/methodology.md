@@ -65,6 +65,13 @@ All current-round post-scores, win type, target, team IDs, and `ObservedTimingUn
 fields are excluded from feature construction. A test mutates outcome/economy columns and verifies
 that the same round's features do not change.
 
+M3 checked the buy-type field's timing on training rows only. Both teams are `eco` in every pistol
+round. The buy-type difference predicts the previous round's winner (AUC 0.774) better than the
+current one (0.681), and barely predicts the next one (0.490). So it describes the round's own buy
+phase, not its outcome. Only the M3 buy-type baseline uses it. The active model still does not;
+adding it needs a new experiment and a fresh holdout. See
+[results](results.md#m3-honest-model-evaluation-with-real-baselines-2026-12-08).
+
 Training duplicates each round with reversed team scores, sides, previous outcome, and target.
 Inference computes `p_sym(x) = (p(x) + 1 - p(swap(x))) / 2`, then applies temperature calibration.
 Thus team-order changes produce complementary predictions within floating-point tolerance. The

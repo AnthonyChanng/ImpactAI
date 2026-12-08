@@ -23,7 +23,7 @@ include = ["backend*", "ml*", "scripts*"]
 [tool.pytest.ini_options]
 testpaths = ["ml/tests", "backend/tests", "scripts/tests"]
 pythonpath = ["."]
-markers = ["dataset: integration checks requiring the supplied CSVs, trained artifacts, and SQLite import"]
+markers = ["dataset: integration checks that need the VCT build in data/normalized and a model version trained on it"]
 
 [tool.ruff]
 line-length = 100

@@ -5,7 +5,6 @@ they are run only after the run that scores it.
 """
 
 import json
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -24,6 +23,7 @@ from ml.features.build import (
 from ml.models.context import ContextIndex
 from ml.models.inference import load_bundle, probabilities
 from ml.preprocessing.dataset import check_frames, load_frames
+from ml.tests.real_build import BUILD, trained_on
 from ml.train import pipeline
 
 pytestmark = pytest.mark.dataset
@@ -31,7 +31,7 @@ pytestmark = pytest.mark.dataset
 
 @pytest.fixture(scope="module")
 def build():
-    return load_frames(Path("data/normalized"))
+    return load_frames(BUILD)
 
 
 @pytest.fixture(scope="module")
@@ -40,18 +40,9 @@ def frames(build):
 
 
 @pytest.fixture(scope="module")
-def version(build):
-    """The newest model version trained on this build. The release pointer, current.json, is
-    not asked: it names a version only once that version has been activated."""
-    trained = [
-        directory
-        for directory in Path("ml/artifacts").glob("v1-*")
-        if json.loads((directory / "manifest.json").read_text()).get("source_revision")
-        == build[1]["revision"]
-    ]
-    if not trained:
-        pytest.skip("No model version has been trained on this build")
-    return max(trained, key=lambda directory: directory.stat().st_mtime)
+def version(build, request):
+    """The newest model version trained on this build."""
+    return trained_on(build[1]["revision"], request.config)
 
 
 @pytest.fixture(scope="module")

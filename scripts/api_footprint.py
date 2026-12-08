@@ -14,12 +14,14 @@ afterwards with `python -m scripts.api_footprint --memory PID`.
 Two readings are taken. Resident memory is what `ps -o rss=` reports: the pages of the process
 that are in physical memory at that moment. A system short of memory compresses or swaps idle
 pages, and resident memory then falls although the process holds as much as before. So on macOS
-the physical footprint and its peak are read too (`vmmap --summary`): they count compressed
-pages. On Linux the peak resident size is read from /proc. Size a host by the footprint or the
-peak, not by a low resident reading.
+the physical footprint and its lifetime peak are read too, from the kernel's accounting for the
+process (proc_pid_rusage, the figure Activity Monitor shows): they count compressed pages. On
+Linux the peak resident size is read from /proc. Size a host by the footprint or the peak, not
+by a low resident reading.
 """
 
 import argparse
+import ctypes
 import json
 import re
 import signal
@@ -40,9 +42,6 @@ PROBES = [
 ]
 
 
-UNITS = {"K": 2**10, "M": 2**20, "G": 2**30}
-
-
 def _output(command):
     try:
         return subprocess.run(command, capture_output=True, text=True, check=True).stdout
@@ -56,14 +55,38 @@ def resident_bytes(pid):
     return int(out) * 1024 if out.isdigit() else None
 
 
-def parse_footprint(summary):
-    """(current, peak) bytes from the text of `vmmap --summary`, or (None, None)."""
+class _RusageInfoV4(ctypes.Structure):
+    """macOS `struct rusage_info_v4` (sys/resource.h): a UUID, then 35 64-bit counters."""
 
-    def size(label):
-        found = re.search(rf"^{re.escape(label)}\s+([\d.]+)([KMG])\s*$", summary, re.MULTILINE)
-        return round(float(found[1]) * UNITS[found[2]]) if found else None
+    _fields_ = [("uuid", ctypes.c_uint8 * 16)] + [
+        (name, ctypes.c_uint64)
+        for name in (
+            "user_time system_time pkg_idle_wkups interrupt_wkups pageins wired_size "
+            "resident_size phys_footprint proc_start_abstime proc_exit_abstime "
+            "child_user_time child_system_time child_pkg_idle_wkups child_interrupt_wkups "
+            "child_pageins child_elapsed_abstime diskio_bytesread diskio_byteswritten "
+            "cpu_time_qos_default cpu_time_qos_maintenance cpu_time_qos_background "
+            "cpu_time_qos_utility cpu_time_qos_legacy cpu_time_qos_user_initiated "
+            "cpu_time_qos_user_interactive billed_system_time serviced_system_time "
+            "logical_writes lifetime_max_phys_footprint instructions cycles billed_energy "
+            "serviced_energy interval_max_phys_footprint runnable_time"
+        ).split()
+    ]
 
-    return size("Physical footprint:"), size("Physical footprint (peak):")
+
+def footprint_bytes(pid):
+    """(physical footprint, its lifetime peak) of a macOS process, or (None, None).
+
+    Reading it does not stop the process, unlike `vmmap`, so it is safe during a benchmark.
+    """
+    try:
+        info = _RusageInfoV4()
+        libproc = ctypes.CDLL("/usr/lib/libproc.dylib")
+        if libproc.proc_pid_rusage(int(pid), 4, ctypes.byref(info)) != 0:
+            return None, None
+    except (OSError, AttributeError):
+        return None, None
+    return info.phys_footprint, info.lifetime_max_phys_footprint
 
 
 def memory(pid):
@@ -73,7 +96,7 @@ def memory(pid):
         return None
     reading = {"rss_bytes": resident}
     if sys.platform == "darwin":
-        current, peak = parse_footprint(_output(["vmmap", "--summary", str(pid)]) or "")
+        current, peak = footprint_bytes(pid)
         reading.update(footprint_bytes=current, footprint_peak_bytes=peak)
     else:
         status = Path(f"/proc/{pid}/status")

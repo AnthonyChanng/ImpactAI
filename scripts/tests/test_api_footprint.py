@@ -11,10 +11,10 @@ import pytest
 
 from scripts.api_footprint import (
     first_requests,
+    footprint_bytes,
     main,
     memory,
     mib,
-    parse_footprint,
     resident_bytes,
     wait_until_ready,
 )
@@ -77,15 +77,23 @@ def test_resident_memory_is_read_for_a_live_process_only(capsys):
         main(["--memory", str(finished.pid)])
 
 
-def test_footprint_is_parsed_from_the_summary_with_its_unit():
-    summary = (
-        "Process:         Python [75705]\n"
-        "Physical footprint:         191.1M\n"
-        "Physical footprint (peak):  1.2G\n"
-    )
-    assert parse_footprint(summary) == (round(191.1 * 2**20), round(1.2 * 2**30))
-    assert parse_footprint("no such process") == (None, None)
+@pytest.mark.skipif(sys.platform != "darwin", reason="the footprint is macOS accounting")
+def test_footprint_counts_memory_the_process_holds_and_keeps_its_peak():
+    before, _ = footprint_bytes(os.getpid())
+    held = bytearray(64 * 2**20)
+    for start in range(0, len(held), 4096):
+        held[start] = 1
+    current, peak = footprint_bytes(os.getpid())
+    assert current - before > 48 * 2**20
+    assert peak >= current
+    assert footprint_bytes(2**31 - 1) == (None, None)
+
+
+def test_a_reading_is_printed_in_mib_without_the_values_it_lacks():
     assert mib({"rss_bytes": 12 * 2**20, "footprint_bytes": None}) == "rss 12.0"
+    assert mib({"rss_bytes": 2**20, "footprint_peak_bytes": 3 * 2**19}) == (
+        "rss 1.0, footprint_peak 1.5"
+    )
     assert mib(None) == "process gone"
 
 

@@ -1,0 +1,105 @@
+{
+  "season": 2021,
+  "series": 7225,
+  "series_with_a_date": 2027,
+  "orders": {
+    "match_id_alone": {
+      "all_pairs": {
+        "pairs": 2051495,
+        "wrong": 77102
+      },
+      "pairs_in_one_tournament": {
+        "pairs": 24222,
+        "wrong": 2733
+      },
+      "pairs_that_share_a_team": {
+        "pairs": 28056,
+        "wrong": 473
+      },
+      "one_teams_consecutive_series": {
+        "pairs": 3237,
+        "wrong": 155
+      }
+    },
+    "with_round_names": {
+      "all_pairs": {
+        "pairs": 2051495,
+        "wrong": 77408
+      },
+      "pairs_in_one_tournament": {
+        "pairs": 24222,
+        "wrong": 2166
+      },
+      "pairs_that_share_a_team": {
+        "pairs": 28056,
+        "wrong": 397
+      },
+      "one_teams_consecutive_series": {
+        "pairs": 3237,
+        "wrong": 102
+      }
+    },
+    "with_round_and_stage_names": {
+      "all_pairs": {
+        "pairs": 2051495,
+        "wrong": 61377
+      },
+      "pairs_in_one_tournament": {
+        "pairs": 24222,
+        "wrong": 1066
+      },
+      "pairs_that_share_a_team": {
+        "pairs": 28056,
+        "wrong": 180
+      },
+      "one_teams_consecutive_series": {
+        "pairs": 3237,
+        "wrong": 39
+      }
+    },
+    "with_round_stage_and_tournament_names": {
+      "all_pairs": {
+        "pairs": 2051495,
+        "wrong": 53729
+      },
+      "pairs_in_one_tournament": {
+        "pairs": 24222,
+        "wrong": 1066
+      },
+      "pairs_that_share_a_team": {
+        "pairs": 28056,
+        "wrong": 41
+      },
+      "one_teams_consecutive_series": {
+        "pairs": 3237,
+        "wrong": 14
+      }
+    }
+  },
+  "rules_against_dates": {
+    "tournament_pairs": {
+      "rules": 623,
+      "dated_pairs": 196111,
+      "dates_disagree": 12,
+      "match_id_disagrees": 1755
+    },
+    "stage_pairs": {
+      "rules": 267,
+      "dated_pairs": 11432,
+      "dates_disagree": 0,
+      "match_id_disagrees": 1075
+    },
+    "bracket_steps": {
+      "rules": 1008,
+      "dated_pairs": 4539,
+      "dates_disagree": 10,
+      "match_id_disagrees": 285
+    },
+    "bracket_links": {
+      "rules": 164,
+      "dated_pairs": 266,
+      "dates_disagree": 3,
+      "match_id_disagrees": 20
+    }
+  }
+}

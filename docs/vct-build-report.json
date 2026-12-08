@@ -1,0 +1,829 @@
+{
+  "seasons": {
+    "2021": {
+      "map_rows_in_file": 14503,
+      "exact_duplicate_rows_dropped": 16,
+      "maps": 14487,
+      "maps_kept": 13944,
+      "maps_excluded": 543,
+      "excluded_by_first_failed_check": {
+        "no_map_name": 20,
+        "showmatch": 0,
+        "key_occurs_more_than_once": 11,
+        "no_single_game_id": 14,
+        "score_is_not_a_finished_map": 16,
+        "no_round_rows": 42,
+        "rounds_do_not_rebuild_the_score": 58,
+        "unknown_win_method": 0,
+        "no_round_tells_the_sides": 152,
+        "rounds_disagree_about_the_sides": 4,
+        "no_scoreboard": 3,
+        "scoreboard_is_not_ten_players_five_a_side": 222,
+        "player_without_one_agent": 0,
+        "player_without_kills_deaths_or_assists": 1,
+        "title_does_not_name_the_two_teams": 0,
+        "two_names_share_a_player_id": 0
+      },
+      "games": 13944,
+      "game_players": 139440,
+      "rounds": 281570,
+      "overtime_rounds": 4868,
+      "economy": {
+        "maps_with_economy": 8652,
+        "maps_with_economy_for_regulation_only": 0,
+        "maps_without_economy_rows": 5292,
+        "maps_with_partial_economy_left_out": 0,
+        "maps_whose_economy_disagrees_on_winners_left_out": 0,
+        "file_type_by_buy_class": {
+          "Eco: 0-5k": {
+            "eco": 51020,
+            "semi-eco": 76
+          },
+          "Full buy: 20k+": {
+            "full-buy": 199759
+          },
+          "Semi-buy: 10-20k": {
+            "full-buy": 429,
+            "semi-buy": 73733
+          },
+          "Semi-eco: 5-10k": {
+            "semi-buy": 165,
+            "semi-eco": 25056
+          }
+        },
+        "team_rounds_whose_file_type_uses_these_bands": 350238,
+        "of_those_with_the_same_class": 349568,
+        "of_the_rest_exactly_on_a_band_edge": 670,
+        "rounds_with_economy": 175119,
+        "rounds_without_economy": 106451,
+        "rounds_without_economy_by_cause": {
+          "map_has_no_usable_economy": 106335,
+          "overtime_round_the_file_stops_before": 0,
+          "file_has_zero_for_both_loadout_and_credits": 116,
+          "a_value_is_missing_or_unreadable": 0
+        }
+      },
+      "scoreboard": {
+        "player_rows_with_a_kills_stats_row": 86500,
+        "player_rows_without_one": 52940,
+        "games_where_all_ten_have_one": 8650,
+        "games_where_all_ten_have_score_damage_and_first_kills": 13929,
+        "player_rows_missing": {
+          "ACS": 120,
+          "ADR": 150,
+          "FirstKills": 120,
+          "FirstDeaths": 150,
+          "PlusMinus": 0,
+          "FKFD_PlusMinus": 150,
+          "KAST_Percent": 52910,
+          "HS_Percent": 151,
+          "Rating": 52920,
+          "Econ": 52940,
+          "Plants": 52940,
+          "Defuses": 52940
+        }
+      },
+      "identity": {
+        "player_names": 11051,
+        "player_names_with_this_seasons_id": 10662,
+        "player_names_with_an_id_from_another_season": 39,
+        "player_names_with_a_generated_id": 350,
+        "team_names": 2662,
+        "team_names_with_this_seasons_id": 2661,
+        "team_names_with_an_id_from_another_season": 0,
+        "team_names_with_a_generated_id": 1,
+        "games_where_a_team_column_differs_from_the_title": 0
+      },
+      "series": {
+        "in_id_file": 7225,
+        "kept": 7057,
+        "kept_with_every_map_played": 6818,
+        "kept_missing_a_map_played": 239
+      }
+    },
+    "2022": {
+      "map_rows_in_file": 8884,
+      "exact_duplicate_rows_dropped": 4,
+      "maps": 8880,
+      "maps_kept": 8651,
+      "maps_excluded": 229,
+      "excluded_by_first_failed_check": {
+        "no_map_name": 20,
+        "showmatch": 0,
+        "key_occurs_more_than_once": 0,
+        "no_single_game_id": 4,
+        "score_is_not_a_finished_map": 12,
+        "no_round_rows": 18,
+        "rounds_do_not_rebuild_the_score": 29,
+        "unknown_win_method": 0,
+        "no_round_tells_the_sides": 89,
+        "rounds_disagree_about_the_sides": 1,
+        "no_scoreboard": 0,
+        "scoreboard_is_not_ten_players_five_a_side": 56,
+        "player_without_one_agent": 0,
+        "player_without_kills_deaths_or_assists": 0,
+        "title_does_not_name_the_two_teams": 0,
+        "two_names_share_a_player_id": 0
+      },
+      "games": 8651,
+      "game_players": 86510,
+      "rounds": 176249,
+      "overtime_rounds": 3094,
+      "economy": {
+        "maps_with_economy": 8643,
+        "maps_with_economy_for_regulation_only": 0,
+        "maps_without_economy_rows": 7,
+        "maps_with_partial_economy_left_out": 0,
+        "maps_whose_economy_disagrees_on_winners_left_out": 1,
+        "file_type_by_buy_class": {
+          "Eco: 0-5k": {
+            "eco": 51292,
+            "semi-eco": 92
+          },
+          "Full buy: 20k+": {
+            "full-buy": 200671
+          },
+          "Semi-buy: 10-20k": {
+            "full-buy": 843,
+            "semi-buy": 74075
+          },
+          "Semi-eco: 5-10k": {
+            "semi-buy": 301,
+            "semi-eco": 24508
+          }
+        },
+        "team_rounds_whose_file_type_uses_these_bands": 351782,
+        "of_those_with_the_same_class": 350546,
+        "of_the_rest_exactly_on_a_band_edge": 1236,
+        "rounds_with_economy": 175891,
+        "rounds_without_economy": 358,
+        "rounds_without_economy_by_cause": {
+          "map_has_no_usable_economy": 172,
+          "overtime_round_the_file_stops_before": 0,
+          "file_has_zero_for_both_loadout_and_credits": 186,
+          "a_value_is_missing_or_unreadable": 0
+        }
+      },
+      "scoreboard": {
+        "player_rows_with_a_kills_stats_row": 86440,
+        "player_rows_without_one": 70,
+        "games_where_all_ten_have_one": 8644,
+        "games_where_all_ten_have_score_damage_and_first_kills": 8648,
+        "player_rows_missing": {
+          "ACS": 20,
+          "ADR": 30,
+          "FirstKills": 20,
+          "FirstDeaths": 30,
+          "PlusMinus": 0,
+          "FKFD_PlusMinus": 30,
+          "KAST_Percent": 30,
+          "HS_Percent": 32,
+          "Rating": 70,
+          "Econ": 70,
+          "Plants": 70,
+          "Defuses": 70
+        }
+      },
+      "identity": {
+        "player_names": 7517,
+        "player_names_with_this_seasons_id": 7516,
+        "player_names_with_an_id_from_another_season": 0,
+        "player_names_with_a_generated_id": 1,
+        "team_names": 1561,
+        "team_names_with_this_seasons_id": 1561,
+        "team_names_with_an_id_from_another_season": 0,
+        "team_names_with_a_generated_id": 0,
+        "games_where_a_team_column_differs_from_the_title": 0
+      },
+      "series": {
+        "in_id_file": 3842,
+        "kept": 3815,
+        "kept_with_every_map_played": 3661,
+        "kept_missing_a_map_played": 154
+      }
+    },
+    "2023": {
+      "map_rows_in_file": 830,
+      "exact_duplicate_rows_dropped": 0,
+      "maps": 830,
+      "maps_kept": 830,
+      "maps_excluded": 0,
+      "excluded_by_first_failed_check": {
+        "no_map_name": 0,
+        "showmatch": 0,
+        "key_occurs_more_than_once": 0,
+        "no_single_game_id": 0,
+        "score_is_not_a_finished_map": 0,
+        "no_round_rows": 0,
+        "rounds_do_not_rebuild_the_score": 0,
+        "unknown_win_method": 0,
+        "no_round_tells_the_sides": 0,
+        "rounds_disagree_about_the_sides": 0,
+        "no_scoreboard": 0,
+        "scoreboard_is_not_ten_players_five_a_side": 0,
+        "player_without_one_agent": 0,
+        "player_without_kills_deaths_or_assists": 0,
+        "title_does_not_name_the_two_teams": 0,
+        "two_names_share_a_player_id": 0
+      },
+      "games": 830,
+      "game_players": 8300,
+      "rounds": 17757,
+      "overtime_rounds": 438,
+      "economy": {
+        "maps_with_economy": 771,
+        "maps_with_economy_for_regulation_only": 96,
+        "maps_without_economy_rows": 59,
+        "maps_with_partial_economy_left_out": 0,
+        "maps_whose_economy_disagrees_on_winners_left_out": 0,
+        "file_type_by_buy_class": {
+          "Eco": {
+            "eco": 1510,
+            "semi-buy": 25,
+            "semi-eco": 1760
+          },
+          "Full Buy": {
+            "full-buy": 17605,
+            "semi-buy": 3445
+          },
+          "Half Buy": {
+            "semi-buy": 4757
+          },
+          "Pistol": {
+            "eco": 3084
+          }
+        },
+        "team_rounds_whose_file_type_uses_these_bands": 0,
+        "of_those_with_the_same_class": 0,
+        "of_the_rest_exactly_on_a_band_edge": 0,
+        "rounds_with_economy": 16093,
+        "rounds_without_economy": 1664,
+        "rounds_without_economy_by_cause": {
+          "map_has_no_usable_economy": 1241,
+          "overtime_round_the_file_stops_before": 412,
+          "file_has_zero_for_both_loadout_and_credits": 11,
+          "a_value_is_missing_or_unreadable": 0
+        }
+      },
+      "scoreboard": {
+        "player_rows_with_a_kills_stats_row": 7710,
+        "player_rows_without_one": 590,
+        "games_where_all_ten_have_one": 771,
+        "games_where_all_ten_have_score_damage_and_first_kills": 771,
+        "player_rows_missing": {
+          "ACS": 90,
+          "ADR": 590,
+          "FirstKills": 580,
+          "FirstDeaths": 590,
+          "PlusMinus": 0,
+          "FKFD_PlusMinus": 590,
+          "KAST_Percent": 590,
+          "HS_Percent": 590,
+          "Rating": 590,
+          "Econ": 590,
+          "Plants": 590,
+          "Defuses": 590
+        }
+      },
+      "identity": {
+        "player_names": 284,
+        "player_names_with_this_seasons_id": 284,
+        "player_names_with_an_id_from_another_season": 0,
+        "player_names_with_a_generated_id": 0,
+        "team_names": 51,
+        "team_names_with_this_seasons_id": 51,
+        "team_names_with_an_id_from_another_season": 0,
+        "team_names_with_a_generated_id": 0,
+        "games_where_a_team_column_differs_from_the_title": 66
+      },
+      "series": {
+        "in_id_file": 331,
+        "kept": 331,
+        "kept_with_every_map_played": 331,
+        "kept_missing_a_map_played": 0
+      }
+    },
+    "2024": {
+      "map_rows_in_file": 1104,
+      "exact_duplicate_rows_dropped": 0,
+      "maps": 1104,
+      "maps_kept": 1101,
+      "maps_excluded": 3,
+      "excluded_by_first_failed_check": {
+        "no_map_name": 0,
+        "showmatch": 0,
+        "key_occurs_more_than_once": 0,
+        "no_single_game_id": 0,
+        "score_is_not_a_finished_map": 0,
+        "no_round_rows": 0,
+        "rounds_do_not_rebuild_the_score": 0,
+        "unknown_win_method": 0,
+        "no_round_tells_the_sides": 3,
+        "rounds_disagree_about_the_sides": 0,
+        "no_scoreboard": 0,
+        "scoreboard_is_not_ten_players_five_a_side": 0,
+        "player_without_one_agent": 0,
+        "player_without_kills_deaths_or_assists": 0,
+        "title_does_not_name_the_two_teams": 0,
+        "two_names_share_a_player_id": 0
+      },
+      "games": 1101,
+      "game_players": 11010,
+      "rounds": 23329,
+      "overtime_rounds": 416,
+      "economy": {
+        "maps_with_economy": 813,
+        "maps_with_economy_for_regulation_only": 78,
+        "maps_without_economy_rows": 288,
+        "maps_with_partial_economy_left_out": 0,
+        "maps_whose_economy_disagrees_on_winners_left_out": 0,
+        "file_type_by_buy_class": {
+          "Eco": {
+            "eco": 1658,
+            "semi-buy": 26,
+            "semi-eco": 1705
+          },
+          "Full Buy": {
+            "full-buy": 18786,
+            "semi-buy": 3340
+          },
+          "Half Buy": {
+            "semi-buy": 5075
+          },
+          "Pistol": {
+            "eco": 3250
+          }
+        },
+        "team_rounds_whose_file_type_uses_these_bands": 0,
+        "of_those_with_the_same_class": 0,
+        "of_the_rest_exactly_on_a_band_edge": 0,
+        "rounds_with_economy": 16920,
+        "rounds_without_economy": 6409,
+        "rounds_without_economy_by_cause": {
+          "map_has_no_usable_economy": 6104,
+          "overtime_round_the_file_stops_before": 304,
+          "file_has_zero_for_both_loadout_and_credits": 1,
+          "a_value_is_missing_or_unreadable": 0
+        }
+      },
+      "scoreboard": {
+        "player_rows_with_a_kills_stats_row": 8130,
+        "player_rows_without_one": 2880,
+        "games_where_all_ten_have_one": 813,
+        "games_where_all_ten_have_score_damage_and_first_kills": 960,
+        "player_rows_missing": {
+          "ACS": 0,
+          "ADR": 1410,
+          "FirstKills": 1410,
+          "FirstDeaths": 1410,
+          "PlusMinus": 0,
+          "FKFD_PlusMinus": 1410,
+          "KAST_Percent": 2880,
+          "HS_Percent": 1413,
+          "Rating": 2880,
+          "Econ": 2880,
+          "Plants": 2880,
+          "Defuses": 2880
+        }
+      },
+      "identity": {
+        "player_names": 260,
+        "player_names_with_this_seasons_id": 260,
+        "player_names_with_an_id_from_another_season": 0,
+        "player_names_with_a_generated_id": 0,
+        "team_names": 44,
+        "team_names_with_this_seasons_id": 44,
+        "team_names_with_an_id_from_another_season": 0,
+        "team_names_with_a_generated_id": 0,
+        "games_where_a_team_column_differs_from_the_title": 30
+      },
+      "series": {
+        "in_id_file": 434,
+        "kept": 434,
+        "kept_with_every_map_played": 431,
+        "kept_missing_a_map_played": 3
+      }
+    },
+    "2025": {
+      "map_rows_in_file": 1277,
+      "exact_duplicate_rows_dropped": 0,
+      "maps": 1277,
+      "maps_kept": 1267,
+      "maps_excluded": 10,
+      "excluded_by_first_failed_check": {
+        "no_map_name": 0,
+        "showmatch": 5,
+        "key_occurs_more_than_once": 0,
+        "no_single_game_id": 1,
+        "score_is_not_a_finished_map": 0,
+        "no_round_rows": 1,
+        "rounds_do_not_rebuild_the_score": 1,
+        "unknown_win_method": 0,
+        "no_round_tells_the_sides": 1,
+        "rounds_disagree_about_the_sides": 1,
+        "no_scoreboard": 0,
+        "scoreboard_is_not_ten_players_five_a_side": 0,
+        "player_without_one_agent": 0,
+        "player_without_kills_deaths_or_assists": 0,
+        "title_does_not_name_the_two_teams": 0,
+        "two_names_share_a_player_id": 0
+      },
+      "games": 1267,
+      "game_players": 12670,
+      "rounds": 26784,
+      "overtime_rounds": 540,
+      "economy": {
+        "maps_with_economy": 998,
+        "maps_with_economy_for_regulation_only": 120,
+        "maps_without_economy_rows": 269,
+        "maps_with_partial_economy_left_out": 0,
+        "maps_whose_economy_disagrees_on_winners_left_out": 0,
+        "file_type_by_buy_class": {
+          "Eco": {
+            "eco": 2029,
+            "semi-buy": 31,
+            "semi-eco": 2320
+          },
+          "Full Buy": {
+            "full-buy": 23628,
+            "semi-buy": 3291
+          },
+          "Half Buy": {
+            "semi-buy": 6065
+          },
+          "Pistol": {
+            "eco": 3990
+          }
+        },
+        "team_rounds_whose_file_type_uses_these_bands": 0,
+        "of_those_with_the_same_class": 0,
+        "of_the_rest_exactly_on_a_band_edge": 0,
+        "rounds_with_economy": 20677,
+        "rounds_without_economy": 6107,
+        "rounds_without_economy_by_cause": {
+          "map_has_no_usable_economy": 5639,
+          "overtime_round_the_file_stops_before": 464,
+          "file_has_zero_for_both_loadout_and_credits": 4,
+          "a_value_is_missing_or_unreadable": 0
+        }
+      },
+      "scoreboard": {
+        "player_rows_with_a_kills_stats_row": 9980,
+        "player_rows_without_one": 2690,
+        "games_where_all_ten_have_one": 998,
+        "games_where_all_ten_have_score_damage_and_first_kills": 1174,
+        "player_rows_missing": {
+          "ACS": 10,
+          "ADR": 930,
+          "FirstKills": 920,
+          "FirstDeaths": 919,
+          "PlusMinus": 0,
+          "FKFD_PlusMinus": 919,
+          "KAST_Percent": 900,
+          "HS_Percent": 900,
+          "Rating": 950,
+          "Econ": 2690,
+          "Plants": 2690,
+          "Defuses": 2690
+        }
+      },
+      "identity": {
+        "player_names": 313,
+        "player_names_with_this_seasons_id": 313,
+        "player_names_with_an_id_from_another_season": 0,
+        "player_names_with_a_generated_id": 0,
+        "team_names": 48,
+        "team_names_with_this_seasons_id": 48,
+        "team_names_with_an_id_from_another_season": 0,
+        "team_names_with_a_generated_id": 0,
+        "games_where_a_team_column_differs_from_the_title": 66
+      },
+      "series": {
+        "in_id_file": 498,
+        "kept": 498,
+        "kept_with_every_map_played": 494,
+        "kept_missing_a_map_played": 4
+      }
+    },
+    "2026": {
+      "map_rows_in_file": 1588,
+      "exact_duplicate_rows_dropped": 0,
+      "maps": 1588,
+      "maps_kept": 1587,
+      "maps_excluded": 1,
+      "excluded_by_first_failed_check": {
+        "no_map_name": 0,
+        "showmatch": 0,
+        "key_occurs_more_than_once": 0,
+        "no_single_game_id": 0,
+        "score_is_not_a_finished_map": 0,
+        "no_round_rows": 0,
+        "rounds_do_not_rebuild_the_score": 0,
+        "unknown_win_method": 0,
+        "no_round_tells_the_sides": 1,
+        "rounds_disagree_about_the_sides": 0,
+        "no_scoreboard": 0,
+        "scoreboard_is_not_ten_players_five_a_side": 0,
+        "player_without_one_agent": 0,
+        "player_without_kills_deaths_or_assists": 0,
+        "title_does_not_name_the_two_teams": 0,
+        "two_names_share_a_player_id": 0
+      },
+      "games": 1587,
+      "game_players": 15870,
+      "rounds": 33697,
+      "overtime_rounds": 690,
+      "economy": {
+        "maps_with_economy": 1215,
+        "maps_with_economy_for_regulation_only": 125,
+        "maps_without_economy_rows": 372,
+        "maps_with_partial_economy_left_out": 0,
+        "maps_whose_economy_disagrees_on_winners_left_out": 0,
+        "file_type_by_buy_class": {
+          "Eco": {
+            "eco": 2537,
+            "semi-buy": 43,
+            "semi-eco": 2885
+          },
+          "Full Buy": {
+            "full-buy": 29186,
+            "semi-buy": 3926
+          },
+          "Half Buy": {
+            "semi-buy": 7149
+          },
+          "Pistol": {
+            "eco": 4860
+          }
+        },
+        "team_rounds_whose_file_type_uses_these_bands": 0,
+        "of_those_with_the_same_class": 0,
+        "of_the_rest_exactly_on_a_band_edge": 0,
+        "rounds_with_economy": 25293,
+        "rounds_without_economy": 8404,
+        "rounds_without_economy_by_cause": {
+          "map_has_no_usable_economy": 7868,
+          "overtime_round_the_file_stops_before": 536,
+          "file_has_zero_for_both_loadout_and_credits": 0,
+          "a_value_is_missing_or_unreadable": 0
+        }
+      },
+      "scoreboard": {
+        "player_rows_with_a_kills_stats_row": 12130,
+        "player_rows_without_one": 3740,
+        "games_where_all_ten_have_one": 1213,
+        "games_where_all_ten_have_score_damage_and_first_kills": 1539,
+        "player_rows_missing": {
+          "ACS": 80,
+          "ADR": 480,
+          "FirstKills": 400,
+          "FirstDeaths": 400,
+          "PlusMinus": 0,
+          "FKFD_PlusMinus": 400,
+          "KAST_Percent": 430,
+          "HS_Percent": 420,
+          "Rating": 730,
+          "Econ": 3740,
+          "Plants": 3740,
+          "Defuses": 3740
+        }
+      },
+      "identity": {
+        "player_names": 385,
+        "player_names_with_this_seasons_id": 385,
+        "player_names_with_an_id_from_another_season": 0,
+        "player_names_with_a_generated_id": 0,
+        "team_names": 63,
+        "team_names_with_this_seasons_id": 63,
+        "team_names_with_an_id_from_another_season": 0,
+        "team_names_with_a_generated_id": 0,
+        "games_where_a_team_column_differs_from_the_title": 99
+      },
+      "series": {
+        "in_id_file": 622,
+        "kept": 622,
+        "kept_with_every_map_played": 621,
+        "kept_missing_a_map_played": 1
+      }
+    }
+  },
+  "splits": {
+    "train": {
+      "seasons": [
+        2021,
+        2022,
+        2023,
+        2024
+      ],
+      "matches": 11637,
+      "games": 24526
+    },
+    "validation": {
+      "seasons": [
+        2025
+      ],
+      "matches": 498,
+      "games": 1267
+    },
+    "test": {
+      "seasons": [
+        2026
+      ],
+      "matches": 622,
+      "games": 1587
+    }
+  },
+  "order": {
+    "2021": {
+      "series_ordered": 7225,
+      "series_kept": 7057,
+      "round_name_gives_a_bracket_position": 6187,
+      "round_name_gives_none_so_match_id_orders_it_within_its_stage": 1038,
+      "of_those_kept": 1024,
+      "stage_name_read_by_a_rule": 7010,
+      "stage_name_unread_in_a_tournament_with_several_stages": 208,
+      "tournament_name_read_by_a_rule": 6608,
+      "tournament_name_unread_so_match_id_places_the_tournament": 617,
+      "no_name_rule_applies_so_match_id_alone_decides": 36,
+      "series_whose_place_differs_from_match_id_order": 5787,
+      "rules_used": {
+        "tournament_pairs": 623,
+        "stage_pairs": 267,
+        "bracket_steps": 1008,
+        "bracket_links": 164,
+        "series_lifted_to_a_league_floor": 0
+      }
+    },
+    "2022": {
+      "series_ordered": 3842,
+      "series_kept": 3815,
+      "round_name_gives_a_bracket_position": 3551,
+      "round_name_gives_none_so_match_id_orders_it_within_its_stage": 291,
+      "of_those_kept": 287,
+      "stage_name_read_by_a_rule": 3721,
+      "stage_name_unread_in_a_tournament_with_several_stages": 120,
+      "tournament_name_read_by_a_rule": 3379,
+      "tournament_name_unread_so_match_id_places_the_tournament": 463,
+      "no_name_rule_applies_so_match_id_alone_decides": 5,
+      "series_whose_place_differs_from_match_id_order": 1379,
+      "rules_used": {
+        "tournament_pairs": 90,
+        "stage_pairs": 193,
+        "bracket_steps": 625,
+        "bracket_links": 104,
+        "series_lifted_to_a_league_floor": 0
+      }
+    },
+    "2023": {
+      "series_ordered": 331,
+      "series_kept": 331,
+      "round_name_gives_a_bracket_position": 297,
+      "round_name_gives_none_so_match_id_orders_it_within_its_stage": 34,
+      "of_those_kept": 34,
+      "stage_name_read_by_a_rule": 331,
+      "stage_name_unread_in_a_tournament_with_several_stages": 0,
+      "tournament_name_read_by_a_rule": 34,
+      "tournament_name_unread_so_match_id_places_the_tournament": 297,
+      "no_name_rule_applies_so_match_id_alone_decides": 0,
+      "series_whose_place_differs_from_match_id_order": 37,
+      "rules_used": {
+        "tournament_pairs": 9,
+        "stage_pairs": 7,
+        "bracket_steps": 93,
+        "bracket_links": 18,
+        "series_lifted_to_a_league_floor": 0
+      }
+    },
+    "2024": {
+      "series_ordered": 434,
+      "series_kept": 434,
+      "round_name_gives_a_bracket_position": 406,
+      "round_name_gives_none_so_match_id_orders_it_within_its_stage": 28,
+      "of_those_kept": 28,
+      "stage_name_read_by_a_rule": 434,
+      "stage_name_unread_in_a_tournament_with_several_stages": 0,
+      "tournament_name_read_by_a_rule": 394,
+      "tournament_name_unread_so_match_id_places_the_tournament": 40,
+      "no_name_rule_applies_so_match_id_alone_decides": 0,
+      "series_whose_place_differs_from_match_id_order": 252,
+      "rules_used": {
+        "tournament_pairs": 26,
+        "stage_pairs": 19,
+        "bracket_steps": 117,
+        "bracket_links": 22,
+        "series_lifted_to_a_league_floor": 123
+      }
+    },
+    "2025": {
+      "series_ordered": 498,
+      "series_kept": 498,
+      "round_name_gives_a_bracket_position": 498,
+      "round_name_gives_none_so_match_id_orders_it_within_its_stage": 0,
+      "of_those_kept": 0,
+      "stage_name_read_by_a_rule": 498,
+      "stage_name_unread_in_a_tournament_with_several_stages": 0,
+      "tournament_name_read_by_a_rule": 458,
+      "tournament_name_unread_so_match_id_places_the_tournament": 40,
+      "no_name_rule_applies_so_match_id_alone_decides": 0,
+      "series_whose_place_differs_from_match_id_order": 78,
+      "rules_used": {
+        "tournament_pairs": 26,
+        "stage_pairs": 11,
+        "bracket_steps": 152,
+        "bracket_links": 30,
+        "series_lifted_to_a_league_floor": 164
+      }
+    },
+    "2026": {
+      "series_ordered": 622,
+      "series_kept": 622,
+      "round_name_gives_a_bracket_position": 572,
+      "round_name_gives_none_so_match_id_orders_it_within_its_stage": 50,
+      "of_those_kept": 50,
+      "stage_name_read_by_a_rule": 622,
+      "stage_name_unread_in_a_tournament_with_several_stages": 0,
+      "tournament_name_read_by_a_rule": 574,
+      "tournament_name_unread_so_match_id_places_the_tournament": 48,
+      "no_name_rule_applies_so_match_id_alone_decides": 0,
+      "series_whose_place_differs_from_match_id_order": 94,
+      "rules_used": {
+        "tournament_pairs": 26,
+        "stage_pairs": 15,
+        "bracket_steps": 155,
+        "bracket_links": 35,
+        "series_lifted_to_a_league_floor": 187
+      }
+    }
+  },
+  "source_files": {
+    "vct_2021/matches/maps_scores.csv": "288f471da079699ba9982f046028b2e678f2530dfa360618fbf4d055f96b1497",
+    "vct_2021/matches/win_loss_methods_round_number.csv": "43b6d944438eb5a3c4982f21c6e44c375de7f82f54e79ffecaae2d3024014e83",
+    "vct_2021/matches/eco_rounds.csv": "da7071b01f16e9d1da8ef141e27565d63b011cb8a80b8ceb8ec80e10cdd2f5c2",
+    "vct_2021/matches/overview.csv": "905b164d1fbaf3946dc038170d466c9db93b72f1f69fd5e9891b627d15998ba1",
+    "vct_2021/matches/kills_stats.csv": "b9064ca17f917280a5a40c0f30de44476b8c11fccd6581586cffd000cd42ceb9",
+    "vct_2021/ids/tournaments_stages_matches_games_ids.csv": "0dac235679538b644ff265ea4bf52d3d559dba2b54ac9dcf45a5f079cfe8e5a9",
+    "vct_2021/ids/players_ids.csv": "70b30382a8f596bad344b46dac17988434688f7f89312b119b0819f90b7baa10",
+    "vct_2021/ids/teams_ids.csv": "c0feb13bd025ee16d646e9646cc9bde7e1fc5ff929fbf1339c2a19684fd3cb75",
+    "vct_2022/matches/maps_scores.csv": "ecc5adf6bdc28f8d003faaca0b676e84ff05f326088a27f36dfcd94e5748106a",
+    "vct_2022/matches/win_loss_methods_round_number.csv": "20c6b59066a82c687f6f628dfaffc895842d7ddfa118e71a1dc1f7a0dcfd2161",
+    "vct_2022/matches/eco_rounds.csv": "5526ecf7f4c825561f6048243dcb8f26d3b833e9b3fa626e219eb8ed5a05916f",
+    "vct_2022/matches/overview.csv": "27f45369ee60252688200cad7b088b3492888f2d3fb98cc2b45089822043b834",
+    "vct_2022/matches/kills_stats.csv": "542ab51d8457f1ce5e9402785231ac10ce64877838c58da53a27e7a197a7216c",
+    "vct_2022/ids/tournaments_stages_matches_games_ids.csv": "b5155000dcbb86e7f7734a614eb8416bfb0de6db4d00117ee2684a80d94c77b6",
+    "vct_2022/ids/players_ids.csv": "4fee612794b2a7cece82baa8194aa19e7368c4ab6250f0f77ffe4b5587e6834b",
+    "vct_2022/ids/teams_ids.csv": "8b14e961de9d2462708b34df5bad0f69b88b6d42412f8b43cb4b885bd825307d",
+    "vct_2023/matches/maps_scores.csv": "8b8572419a0e386151fdd07320b18cd26d59b0a222a153a9ea4cf3dc3d1a779d",
+    "vct_2023/matches/win_loss_methods_round_number.csv": "ff3a4f9168b482d5c41c8d839f77a1f36ce86137fa76cac011c9c01e3f42cfc0",
+    "vct_2023/matches/eco_rounds.csv": "f3a92500dec64105ee66779692df7c8ba1a0d996d92e7293742db26c403fcb2f",
+    "vct_2023/matches/overview.csv": "568501a9d97440180a484daa8293e2e5a6bb152bee4d7504e58748dd8e8f4f3a",
+    "vct_2023/matches/kills_stats.csv": "2d9d125a46cba154deec0d9fec455b8af74045bb999df31dfe420ed7ca243d99",
+    "vct_2023/ids/tournaments_stages_matches_games_ids.csv": "494c8ccccf1e66deaffa1360c01fb7f728474af3a87378f5deb35f0742abff0f",
+    "vct_2023/ids/players_ids.csv": "eb61dd543b69ecf1a6d268309418903cb781cea890708adb1d532bae50266d26",
+    "vct_2023/ids/teams_ids.csv": "bd98bb53dd3ba850dd2dd22037a4ff39f72e41f71cedc6a3f70251d059b73b67",
+    "vct_2024/matches/maps_scores.csv": "6ccb00a4cf95dd0c8a3b977ba962431be41a67b9d391a404eeeeb9dfb59da88c",
+    "vct_2024/matches/win_loss_methods_round_number.csv": "4fb703f5176a823ab6f7f601a182a956a81b98cdfec5c84b0bc80bcd879a65db",
+    "vct_2024/matches/eco_rounds.csv": "d263659f00d7fe579c8b196c66c6a5f16c0a50e6ccec362af0da62b6eb5a78d4",
+    "vct_2024/matches/overview.csv": "ec83ee7b10a6f6724942328a5c6877d51124477c1ad81d143556331fa1c68ac7",
+    "vct_2024/matches/kills_stats.csv": "feea65e721ca1625df7afbe982228a3226706d5baaf2dbb10f17899f4be44cb2",
+    "vct_2024/ids/tournaments_stages_matches_games_ids.csv": "916f893364f905fb2b802efc79230f2fc40b4844f27f36aca115835ab23d61ea",
+    "vct_2024/ids/players_ids.csv": "cfce797d7050211faf228ac33d6ffb74d5f07d6e1801602b9f213c2ecd55cfef",
+    "vct_2024/ids/teams_ids.csv": "051fb5eb0397017c3fc5b20033927ed3cb66fdd47476dfa3dd91ddcd574321b7",
+    "vct_2025/matches/maps_scores.csv": "ccd79f300d41103c41645967eeba83805417b2828ed5f83f119969ed2873a3e9",
+    "vct_2025/matches/win_loss_methods_round_number.csv": "df519eacce0d4b55d961e9614983149eb5141bd1ddd0bb9410e37c03f43de1bb",
+    "vct_2025/matches/eco_rounds.csv": "6f81d95472a0b6674f2f027103cd0f98e07fac21f32c3f9f3fbf0932d7bd062a",
+    "vct_2025/matches/overview.csv": "a434eecbf57b3179fcd265fcd71448d39a9a33a11469818c03208de0f6964001",
+    "vct_2025/matches/kills_stats.csv": "058c83bfeaf875e399fc94102eb49f88e5a04e68f5265d63a43f9c325911f63b",
+    "vct_2025/ids/tournaments_stages_matches_games_ids.csv": "766089c6a975c6f8a33c16e889aa7ca1ebbe7527297ec39b64b6d8b75a4c9c7a",
+    "vct_2025/ids/players_ids.csv": "118954afdf150b110f15787c3a41b7b76fab96613781b9180a3dc77eeeb6c8e5",
+    "vct_2025/ids/teams_ids.csv": "981afee517736a5f47b0e9c926e678b7c4caf7c37386e169ab4e5d30bf4cc7d8",
+    "vct_2026/matches/maps_scores.csv": "fdbea9c3a14e8c035518c52c8978f12c4451302be0232d2322a97068e8d425f1",
+    "vct_2026/matches/win_loss_methods_round_number.csv": "ffbf22affb78785c3a23eafe29c9bb94b690450006f204200e24acc68a07f7ec",
+    "vct_2026/matches/eco_rounds.csv": "720a69b2d1e56f49d3430b76fef591ce154fd8280419e84224af065d0418c882",
+    "vct_2026/matches/overview.csv": "fb09f44be0586a089c03726a390efd403f031f50e1d0a7f7a6a754b30e5606b9",
+    "vct_2026/matches/kills_stats.csv": "b6c57280e7c0ff22477ca7415e0a979b989c0e990a376762c38da707e5c073c5",
+    "vct_2026/ids/tournaments_stages_matches_games_ids.csv": "46a9440d643e502da977b2fcf24863af347918bc7331ef0709c4ba9a86ed1232",
+    "vct_2026/ids/players_ids.csv": "c1ab65ff535c59a8452969281ae78de9b9f745338e251262d45c3bd9ddc84a03",
+    "vct_2026/ids/teams_ids.csv": "8095a7ff8e1ce61286489feccd543a17193166add3998301e287d9933894d68f"
+  },
+  "rows": {
+    "tournaments": 255,
+    "stages": 598,
+    "matches": 12757,
+    "teams": 3936,
+    "players": 15452,
+    "games": 27380,
+    "game_players": 273800,
+    "rounds": 559386
+  },
+  "table_hashes": {
+    "tournaments": "f2f7d02b5144835ed037757730d606d2d9d7319e6f715cda3f89063c02ede7f7",
+    "stages": "ca481de5cf47c470f766488399ee276b7c20fc5f06b6d79186184e877baaf683",
+    "matches": "5683854094f11da1b427a4b69b38923a6b0c96b3a608816652273c132141d024",
+    "teams": "1d245cb13636862a3661795e40440d1773c20e9a93383798f369d53fc785c366",
+    "players": "92852dcffddbed11374edfd0700d21855dc6dc66ba5450b49a2648330b384859",
+    "games": "1a005342c41b17f4ad28f026e586f86c28e655b7c8a226f3265ef536295dd7e0",
+    "game_players": "e069bfbd183f8ba9f2fc9df9bb6ef94f6f5b0c1926ef1e00ec9b93fcea85e355",
+    "rounds": "4b9bcb675f410a58888ed6bfb680b701180229fc1a468929733131fd7124d55c"
+  },
+  "revision": "f79f87ff5c3415492c73e7560953cf3bf18aebc746e5f7ac6ba10fdd725ede72"
+}

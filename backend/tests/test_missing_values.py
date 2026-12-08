@@ -1,7 +1,11 @@
 """A value the dataset lacks reaches the client as null. Nothing is filled in or counted as zero."""
 
 import pytest
+from sqlalchemy import delete
+from sqlalchemy.orm import Session
 
+from backend.app import main
+from backend.app.models import GamePlayer, ImpactPrediction
 from backend.tests.league import game, league_client, played
 
 NO_STATISTICS = dict(acs=None, adr=None, first_kills=None, first_deaths=None)
@@ -34,7 +38,8 @@ def client(tmp_path, monkeypatch):
         ),
         game(3, 3),
     ]
-    with league_client(tmp_path, monkeypatch, games) as (api, _):
+    with league_client(tmp_path, monkeypatch, games) as (api, engine):
+        api.engine = engine
         yield api
 
 
@@ -78,6 +83,25 @@ def test_agent_averages_are_null_when_no_map_has_the_statistic(client):
     assert agents["jett"]["selections"] == 3
     assert agents["jett"]["adr"] == 130
     assert agents["jett"]["fkpr"] == pytest.approx(2 / 20)
+
+
+def test_agent_totals_are_computed_once_per_version_and_map(client, monkeypatch):
+    first = client.get("/api/agents").json()
+    on_ascent = client.get("/api/agents", params={"map": "Ascent"}).json()
+    assert client.get("/api/agents", params={"map": "Nowhere"}).json()["data"] == []
+    # Only answers with rows are kept: an unknown map name cannot grow the cache.
+    assert set(main.app.state.agents_cache) == {
+        ("v1-league-test", None),
+        ("v1-league-test", "Ascent"),
+    }
+    with Session(client.engine) as db:
+        db.execute(delete(ImpactPrediction))
+        db.execute(delete(GamePlayer))
+        db.commit()
+    assert client.get("/api/agents").json() == first
+    assert client.get("/api/agents", params={"map": "Ascent"}).json() == on_ascent
+    monkeypatch.setattr(main, "CACHE_SECONDS", 0)
+    assert client.get("/api/agents").json()["data"] == []
 
 
 def test_rounds_serve_economy_or_null_never_zero(client):

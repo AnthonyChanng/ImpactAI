@@ -86,6 +86,7 @@ async def lifespan(app):
     app.state.manifest = None
     app.state.coverage = coverage(None)
     app.state.overview_cache = None
+    app.state.agents_cache = {}
     app.state.peer_ranges = PeerRanges(settings.peer_interval_dir)
     current = settings.artifact_dir / "current.json"
     if current.exists():
@@ -206,10 +207,15 @@ def readiness(request: Request, db: Session = DB, version: str = Version):
     return {"data": {"status": "ready", "counts": counts}, "meta": metadata(request)}
 
 
+# Observations do not change after import and predictions are fixed per version, so the two
+# endpoints that aggregate every player record are computed at most once in this many seconds.
+CACHE_SECONDS = 120
+
+
 @app.get("/api/overview", response_model=Envelope[OverviewOut])
 def overview(request: Request, db: Session = DB, version: str = Version):
     cache = request.app.state.overview_cache
-    if cache is not None and monotonic() - cache[0] < 120:
+    if cache is not None and monotonic() - cache[0] < CACHE_SECONDS:
         return cache[1]
 
     def count(model):
@@ -604,6 +610,12 @@ def global_features(request: Request, version: str = Version):
 
 @app.get("/api/agents", response_model=Envelope[list[AgentOut]])
 def agents(request: Request, map: str | None = None, db: Session = DB, version: str = Version):
+    """Per-agent totals over every player record, or over one map's. Cached in process for
+    CACHE_SECONDS per version and map, like the overview."""
+    cache = request.app.state.agents_cache
+    hit = cache.get((version, map))
+    if hit is not None and monotonic() - hit[0] < CACHE_SECONDS:
+        return hit[1]
     query = (
         select(
             GamePlayer.agent.label("name"),
@@ -653,12 +665,17 @@ def agents(request: Request, map: str | None = None, db: Session = DB, version: 
             {"name": f"{a}–{a + 10}", "count": item.pop(f"bin_{a}")} for a in range(0, 100, 10)
         ]
         result.append(item)
-    return {
+    response = {
         "data": result,
         "meta": metadata(
             request, interpretation="Selections and observed performance, not causal agent strength"
         ),
     }
+    if result:
+        # A map nobody played has no rows and is not kept, so the cache holds at most one
+        # entry per map of the dataset.
+        cache[(version, map)] = (monotonic(), response)
+    return response
 
 
 def maps_seen_in_training(bundle):

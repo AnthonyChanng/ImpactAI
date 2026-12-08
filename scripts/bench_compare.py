@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 from statistics import median
 
+from scripts.bench_api import SUSPEND_TOLERANCE_SECONDS
+
 
 def parse_stage(value):
     label, separator, paths = value.partition("=")
@@ -72,9 +74,12 @@ def provenance(stages):
         shas = sorted({(run["git"]["sha"] or "unknown")[:12] for run in runs})
         dirty = any(run["git"]["dirty"] for run in runs)
         databases = sorted({run["environment"]["database"] for run in runs})
+        suspended = sum(run.get("suspended_seconds", 0) > SUSPEND_TOLERANCE_SECONDS for run in runs)
         lines.append(
             f"- {label}: {len(runs)} run(s) at {', '.join(shas)}"
-            f"{' (some with uncommitted changes)' if dirty else ''}; {'; '.join(databases)}"
+            f"{' (some with uncommitted changes)' if dirty else ''}"
+            f"{f'; WARNING: {suspended} run(s) suspended mid-run' if suspended else ''}"
+            f"; {'; '.join(databases)}"
         )
     return "\n".join(lines)
 

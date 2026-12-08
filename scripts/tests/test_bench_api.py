@@ -217,3 +217,39 @@ def test_main_writes_reproducible_result_file(server, tmp_path, monkeypatch, cap
     ]
     assert result["results"][2]["error_breakdown"] == {"500": 4}
     assert "| GET /ok | 1 |" in capsys.readouterr().out
+
+
+def test_suspended_seconds_is_wall_clock_time_the_monotonic_clock_missed(monkeypatch):
+    monkeypatch.setattr(bench_api.time, "time", lambda: 1_000.0 + 125.0)
+    monkeypatch.setattr(bench_api.time, "perf_counter", lambda: 50.0 + 5.0)
+    assert bench_api.suspended_seconds(1_000.0, 50.0) == 120.0
+    monkeypatch.setattr(bench_api.time, "perf_counter", lambda: 50.0 + 126.0)
+    assert bench_api.suspended_seconds(1_000.0, 50.0) == 0.0
+
+
+def test_main_rejects_runs_interrupted_by_system_sleep(server, tmp_path, monkeypatch, capsys):
+    config = tmp_path / "endpoints.toml"
+    config.write_text('[[endpoints]]\npath = "/ok"\n')
+    monkeypatch.setattr(bench_api, "suspended_seconds", lambda *_: 600.0)
+    code = bench_api.main(
+        [
+            "--base-url",
+            server,
+            "--config",
+            str(config),
+            "--warmup",
+            "0",
+            "--requests",
+            "2",
+            "--concurrency",
+            "1",
+            "--database",
+            "stub",
+            "--output-dir",
+            str(tmp_path / "out"),
+        ]
+    )
+    assert code == 3
+    [saved] = (tmp_path / "out").glob("*.json")
+    assert json.loads(saved.read_text())["suspended_seconds"] == 600.0
+    assert "suspended for 600 s" in capsys.readouterr().err

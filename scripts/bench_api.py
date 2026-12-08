@@ -30,6 +30,8 @@ import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
 METHODS = {"GET", "POST"}
+# Wall-clock time minus perf_counter time above this means the machine slept mid-run.
+SUSPEND_TOLERANCE_SECONDS = 2.0
 
 
 @dataclass(frozen=True)
@@ -158,6 +160,15 @@ def hardware():
         info["cpu"] = _command(["sysctl", "-n", "machdep.cpu.brand_string"])
         memory = _command(["sysctl", "-n", "hw.memsize"])
         info["memory_bytes"] = int(memory) if memory and memory.isdigit() else None
+        # Battery power and Low Power Mode can change CPU speed, so compare like with like.
+        source = _command(["pmset", "-g", "ps"])
+        if source:
+            info["power_source"] = source.splitlines()[0].removeprefix("Now drawing from ")
+            info["power_source"] = info["power_source"].strip("'")
+        settings = _command(["pmset", "-g"]) or ""
+        for line in settings.splitlines():
+            if line.split() and line.split()[0] == "lowpowermode":
+                info["low_power_mode"] = line.split()[-1] == "1"
     elif Path("/proc/cpuinfo").exists():
         for line in Path("/proc/cpuinfo").read_text().splitlines():
             if line.startswith("model name"):
@@ -181,6 +192,14 @@ def markdown_table(rows):
             f"{row['throughput_rps']} | {errors} |"
         )
     return "\n".join(lines)
+
+
+def suspended_seconds(wall_start, clock_start):
+    """Seconds the process was suspended, such as by system sleep.
+
+    perf_counter stops while macOS and Linux are suspended; wall-clock time does not.
+    """
+    return max(0.0, (time.time() - wall_start) - (time.perf_counter() - clock_start))
 
 
 def result_path(output_dir, started, sha, dirty):
@@ -214,6 +233,7 @@ def main(argv=None):
         sys.exit(f"API not ready ({ready.status_code}): {ready.text[:300]}")
 
     started = datetime.now(timezone.utc)
+    wall_start, clock_start = time.time(), time.perf_counter()
     git = git_state()
     rows = []
     for endpoint in endpoints:
@@ -236,10 +256,12 @@ def main(argv=None):
                 file=sys.stderr,
             )
 
+    suspended = suspended_seconds(wall_start, clock_start)
     ready_data = ready.json().get("data", {})
     result = {
         "started_at": started.isoformat(),
         "finished_at": datetime.now(timezone.utc).isoformat(),
+        "suspended_seconds": round(suspended, 1),
         "command": shlex.join(["python", "-m", "scripts.bench_api", *sys.argv[1:]])
         if argv is None
         else None,
@@ -276,6 +298,13 @@ def main(argv=None):
             "from the recorded SHA.",
             file=sys.stderr,
         )
+    if suspended > SUSPEND_TOLERANCE_SECONDS:
+        print(
+            f"Warning: the machine was suspended for {suspended:.0f} s during the run "
+            "(for example, system sleep); discard these results.",
+            file=sys.stderr,
+        )
+        return 3
     return 1 if any(row["errors"] for row in rows) else 0
 
 

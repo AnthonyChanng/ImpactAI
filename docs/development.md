@@ -117,6 +117,12 @@ PostgreSQL version, model version, and imported row counts. Commit before benchm
 working tree with tracked-file changes get a `-dirty` suffix and a warning. Record results that
 matter in [results.md](results.md).
 
+Keep the machine awake and on the same power source for every run you compare. On macOS,
+`make bench` runs under `caffeinate -is`, but closing the lid on battery still sleeps. Each result
+records the power source, Low Power Mode, and `suspended_seconds`: wall-clock time the monotonic
+clock missed. A run suspended for more than 2 seconds exits with code 3 and must be discarded.
+`python -m scripts.bench_compare` summarizes repeated runs per stage and flags suspended runs.
+
 To benchmark another server, such as native `uvicorn` on SQLite, run the script directly and
 label the database honestly:
 

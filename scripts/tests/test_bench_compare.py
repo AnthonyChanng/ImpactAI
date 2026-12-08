@@ -8,10 +8,11 @@ import pytest
 from scripts.bench_compare import main, parse_stage, spread
 
 
-def run(path, sha, rows, dirty=False):
+def run(path, sha, rows, dirty=False, suspended=0.0):
     path.write_text(
         json.dumps(
             {
+                "suspended_seconds": suspended,
                 "git": {"sha": sha, "dirty": dirty},
                 "environment": {"database": "PostgreSQL 17.11 (test)"},
                 "results": rows,
@@ -57,7 +58,7 @@ def test_table_groups_runs_by_stage_and_sums_errors(tmp_path, capsys):
         "a" * 40,
         [row("GET /x", 8, 120, 500, errors=1), row("GET /y", 8, 1, 2)],
     )
-    c = run(tmp_path / "c.json", "b" * 40, [row("GET /x", 8, 5, 9)], dirty=True)
+    c = run(tmp_path / "c.json", "b" * 40, [row("GET /x", 8, 5, 9)], dirty=True, suspended=60)
     main([f"before={a},{b}", f"after={c}", "--endpoint", "GET /x"])
     out = capsys.readouterr().out
     assert "| GET /x | 8 | before | 2 | 110.0 (100.0–120.0) | 220.0 (200.0–240.0) |" in out
@@ -65,7 +66,8 @@ def test_table_groups_runs_by_stage_and_sums_errors(tmp_path, capsys):
     assert "| GET /x | 8 | after | 1 | 5.0 | 10.0 | 9.0 | 10.0 | 0 / 500 |" in out
     assert "GET /y" not in out
     assert f"- before: 2 run(s) at {'a' * 12}; PostgreSQL 17.11 (test)" in out
-    assert "(some with uncommitted changes)" in out
+    assert "(some with uncommitted changes); WARNING: 1 run(s) suspended mid-run" in out
+    assert out.count("WARNING") == 1
 
 
 def test_stage_labels_must_be_unique(tmp_path):

@@ -1,73 +1,124 @@
+"""Checks on the real build in data/normalized and the model version trained on it.
+
+Marked `dataset`: they need the build and a trained version, and they read the test season, so
+they are run only after the run that scores it.
+"""
+
 import json
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.special import expit
 
-from ml.features.build import ROUND_CAT, ROUND_NUM, player_features, round_features, swap_round
+from ml.features.build import (
+    ECONOMY_VALUES,
+    ROUND_CAT,
+    ROUND_ECONOMY,
+    ROUND_NUM,
+    player_features,
+    round_inputs,
+    swap_round,
+)
 from ml.models.context import ContextIndex
 from ml.models.inference import load_bundle, probabilities
-from ml.preprocessing.audit import audit, load_data
+from ml.preprocessing.dataset import check_frames, load_frames
 from ml.train import pipeline
 
-
-@pytest.fixture(scope="module")
-def frames():
-    return load_data(Path("data/source"))
+pytestmark = pytest.mark.dataset
 
 
 @pytest.fixture(scope="module")
-def bundle():
-    root = Path("ml/artifacts")
-    version = json.loads((root / "current.json").read_text())["version"]
-    return load_bundle(root / version)[0]
+def build():
+    return load_frames(Path("data/normalized"))
 
 
-@pytest.mark.dataset
-def test_source_relationships_chronology_and_discovered_outcomes(frames):
-    report = audit(frames)
-    assert report["errors"] == []
-    assert set(report["unreliable_outcome_game_ids"]) == {52669, 20210}
-    assert report["series"] == 6404
+@pytest.fixture(scope="module")
+def frames(build):
+    return build[0]
 
 
-@pytest.mark.dataset
+@pytest.fixture(scope="module")
+def version(build):
+    """The newest model version trained on this build. The release pointer, current.json, is
+    not asked: it names a version only once that version has been activated."""
+    trained = [
+        directory
+        for directory in Path("ml/artifacts").glob("v1-*")
+        if json.loads((directory / "manifest.json").read_text()).get("source_revision")
+        == build[1]["revision"]
+    ]
+    if not trained:
+        pytest.skip("No model version has been trained on this build")
+    return max(trained, key=lambda directory: directory.stat().st_mtime)
+
+
+@pytest.fixture(scope="module")
+def bundle(version):
+    return load_bundle(version)[0]
+
+
+def test_frames_hold_the_whole_build_in_one_order(build):
+    frames, report = build
+    audit = check_frames(frames, report)
+    assert audit["errors"] == []
+    assert audit["counts"] == {
+        "games": report["rows"]["games"],
+        "players": report["rows"]["game_players"],
+        "rounds": report["rows"]["rounds"],
+    }
+    assert audit["series"] == report["rows"]["matches"]
+    assert audit["source_revision"] == report["revision"]
+    games = frames["games"]
+    assert games.groupby("Split").Season.unique().map(sorted).to_dict() == {
+        "train": [2021, 2022, 2023, 2024],
+        "validation": [2025],
+        "test": [2026],
+    }
+    # Order of play never runs back across a season, so no split sees a later one.
+    assert games.sort_values("Sequence").Season.is_monotonic_increasing
+
+
 def test_round_allowlist_and_future_independence(frames):
     r = frames["rounds"].iloc[:50].copy()
-    x = round_features(r)
-    assert set(x) == set(ROUND_CAT + ROUND_NUM)
+    x = round_inputs(r)
+    assert list(x) == ROUND_CAT + ROUND_NUM + ROUND_ECONOMY
     mutated = r.copy()
     idx = mutated.index[5]
     mutated.loc[idx, "Team1_RoundWon"] = 1 - mutated.loc[idx, "Team1_RoundWon"]
-    mutated["Team1Bank_ObservedTimingUnknown"] = 9999999
-    mutated["Team1_PostScore_DO_NOT_TRAIN"] = -999
-    changed = round_features(mutated)
-    pd.testing.assert_series_equal(x.loc[idx], changed.loc[idx])
-    assert not any("POST" in c or "Unknown" in c or "ID" in c for c in x)
+    later = mutated.index[6:]
+    mutated.loc[later, ECONOMY_VALUES] = 99_999
+    mutated["WinType_POST_ROUND"] = "elim"
+    changed = round_inputs(mutated)
+    # A round's inputs do not move with its own result or with anything after it.
+    pd.testing.assert_frame_equal(x.loc[:idx], changed.loc[:idx])
+    assert not any("POST" in c or "Won" in c or "ID" in c for c in x)
 
 
-@pytest.mark.dataset
-def test_audit_rejects_corruption_and_split_leakage(frames):
-    corrupt = {k: v.copy() for k, v in frames.items()}
+def test_frame_checks_reject_corruption_and_split_leakage(build):
+    frames, report = build
+    corrupt = {name: frame.copy() for name, frame in frames.items()}
     corrupt["rounds"].loc[0, "Team1_PreScore"] += 1
-    corrupt["players"].loc[0, "Split"] = "train"
-    errors = audit(corrupt)["errors"]
-    assert "team1 pre-score leakage/inconsistency" in errors
-    assert "players: series split leakage" in errors
-    assert "players: inconsistent Split" in errors
+    corrupt["players"].loc[0, "Split"] = "validation"
+    errors = check_frames(corrupt, report)["errors"]
+    assert "team 1 pre-score is not the earlier rounds" in errors
+    assert "players: series in two splits" in errors
 
 
-@pytest.mark.dataset
 def test_swapping_is_involution_and_model_is_complementary(frames, bundle):
-    x = round_features(frames["rounds"].iloc[:1000])
+    x = round_inputs(frames["rounds"].iloc[:1000])
     pd.testing.assert_frame_equal(x, swap_round(swap_round(x)))
     a = probabilities(bundle["round_model"], x, True, bundle["round_temperature"])
     b = probabilities(bundle["round_model"], swap_round(x), True, bundle["round_temperature"])
     np.testing.assert_allclose(a + b, 1, atol=1e-6)
+    # The same holds for what the endpoint sends: no economy columns at all.
+    bare = x[ROUND_CAT + ROUND_NUM]
+    a = probabilities(bundle["round_model"], bare, True, bundle["round_temperature"])
+    b = probabilities(bundle["round_model"], swap_round(bare), True, bundle["round_temperature"])
+    np.testing.assert_allclose(a + b, 1, atol=1e-6)
 
 
-@pytest.mark.dataset
 def test_train_only_context_and_unknown_fallback(frames):
     p = player_features(frames["players"])
     train = p[p.Split == "train"].iloc[:3000]
@@ -83,32 +134,33 @@ def test_train_only_context_and_unknown_fallback(frames):
     np.testing.assert_array_equal(model.mean, original)
 
 
-@pytest.mark.dataset
 def test_seeded_training_reproducibility_and_schema(frames):
     r = frames["rounds"].iloc[:1500]
-    x = round_features(r)
-    a = pipeline(ROUND_CAT, ROUND_NUM, "xgboost").fit(x, r.Team1_RoundWon)
-    b = pipeline(ROUND_CAT, ROUND_NUM, "xgboost").fit(x, r.Team1_RoundWon)
+    x = round_inputs(r)
+    columns = ROUND_NUM + ROUND_ECONOMY
+    a = pipeline(ROUND_CAT, columns, "xgboost", native_missing=True).fit(x, r.Team1_RoundWon)
+    b = pipeline(ROUND_CAT, columns, "xgboost", native_missing=True).fit(x, r.Team1_RoundWon)
     np.testing.assert_array_equal(a.predict_proba(x), b.predict_proba(x))
     with pytest.raises((ValueError, KeyError)):
         a.predict_proba(x.drop(columns=["ScoreDiff"]))
 
 
-@pytest.mark.dataset
-def test_shap_additivity_and_heuristic_independence():
-    root = Path("ml/artifacts")
-    version = json.loads((root / "current.json").read_text())["version"]
-    with (root / version / "player-predictions.jsonl").open() as f:
-        row = json.loads(next(f))
-    ex = row["explanation"]
-    total = (
-        ex["base_log_odds"] + sum(v["contribution"] for v in ex["top"]) + ex["other_contribution"]
-    )
-    assert total == pytest.approx(ex["raw_log_odds"], abs=1e-5)
-    from scipy.special import expit
-
-    assert expit(total / ex["temperature"]) == pytest.approx(
-        row["association_probability"], abs=1e-5
-    )
-    score = np.clip(50 + 15 * np.mean([v["z"] for v in row["components"].values()]), 0, 100)
-    assert row["score"] == pytest.approx(score)
+def test_explanations_add_up_and_the_index_is_the_mean_of_what_is_present(version):
+    with (version / "player-predictions.jsonl").open() as handle:
+        rows = [json.loads(line) for _, line in zip(range(2000), handle)]
+    assert any(row["missing_components"] for row in rows)
+    for row in rows:
+        ex = row["explanation"]
+        total = (
+            ex["base_log_odds"]
+            + sum(term["contribution"] for term in ex["top"])
+            + ex["other_contribution"]
+        )
+        # Every number in a record is rounded to six decimals.
+        assert total == pytest.approx(ex["raw_log_odds"], abs=2e-5)
+        assert expit(total / ex["temperature"]) == pytest.approx(
+            row["association_probability"], abs=2e-5
+        )
+        z = [item["z"] for item in row["components"].values()]
+        assert row["score"] == pytest.approx(np.clip(50 + 15 * np.mean(z), 0, 100), abs=1e-4)
+        assert not set(row["components"]) & set(row["missing_components"])

@@ -5,7 +5,6 @@ import os
 import sys
 from uuid import uuid4
 
-import pandas as pd
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -20,92 +19,9 @@ from backend.app.core.database import create_database_engine, get_db
 from backend.app.main import app
 from backend.app.models import ModelVersion, PlayerSummary, RoundPrediction
 from ml import train
-from ml.preprocessing.audit import FILES, STATS
+from ml.preprocessing.vct_build import build, write
+from ml.tests.vct_dataset import model_dataset
 from scripts import import_data
-
-
-def write_matches(directory):
-    directory.mkdir()
-    games, players, rounds = [], [], []
-    for game in range(16):
-        common = dict(
-            GameID=game + 1,
-            MatchID=game + 1,
-            Map="Ascent",
-            Patch="fixture",
-            Date=f"2020-01-{game + 1:02}",
-            Split="train" if game < 8 else "validation" if game < 12 else "test",
-        )
-        winner = 1 + game % 2
-        scores = [0, 0]
-        for number in range(1, 22):
-            side = winner if number % 2 or number > 17 else 3 - winner
-            rounds.append(
-                dict(
-                    common,
-                    RoundNumber=number,
-                    Team1_PreScore=scores[0],
-                    Team2_PreScore=scores[1],
-                    Team1_Side="attack" if number <= 12 else "defend",
-                    Team1_RoundWon=int(side == 1),
-                    RoundWinnerSide=side,
-                    Team1_PostScore_DO_NOT_TRAIN=scores[0] + int(side == 1),
-                    Team2_PostScore_DO_NOT_TRAIN=scores[1] + int(side == 2),
-                    WinType_POST_ROUND="elimination",
-                )
-            )
-            scores[side - 1] += 1
-        games.append(
-            dict(
-                common,
-                Team1ID=1,
-                Team2ID=2,
-                Team1="One",
-                Team2="Two",
-                EventName="Fixture",
-                Team1_FirstSide="attack",
-                Team2_FirstSide="defend",
-                Team1_Rounds=scores[0],
-                Team2_Rounds=scores[1],
-                GameWinnerSide=winner,
-                NumRounds=21,
-            )
-        )
-        for i in range(10):
-            team = 1 + i // 5
-            stats = {field: (game + i + j) % 5 for j, field in enumerate(STATS)}
-            stats.update(
-                Kills=12 + i + 8 * (team == winner),
-                Deaths=10 + i % 3,
-                ADR=100 + i * 5 + 50 * (team == winner),
-                HS_Percent=0.2,
-            )
-            players.append(
-                dict(
-                    common,
-                    PlayerID=i + 1,
-                    PlayerName=f"Fixture {i}",
-                    TeamSide=team,
-                    TeamAbbreviation=str(team),
-                    Agent="jett",
-                    TeamWon=int(team == winner),
-                    NumRounds=21,
-                    KAST_Percent=0.7,
-                    **stats,
-                )
-            )
-    for kind, records in zip(FILES, (games, players, rounds), strict=True):
-        pd.DataFrame(records).to_csv(directory / FILES[kind], index=False)
-    quality = {
-        "output_counts": {
-            "games": 16,
-            "distinct_matches": 16,
-            "player_game_rows": 160,
-            "rounds": 336,
-        },
-        "limitations": ["Artificial release fixture"],
-    }
-    (directory / "quality_report.json").write_text(json.dumps(quality))
 
 
 @pytest.fixture
@@ -143,12 +59,12 @@ def release_engine(tmp_path, monkeypatch):
             admin.dispose()
 
 
-def assert_serving(version):
+def check_serving(version, rounds):
     with TestClient(app) as api:  # Start a fresh lifespan and load the pointer from disk.
         ready = api.get("/ready")
         assert ready.status_code == 200, ready.text
         assert ready.json()["meta"]["model_version"] == version
-        assert ready.json()["data"]["counts"]["round_predictions"] == 336
+        assert ready.json()["data"]["counts"]["round_predictions"] == rounds
         players = api.get("/api/players")
         assert players.status_code == 200, players.text
         assert players.json()["data"]
@@ -169,27 +85,18 @@ def assert_serving(version):
         assert 0 < prediction["data"]["team1_probability"] < 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=ValueError,
-    reason="Stage 4: ml.train still reads the old three-CSV layout. There is no build of that "
-    "layout to import as observations, and its artifacts carry no source_revision, so the "
-    "importer refuses them. scripts/tests/test_import_data.py covers import, repair, "
-    "activation and player totals on the new shape until training is ported.",
-)
 def test_train_import_restart_and_rollback(tmp_path, monkeypatch, release_engine):
     monkeypatch.chdir(tmp_path)
-    source, artifacts = tmp_path / "source", tmp_path / "artifacts"
-    monkeypatch.setattr(settings, "data_dir", source)
+    normalized, artifacts = tmp_path / "normalized", tmp_path / "artifacts"
+    selection = tmp_path / "selection.json"
     monkeypatch.setattr(settings, "artifact_dir", artifacts)
-    write_matches(source)
+    report = write(*build(model_dataset(tmp_path / "vct").write()), normalized)
+    rounds = report["rows"]["rounds"]
+    paths = ["--data-dir", str(normalized), "--selection", str(selection)]
 
     def train_one():
-        monkeypatch.setattr(
-            sys, "argv", ["ml.train", "--data-dir", str(source), "--output", str(artifacts)]
-        )
         before = set(artifacts.glob("v1-*"))
-        train.main()
+        train.main([*paths, "--output", str(artifacts)])
         (new,) = set(artifacts.glob("v1-*")) - before
         return new.name
 
@@ -197,6 +104,15 @@ def test_train_import_restart_and_rollback(tmp_path, monkeypatch, release_engine
         monkeypatch.setattr(sys, "argv", ["scripts.import_data", *args])
         import_data.main()
 
+    def assert_serving(version):
+        check_serving(version, rounds)
+
+    run_import("--observations", str(normalized))
+    # Nothing can be trained for release before the choices are on record.
+    with pytest.raises(SystemExit, match="No selection record"):
+        train.main([*paths, "--output", str(artifacts)])
+    train.main([*paths, "--development"])
+    assert not artifacts.exists()
     first = train_one()
     pointer = artifacts / "current.json"
     run_import("--version", first)
@@ -208,14 +124,16 @@ def test_train_import_restart_and_rollback(tmp_path, monkeypatch, release_engine
     with release_engine.begin() as db:  # A database imported before player summaries existed.
         db.execute(delete(PlayerSummary))
     with monkeypatch.context() as patch:
-        patch.setattr(import_data, "import_rows", lambda *args: pytest.fail("Rows were complete"))
+        patch.setattr(
+            import_data, "import_predictions", lambda *args: pytest.fail("Rows were complete")
+        )
         run_import()
     assert_serving(first)
 
-    quality_file = source / "quality_report.json"
-    quality = json.loads(quality_file.read_text())
-    quality["limitations"].append("Second fixture release")
-    quality_file.write_text(json.dumps(quality))
+    # A new selection record is a new release, even when it chooses the same models.
+    record = json.loads(selection.read_text())
+    record["note"] = "Second fixture release"
+    selection.write_text(json.dumps(record))
     second = train_one()
     assert json.loads(pointer.read_text())["version"] == first
     original = import_data.upsert

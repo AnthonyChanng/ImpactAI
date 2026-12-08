@@ -6,6 +6,10 @@ Each entry comes from a script committed to this repo. It records the exact comm
 the date, the hardware, and the database. PostgreSQL is the source of truth for performance
 numbers; any SQLite number is labeled as SQLite.
 
+Entries are in the order the work was done. The first three (M1 to M3) were measured on the
+project's previous dataset of 13,228 maps and are kept as the record of that work. The entries
+whose titles start with "Rebuild" describe the current data, the VCT seasons 2021 to 2026.
+
 ---
 
 ## M1: API latency baseline on PostgreSQL (2026-12-07)
@@ -2454,3 +2458,33 @@ API rejects, read a patch that is not there, and formatted every statistic as a 
      was, and filters use season and tournament.
    - The limit is stated on the models page: the order of two series from different regions in
      the same league phase is not reliable, so two neighbouring points may be swapped.
+
+### Note added later on 2026-12-08: items closed after this entry
+
+The entry above is left as written. Four items on its "Still wrong or unfinished" list changed
+afterwards, with the docs brought in line in the same round of work:
+
+- **Candidate names.** The models page prints each part of an identifier in words, for example
+  "XGBoost, depth 5 · separate fallback without economy · trained on 2021–2024" (`8ad085f`). On
+  a phone a long name wraps to as many as nine lines in the narrow column. The limitations list
+  still prints the API's sentences as they come.
+- **The live-data mode of the browser tests** is removed, not repaired (`8ad085f`). The browser
+  tests run against the fixture API only.
+- **`Settings.data_dir`** is removed (`fbf41c8`).
+- **The tournament filter** was described too briefly. It is one select of 255 options, and
+  since `fc0fcb6` they sit under a heading for each season when no season is chosen, which a
+  fixture test checks. Nothing changed there.
+
+Also changed: a player's header names the three most-played agents and counts the rest, and the
+three unused `.match-context` rules are gone from `globals.css`.
+
+| Check | Result |
+|---|---|
+| `npm run lint`, `npm run typecheck`, `npm run build` | Pass; 9 routes |
+| `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` | 80 passed: 40 tests, each on the desktop and the mobile project, with the installed Chrome |
+| `pytest -q -m 'not dataset' --ignore=scripts/tests/test_model_release.py` | 477 passed, 33 deselected, on SQLite |
+| `pytest -q scripts/tests/test_model_release.py` | 1 passed, on SQLite |
+| `ruff check`, `ruff format --check` | Pass |
+
+These changes were checked on fixtures only; the real stack was not started again. The other
+items on the list are unchanged.

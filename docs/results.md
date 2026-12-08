@@ -8,7 +8,8 @@ numbers; any SQLite number is labeled as SQLite.
 
 Entries are in the order the work was done. The first three (M1 to M3) were measured on the
 project's previous dataset of 13,228 maps and are kept as the record of that work. The entries
-whose titles start with "Rebuild" describe the current data, the VCT seasons 2021 to 2026.
+whose titles start with "Rebuild" describe the current data, the VCT seasons 2021 to 2026. The
+last entry, "Deployment preparation", is about hosting: it measures the API and trains nothing.
 
 ---
 
@@ -2488,3 +2489,294 @@ three unused `.match-context` rules are gone from `globals.css`.
 
 These changes were checked on fixtures only; the real stack was not started again. The other
 items on the list are unchanged.
+
+---
+
+## Deployment preparation (2026-12-08)
+
+The repository is made ready for three free hosts: the dashboard on Vercel, the API on Render
+and the database on Neon. **Nothing was deployed and no account was used.** This entry records
+what was changed, what was proved on the development machine, and what could not be proved
+because Docker stopped working part of the way through. The steps for the owner are in the
+[deployment guide](deploy.md).
+
+### Result
+
+**The hosted API needs 7.7 MB of model files, not 390 MB.** At every start the API used to
+verify a whole model version, including two prediction files it never reads. It now verifies
+the four files it serves from. Those are committed in [`deploy/model/`](../deploy/model/README.md).
+
+| What | Before | After |
+|---|---|---|
+| Files the API must have to start | The whole version directory, with `player-predictions.jsonl` (377,689,041 bytes) and `round-predictions.parquet` (4,305,940 bytes) | `bundle.joblib`, `metrics.json`, `audit.json`, `feature-schema.json` and `manifest.json`: 7,724,839 bytes |
+| Loading and checking the version, same directory, files already in the system's cache | 0.242 s and 0.241 s | 0.067 s, three times |
+| API start until `/ready` answers 200, median of five | 1.70 s. The first of the five, with the files not yet in the cache, took 7.67 s | 1.52 s from the same directory; 1.55 s from `deploy/model` |
+
+With the files in the cache the saving is small. The gain that matters is that a host which
+has only the repository can start the API at all.
+
+**The API as the host will run it**, natively: the image's command with the loopback address,
+`PORT=10000`, `ARTIFACT_DIR=deploy/model`, `CDN_CACHE_SECONDS=86400`,
+`STORE_COACH_REPORTS=false`, against PostgreSQL 17.11 holding build `f79f87ff5c34` and
+`v1-4755c6c4a49d`.
+
+| Proof | Result |
+|---|---|
+| `/ready` | 200 on port 10000, 3.53 s after starting in this run (the database had been restarted shortly before). It names `v1-4755c6c4a49d` and all seven counts |
+| Cache headers on `GET /api/overview`, `/api/players?season=2026`, `/api/matches/207219/players` | `Cache-Control: public, max-age=60` and `CDN-Cache-Control: max-age=86400` on each |
+| Cache headers on `GET /api/matches/999999999` (404), `GET /health`, `GET /ready`, `POST /api/analysis/coach`, `POST /api/analysis/round` | Neither header on any of them |
+| Coach with storage off | `coaching_reports` had 0 rows. A request answered 200 with a 3,273-byte report; a second identical request answered the same bytes. 0 rows afterwards |
+| The same after a benchmark run | 1,040 more coach requests, 1,000 of them measured and none failed. Still 0 rows |
+| Database restarted under the running API | Six pooled connections were open. PostgreSQL was restarted (`pg_ctl restart -m fast`; its start time changed). The next request answered 200 in 0.015 s, then 16 concurrent requests all answered 200, and `/health` and `/ready` 200 |
+| The same restart at the engine | A plain SQLAlchemy engine with a pooled connection raised `OperationalError` (the server had terminated the connection). The project's engine, with `pool_pre_ping` and `pool_recycle=240`, returned the row |
+| One benchmark run | 23,000 measured requests over the 23 endpoints at concurrency 1 and 8, no error |
+| Memory after that run | Physical footprint 198.1 MiB, which was also its peak; resident 216.9 MiB. macOS, not a container |
+| Only the files the image copies | A copy holding `backend`, `ml` without its ignored directories, `deploy/model`, `pyproject.toml` and `requirements.lock` (88 files, 8,324 KB), with no `.env` and only the blueprint's settings: `scripts` could not be imported, `/ready` answered 200 and each of the 23 endpoints answered 200 |
+| `VERCEL=1 npm run build` | Passes in 11.55 s and writes no `.next/standalone`. A build without `VERCEL` writes it |
+| The waiting line, in a browser test | With a held response: no line at 3 s; the line at 4.5 s, beside the page's own loading state; no error 60 s later; no line once the data arrives. Passes at desktop and phone size |
+
+**How the importer writes rows.** Batched inserts: one-row `INSERT … ON CONFLICT DO NOTHING`
+statements, sent with the driver's `executemany`, 5,000 parameter sets per call. Not `COPY`,
+and not one round trip per row. A probe of 12,000 rows in a scratch table made three calls
+(5,000, 5,000 and 2,000 sets) of a 106-character statement. The driver is psycopg 3.2.10 with
+libpq 17.5, which reports pipeline mode as supported. Each import is one transaction, and the
+model import reads the whole 377 MB prediction file into memory before it sends anything. No
+time for an import across the internet was measured or estimated.
+
+**Checks.**
+
+| Check | Result |
+|---|---|
+| `ruff check`, `ruff format --check` | Pass |
+| `pytest -q -m 'not dataset' --ignore=scripts/tests/test_model_release.py` | 491 passed, 33 deselected, on SQLite and on PostgreSQL 17.11 |
+| `pytest -q scripts/tests/test_model_release.py` | 1 passed, on SQLite and on PostgreSQL 17.11 |
+| `npm run lint`, `npm run typecheck`, `npm run build` | Pass; 9 routes |
+| `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` | 82 passed: 41 tests, each at desktop and phone size |
+| `docker compose config --quiet` | Passes |
+| `docker compose build` | **Not run.** See below |
+| `python -I -m ml.train` | `Verified existing candidate: v1-4755c6c4a49d`. No file the version name depends on changed |
+
+### Not done: everything that needs a container
+
+The plan was to run the built image as the host would: 512 MB of memory and no swap, a
+`postgres:17` container beside it, and a restart of that container under the API. The first
+attempt started that way. During the model import the laptop's disk, 98% full to begin with,
+ran out; Docker Desktop's virtual machine logged "no space left on device" and the Docker
+engine stopped answering. It was not restarted during this work. The proofs above were then
+made natively, against a PostgreSQL 17.11 installed with Homebrew, on port 55432.
+
+Not measured or not run, as a result:
+
+- The backend image was **not built** from the changed `backend/Dockerfile`, so its size is
+  NOT FOUND and `docker compose build` was not run. The repository's CI runs it.
+- The API inside a container limited to 512 MB: time to `/ready`, peak memory, and listening on
+  `0.0.0.0:$PORT`. The `${PORT:-8000}` part of the command was run natively. The earlier image
+  peaked at 268.2 MiB in such a container
+  ([stage 3a](#rebuild-stage-3a-the-api-on-the-vct-build-and-the-new-model-measured-again-2026-12-08));
+  the API loads less now, and that figure has not been taken again.
+- A restart of a database *container*. A native restart closes connections the same way from
+  the API's side, but it is not the same as Neon suspending a database.
+
+### Setup
+
+| Item | Value |
+|---|---|
+| Commits | `b60fc3f` (serving loader, export command, `deploy/model`), `c4640f8` (cache headers, coach storage, connection recycling), `0339d24` (image, `.dockerignore`, `render.yaml`), `d3fa3d3` (frontend). The proofs ran from `d3fa3d3` with a clean tree |
+| Machine | Apple M2, 8 cores, 8 GiB, macOS 27.0, on AC power |
+| Database | PostgreSQL 17.11 (Homebrew), native, port 55432, default settings except `max_wal_size=512MB`. 880,088,755 bytes after the import; the observations took 38.9 s to import |
+| API | uvicorn, one worker, Python 3.12.11 |
+| Benchmark | `python -m scripts.bench_api`, 20 warm-up and 500 measured requests per endpoint and concurrency. Its result file was kept outside the repository: the run was made to load the API before reading its memory, not to compare latency |
+| Frontend | Node 22.11.0, Next.js 16.4.6; browser tests against the fixture API with the installed Chrome |
+
+The scratch database and its files were removed afterwards. `ml/artifacts/current.json` was
+not touched.
+
+### What the hosts' documentation says
+
+Four things were read in the hosts' own documentation on 2026-12-08, and each changed the
+guide:
+
+- **Neon's pooler supports the prepared statements a driver makes.** It is PgBouncer in
+  transaction mode, and it supports protocol-level prepared statements; SQL-level `PREPARE` is
+  what it does not support. So psycopg's prepared statements are not by themselves a reason to
+  avoid the pooled address. The guide still says to use the direct one: Neon's documentation
+  recommends it for migrations, session settings do not survive a transaction behind the
+  pooler, and one API process has no need for it.
+- **Neon's free plan meters compute as well:** 100 CU-hours per project per month, given as 400
+  hours of its smallest compute. `/health` queries the database, so Render's health check keeps
+  the database awake for as long as the API is awake.
+- **Vercel keeps answers per deployment**, and a project's cache can be purged from the
+  dashboard with `*`. That is the step after a model release.
+- **Render deploys the branch the Blueprint was created from** when `render.yaml` names none,
+  and a service's region cannot be changed after it is created.
+
+### Limits
+
+- **No host was used.** Every dashboard step in the guide is from documentation.
+- **A tenth of a CPU.** Start-up took 1.5 s here on a whole M2 core. On Render's free plan it
+  will take longer. How long is not known, and neither is whether Render's health check waits
+  that long without help.
+- **Storage is tight.** 880,088,755 bytes of a 1 GB allowance, as PostgreSQL counts it here.
+  How Neon counts the same database, and how it counts the changes an import of that size
+  makes, has not been tested. A second model version does not fit.
+- **A restart is not a suspend.** The recovery test closes connections cleanly. If Neon's proxy
+  leaves a connection hanging instead of closing it, the pre-ping would wait, and that case was
+  not produced.
+- **Transfer was not measured.** The guide says the day-long copies at Vercel protect Neon's
+  5 GB a month. No figure for the bytes a page pulls from the database was taken.
+
+### Reproduce
+
+```bash
+# The serving files, from a version trained on this machine
+python -m scripts.export_serving_model --version v1-4755c6c4a49d --output deploy/model
+
+# The API as the host runs it, against a database that holds the build and the version
+export DATABASE_URL=postgresql+psycopg://impactai@127.0.0.1:55432/impactai
+ARTIFACT_DIR=deploy/model CDN_CACHE_SECONDS=86400 STORE_COACH_REPORTS=false PORT=10000 \
+  sh -c 'exec uvicorn backend.app.main:app --host 127.0.0.1 --port ${PORT:-8000}'
+curl -s -o /dev/null -D - http://127.0.0.1:10000/api/overview    # both cache headers
+curl -s -o /dev/null -D - http://127.0.0.1:10000/health          # neither
+
+# The frontend as Vercel builds it
+cd frontend && VERCEL=1 npm run build && ls .next/standalone     # no such directory
+PLAYWRIGHT_CHANNEL=chrome npm run test:e2e
+```
+
+### What changed and why
+
+**Problem.** The project ran on one machine only. Three things stood between it and a free
+host. The API refused to start without 382 MB of prediction files that it never reads. A free
+API host sleeps, and the dashboard gave up on a request after 15 seconds, long before a
+sleeping API could answer. And nothing limited what a public site would write to, or pull
+from, a database with a 1 GB and 5 GB allowance.
+
+**What was added.**
+- [`backend/app/services/artifacts.py`](../backend/app/services/artifacts.py): the loader the
+  API uses. [`scripts/export_serving_model.py`](../scripts/export_serving_model.py) and
+  [`deploy/model/`](../deploy/model/README.md): the files it serves on a host.
+- Two settings in [`backend/app/core/config.py`](../backend/app/core/config.py):
+  `CDN_CACHE_SECONDS` and `STORE_COACH_REPORTS`. Connections are recycled after 240 seconds in
+  [`database.py`](../backend/app/core/database.py).
+- [`backend/Dockerfile`](../backend/Dockerfile) listens on `$PORT` and copies `deploy/model`;
+  [`render.yaml`](../render.yaml) describes the service.
+- The dashboard builds on Vercel without the standalone output
+  ([`next.config.ts`](../frontend/next.config.ts)), waits 90 seconds for an answer
+  ([`lib/api.ts`](../frontend/lib/api.ts)) and says so after four
+  ([`shell.tsx`](../frontend/components/shell.tsx)).
+- Tests: [`test_serving_artifacts.py`](../backend/tests/test_serving_artifacts.py), two tests
+  in [`test_served_build.py`](../backend/tests/test_served_build.py), and one browser test in
+  [`reliability.spec.ts`](../frontend/tests/reliability.spec.ts).
+- [`docs/deploy.md`](deploy.md).
+
+**Decisions and alternatives.**
+- **A second loader in `backend/`, not a change to the training loader.**
+  - The training loader requires and hashes every file of a version. It is one of the files the
+    version name is computed from, so making the prediction files optional there would have
+    renamed the released version without changing a single weight.
+  - The serving loader keeps the checks that matter to a server: a file whose hash differs is
+    refused before it is opened, and so are a version that does not match its directory and a
+    manifest that names a path outside it. The importer still runs the full check, because it
+    is the one that reads the predictions.
+  - It verifies `feature-schema.json` although the API takes the schema from the bundle and
+    never opens that file. It is small, and it is the readable copy of what the bundle holds.
+  - It would be the wrong design if the API began reading another file of the version. That
+    file would be read unchecked unless it is added to the list.
+- **The model files are committed.**
+  - A free host builds from the repository and keeps no disk. The alternatives were a download
+    at build time from some storage, which needs an account, an address and its own check, or
+    Git LFS, which adds a quota. 7.7 MB in Git needs neither.
+  - Every later release adds its bundle to the repository's history for good. That is
+    acceptable at this size and would not be at ten times it.
+- **The API sets the cache headers, and sets two.**
+  - `CDN-Cache-Control` is for the CDN, a day. `Cache-Control` is for the browser, a minute, so
+    that after a release and a purge no visitor keeps an old answer for long.
+  - Only a 200 to a `GET` under `/api` gets them. An error, `/health`, `/ready` and every
+    `POST` do not, so a failure is never kept.
+  - The alternative was to set headers in Vercel's configuration. That ties the rule to one
+    host and cannot tell a 200 from a 503.
+  - It is wrong the moment an answer depends on who asks. Nothing does today: there are no
+    accounts.
+- **Coach reports are not stored on the host, instead of being capped.**
+  - The table grows by one row per performance asked for, and there are 273,800 performances.
+    A cap or an expiry would need a job to enforce it. Not storing needs nothing.
+  - The price is computing each report again. In the benchmark run here that was a p50 of
+    6.4 ms alone and 23.1 ms with eight clients, on a laptop core.
+  - It would be the wrong choice with the optional language model turned on, where a report
+    costs a paid request. The setting stays on by default for that reason.
+- **Recycle connections, and keep testing them.**
+  - `pool_pre_ping` was already on and is what repairs a dead connection. Recycling at 240
+    seconds, under Neon's five minutes, means the API rarely holds one that old in the first
+    place.
+  - The alternative, a new connection per request, pays for a new TLS connection to the
+    database on every request.
+- **One line, in the shared layer, after four seconds.**
+  - Every page fetches through one function. It counts requests that have been pending for
+    four seconds, and the page frame shows the line while the count is above zero. No page was
+    changed, and no page can forget it.
+  - The timeout went from 15 to 90 seconds. Retrying every 15 seconds instead would have sent
+    a waking API several copies of each request.
+  - The cost is that a request which is truly stuck now takes 90 seconds to say so.
+- **A release goes to a new database.**
+  - One version's predictions and summaries are 573 MB of the 880. Two do not fit in 1 GB, and
+    the importer cannot remove a version. Neon's free plan allows many projects, so the guide
+    imports the new version into a second one and switches the address.
+
+**What can fail.**
+- **The image.** It was not built after its Dockerfile changed. A mistake in a `COPY` line
+  would show only in CI or on Render.
+- **Stale answers after a release.** Vercel serves the old version's numbers for up to a day
+  unless its cache is purged. Nothing does that automatically. The guide lists it as a step.
+- **Traffic that skips Vercel.** The API's address is public. A script that calls it directly
+  gets no copies and pulls every byte from Neon. There is no rate limit and no secret between
+  Vercel and the API.
+- **The database and the image out of step.** If the image names a version the database does
+  not hold, every data endpoint answers 503 and says which import is missing. That is the
+  intended failure, and it is the state of the site for the minutes between the two deploys of
+  a release.
+- **Keeping the site awake.** `/health` queries the database. A monitor that pings the site
+  all month would keep both awake and use more compute hours than Neon's free plan includes.
+- **A changed file in `deploy/model`.** The API refuses to start. The hashes catch corruption
+  and a swapped file. They are not signatures: someone who can change the bundle in the
+  repository can change the manifest beside it.
+
+**Interview questions you should be able to answer**
+
+1. *The API used to verify every file of a model version and now verifies four. What was
+   given up?*
+   - Nothing the API relies on. It reads the bundle and two reports from disk; the predictions
+     reach it through the database, and the importer, which reads those files, still checks
+     every hash and that the version was trained on the imported build.
+   - What is gone is a second check of the prediction files at every API start. It cost a read
+     of 382 MB each time. With those files out of the system's cache the API took 7.67 s to
+     become ready here, against 1.7 s with them in it. It also made the files a requirement of
+     a process that never opens them.
+   - The check that remains is tested: a changed bundle, a changed report, a missing hash, a
+     version in the wrong directory and a path outside the directory are each refused before
+     anything is deserialized.
+   - The limit: the hashes come from a manifest stored beside the files. They detect an
+     accident, not an attacker with write access to the repository.
+2. *How does a page load without waking the API, and what goes wrong with that?*
+   - The dashboard's host forwards `/api/*` to the API. A successful `GET` comes back with
+     `CDN-Cache-Control: max-age=86400`, so the host keeps it for a day and answers the next
+     visitor itself. The data only changes when a new build or model is imported, so a day is
+     safe between releases.
+   - What goes wrong is the release. The old answers stay for up to a day, so the release
+     steps end with a purge. A browser keeps an answer for a minute.
+   - What it does not cover: the two `POST` endpoints, an address nobody has asked for yet, and
+     anyone who calls the API directly.
+   - What was proved is the header logic, by tests and against a running API. That Vercel
+     honours it was read in its documentation, not observed.
+3. *A visitor arrives when the API and the database are both asleep. What happens, step by
+   step, and what of that have you seen?*
+   - The page frame comes from the dashboard's host at once. A request for data that the host
+     has no copy of is forwarded to the API's host, which starts the container; the API loads
+     7.7 MB of model files; its first query opens a connection, which wakes the database.
+   - After four seconds the page shows one line saying the API is starting. It keeps waiting
+     up to 90 seconds, under the 120 the dashboard's host allows.
+   - Seen here: the line, in a browser test with a held response; the API starting from
+     `deploy/model` in 1.5 s; and the API answering 200 on the first request after its database
+     was restarted with six connections open, where an engine without the pre-ping raised an
+     error.
+   - Not seen: any of it on the hosts. The minute it takes Render to start a container, the
+     start-up time on a tenth of a CPU, and Neon's wake-up are from documentation.

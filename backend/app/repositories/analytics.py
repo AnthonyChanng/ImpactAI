@@ -8,25 +8,44 @@ from backend.app.models import (
     Player,
     PlayerSeasonSummary,
     PlayerSummary,
+    Stage,
+    Tournament,
 )
 
 
-def game_out(game, match):
+def game_out(game, match, tournament, stage):
+    """A map with its place in the dataset. The dataset has no dates: `series_sequence` and
+    `map_sequence` are the order of play, 1 for the first series and the first map."""
     return {
         "id": game.id,
         "match_id": game.match_id,
         "map": game.map,
+        "map_number": game.map_number,
+        "map_sequence": game.sequence,
+        "season": match.season,
+        "tournament_id": tournament.id,
+        "tournament_name": tournament.name,
+        "stage": stage.name,
+        "round_name": match.bracket_round,
+        "series_sequence": match.sequence,
+        "split": match.split,
         "team1_name": game.team1_name,
         "team2_name": game.team2_name,
         "team1_score": game.team1_score,
         "team2_score": game.team2_score,
         "num_rounds": game.num_rounds,
         "outcome_reliable": game.outcome_reliable,
-        "date": match.date.isoformat(),
-        "event": match.event,
-        "patch": match.patch,
-        "split": match.split,
     }
+
+
+def games_query():
+    """Maps with the series, tournament and stage that game_out names."""
+    return (
+        select(Game, Match, Tournament, Stage)
+        .join(Match, Match.id == Game.match_id)
+        .join(Tournament, Tournament.id == Match.tournament_id)
+        .join(Stage, Stage.id == Match.stage_id)
+    )
 
 
 def player_query(version, by_season=False):
@@ -151,11 +170,15 @@ def rebuild_player_summaries(connection, version):
 
 
 def impact_rows(db, version, player_id=None, game_id=None):
+    """Player records with their prediction: the newest map first, in order of play. Within a
+    map, Team 1 first and the highest score first."""
     query = (
-        select(GamePlayer, Player, Game, Match, ImpactPrediction)
+        select(GamePlayer, Player, Game, Match, Tournament, Stage, ImpactPrediction)
         .join(Player, Player.id == GamePlayer.player_id)
         .join(Game, Game.id == GamePlayer.game_id)
         .join(Match, Match.id == Game.match_id)
+        .join(Tournament, Tournament.id == Match.tournament_id)
+        .join(Stage, Stage.id == Match.stage_id)
         .join(
             ImpactPrediction,
             and_(
@@ -174,15 +197,53 @@ def impact_rows(db, version, player_id=None, game_id=None):
         # every prediction in a version before applying the transitive game filter.
         query = query.where(GamePlayer.game_id == game_id, ImpactPrediction.game_id == game_id)
     return query.order_by(
-        Match.date.desc(), Game.id.desc(), GamePlayer.team_side, ImpactPrediction.score.desc()
+        Game.sequence.desc(),
+        GamePlayer.team_side,
+        ImpactPrediction.score.desc(),
+        GamePlayer.player_id,
+    )
+
+
+def trend_rows(version, player_id, limit):
+    """The player's newest `limit` maps, newest first, with only what a trend point shows.
+    The prediction's JSON detail is not read."""
+    return (
+        select(
+            Game.id.label("game_id"),
+            Game.sequence.label("map_sequence"),
+            Match.season,
+            Tournament.id.label("tournament_id"),
+            Tournament.name.label("tournament_name"),
+            Game.map,
+            GamePlayer.agent,
+            ImpactPrediction.score,
+            GamePlayer.acs,
+            GamePlayer.adr,
+        )
+        .select_from(GamePlayer)
+        .join(Game, Game.id == GamePlayer.game_id)
+        .join(Match, Match.id == Game.match_id)
+        .join(Tournament, Tournament.id == Match.tournament_id)
+        .join(
+            ImpactPrediction,
+            and_(
+                ImpactPrediction.game_id == GamePlayer.game_id,
+                ImpactPrediction.player_id == GamePlayer.player_id,
+                ImpactPrediction.version == version,
+            ),
+        )
+        .where(GamePlayer.player_id == player_id, ImpactPrediction.player_id == player_id)
+        .order_by(Game.sequence.desc())
+        .limit(limit)
     )
 
 
 def performance_out(row):
-    gp, player, game, match, impact = row
+    """One player's map. A statistic the dataset lacks for the map is None, never filled in."""
+    gp, game = row.GamePlayer, row.Game
     return {
-        "player_id": player.id,
-        "player_name": gp.stats["PlayerName"],
+        "player_id": row.Player.id,
+        "player_name": gp.stats.get("PlayerName") or row.Player.name,
         "agent": gp.agent,
         "team_side": gp.team_side,
         "team": game.team1_name if gp.team_side == 1 else game.team2_name,
@@ -194,18 +255,18 @@ def performance_out(row):
         "adr": gp.adr,
         "first_kills": gp.first_kills,
         "first_deaths": gp.first_deaths,
-        "hs_percent": gp.stats["HS_Percent"],
-        "game": game_out(game, match),
-        "impact": impact.detail,
+        "hs_percent": gp.stats.get("HS_Percent"),
+        "game": game_out(game, row.Match, row.Tournament, row.Stage),
+        "impact": row.ImpactPrediction.detail,
     }
 
 
 def earlier_performances(db, version, row):
-    """Strictly earlier series only; same-series maps cannot leak into the comparison."""
-    gp, _, _, match, _ = row
+    """The player's maps on the same agent from strictly earlier series, newest first. A series
+    has one place in the order of play, so maps of the same series cannot leak in."""
     query = (
-        impact_rows(db, version, player_id=gp.player_id)
-        .where(Match.date < match.date, Match.id != match.id, GamePlayer.agent == gp.agent)
+        impact_rows(db, version, player_id=row.GamePlayer.player_id)
+        .where(Match.sequence < row.Match.sequence, GamePlayer.agent == row.GamePlayer.agent)
         .limit(9)
     )
     return [performance_out(previous) for previous in db.execute(query)]

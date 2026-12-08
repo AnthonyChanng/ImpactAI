@@ -16,12 +16,20 @@ class Envelope(BaseModel, Generic[T]):
 
 
 class GameOut(BaseModel):
+    """One map of a series. The dataset has no dates or patches; order is `series_sequence`
+    (1 for the first series played) and `map_sequence` (1 for the first map played)."""
+
     id: int
     match_id: int
     map: str
-    date: str
-    event: str
-    patch: str | None
+    map_number: int
+    map_sequence: int
+    season: int
+    tournament_id: int
+    tournament_name: str
+    stage: str
+    round_name: str
+    series_sequence: int
     split: str
     team1_name: str
     team2_name: str
@@ -29,6 +37,14 @@ class GameOut(BaseModel):
     team2_score: int
     num_rounds: int
     outcome_reliable: bool
+
+
+class TournamentOut(BaseModel):
+    id: int
+    season: int
+    name: str
+    series: int
+    maps: int
 
 
 class PlayerOut(BaseModel):
@@ -47,9 +63,16 @@ class RoundOut(BaseModel):
     number: int
     team1_pre_score: int
     team2_pre_score: int
-    team1_side: str | None
+    team1_side: str
     team1_won: bool
     win_type: str
+    # Buy-phase values. A round has all six or none: null where the dataset has no economy.
+    team1_loadout_value: int | None
+    team2_loadout_value: int | None
+    team1_remaining_credits: int | None
+    team2_remaining_credits: int | None
+    team1_buy_class: str | None
+    team2_buy_class: str | None
     probability: float | None
 
 
@@ -102,10 +125,11 @@ class PerformanceOut(BaseModel):
     kills: float
     deaths: float
     assists: float
-    acs: float
-    adr: float
-    first_kills: float
-    first_deaths: float
+    # Null where the dataset has no such statistic for the map. Never filled in.
+    acs: float | None
+    adr: float | None
+    first_kills: float | None
+    first_deaths: float | None
     hs_percent: float | None
     game: GameOut
     impact: ImpactOut
@@ -118,17 +142,23 @@ class PlayerDetailOut(PlayerOut):
 
 class TrendOut(BaseModel):
     game_id: int
-    date: str
+    map_sequence: int
+    season: int
+    tournament_id: int
+    tournament_name: str
     map: str
     agent: str
     score: float
-    acs: float
-    adr: float
+    acs: float | None
+    adr: float | None
 
 
-class MonthCount(BaseModel):
-    month: str
-    games: int
+class SeasonCount(BaseModel):
+    season: int
+    series: int
+    maps: int
+    rounds: int
+    split: str
 
 
 class OverviewOut(BaseModel):
@@ -138,11 +168,11 @@ class OverviewOut(BaseModel):
     rounds: int
     player_records: int
     agents: list[NamedCount]
-    trends: list[MonthCount]
+    seasons: list[SeasonCount]
     distribution: list[NamedCount]
     maps: list[str]
-    coverage_start: str
-    coverage_end: str
+    first_season: int | None
+    last_season: int | None
     round_model: str
     player_model: str
     warnings: list[str]
@@ -151,10 +181,11 @@ class OverviewOut(BaseModel):
 class AgentOut(BaseModel):
     name: str
     selections: int
-    adr: float
+    # Averages over the maps that have the statistic; null when none does.
+    adr: float | None
     score: float
-    fkpr: float
-    fdpr: float
+    fkpr: float | None
+    fdpr: float | None
     min_score: float
     max_score: float
     distribution: list[NamedCount]

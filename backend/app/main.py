@@ -1,7 +1,6 @@
 import json
 import logging
 from contextlib import asynccontextmanager
-from datetime import date, datetime, time
 from time import monotonic
 
 import pandas as pd
@@ -26,14 +25,17 @@ from backend.app.models import (
     Player,
     Round,
     RoundPrediction,
+    Tournament,
 )
 from backend.app.repositories.analytics import (
     earlier_performances,
     game_out,
+    games_query,
     impact_rows,
     performance_out,
     player_list_queries,
     player_query,
+    trend_rows,
 )
 from backend.app.repositories.release import verified_import_counts
 from backend.app.schemas import (
@@ -51,6 +53,7 @@ from backend.app.schemas import (
     RoundOut,
     RoundRequest,
     Season,
+    TournamentOut,
     TrendOut,
 )
 from backend.app.services.coach import (
@@ -65,12 +68,23 @@ from ml.models.inference import artifact_directory, load_bundle, probabilities
 logger = logging.getLogger(__name__)
 
 
+def coverage(audit):
+    """What the data covers, from the seasons the active model's audit lists."""
+    splits = (audit or {}).get("splits", {}).values()
+    seasons = sorted({season for split in splits for season in split.get("seasons", [])})
+    if not seasons:
+        return "VCT professional matches"
+    return f"VCT professional matches, seasons {seasons[0]}–{seasons[-1]}"
+
+
 @asynccontextmanager
 async def lifespan(app):
     app.state.bundle = None
     app.state.report = None
     app.state.audit = None
     app.state.version = None
+    app.state.manifest = None
+    app.state.coverage = coverage(None)
     app.state.overview_cache = None
     app.state.peer_ranges = PeerRanges(settings.peer_interval_dir)
     current = settings.artifact_dir / "current.json"
@@ -81,6 +95,7 @@ async def lifespan(app):
         app.state.version = version
         app.state.report = json.loads((directory / "metrics.json").read_text())
         app.state.audit = json.loads((directory / "audit.json").read_text())
+        app.state.coverage = coverage(app.state.audit)
     yield
 
 
@@ -129,7 +144,7 @@ async def database_error(request, exc):
 def metadata(request, **kwargs):
     return {
         "model_version": request.app.state.version,
-        "coverage": "Historical professional esports, 2020–2022",
+        "coverage": request.app.state.coverage,
         "score_kind": "heuristic contextual index",
         "player_prediction_kind": "retrospective association",
         **kwargs,
@@ -206,13 +221,28 @@ def overview(request: Request, db: Session = DB, version: str = Version):
         .mappings()
         .all()
     )
-    dates = db.execute(
-        select(Match.date, func.count(Game.id)).join(Game).group_by(Match.date)
+    seasons = db.execute(
+        select(
+            Match.season,
+            func.count(func.distinct(Match.id)).label("series"),
+            func.count(Game.id).label("maps"),
+            func.min(Match.split).label("first_split"),
+            func.max(Match.split).label("last_split"),
+        )
+        .join(Game, Game.match_id == Match.id)
+        .group_by(Match.season)
+        .order_by(Match.season)
     ).all()
-    months = {}
-    for d, n in dates:
-        month = d.strftime("%Y-%m")
-        months[month] = months.get(month, 0) + n
+    # Every round belongs to one map of one series, so these add up to all rounds.
+    rounds = dict(
+        db.execute(
+            select(Match.season, func.count())
+            .select_from(Round)
+            .join(Game, Game.id == Round.game_id)
+            .join(Match, Match.id == Game.match_id)
+            .group_by(Match.season)
+        ).all()
+    )
     bucket = case(
         *[(ImpactPrediction.score < end, end - 10) for end in range(10, 100, 10)], else_=90
     )
@@ -227,14 +257,23 @@ def overview(request: Request, db: Session = DB, version: str = Version):
             "games": count(Game),
             "series": count(Match),
             "players": count(Player),
-            "rounds": count(Round),
+            "rounds": sum(rounds.values()),
             "player_records": count(GamePlayer),
             "agents": [dict(x) for x in agents],
-            "trends": [{"month": k, "games": v} for k, v in sorted(months.items())],
+            "seasons": [
+                {
+                    "season": row.season,
+                    "series": row.series,
+                    "maps": row.maps,
+                    "rounds": rounds.get(row.season, 0),
+                    "split": row.first_split if row.first_split == row.last_split else "mixed",
+                }
+                for row in seasons
+            ],
             "distribution": bins,
             "maps": db.scalars(select(Game.map).distinct().order_by(Game.map)).all(),
-            "coverage_start": str(db.scalar(select(func.min(Match.date)))),
-            "coverage_end": str(db.scalar(select(func.max(Match.date)))),
+            "first_season": seasons[0].season if seasons else None,
+            "last_season": seasons[-1].season if seasons else None,
             "round_model": request.app.state.report["round"]["selected"],
             "player_model": request.app.state.report["player"]["selected"],
             "warnings": request.app.state.audit["warnings"],
@@ -245,6 +284,9 @@ def overview(request: Request, db: Session = DB, version: str = Version):
     return result
 
 
+REMOVED_MATCH_FILTERS = {"event", "date_from", "date_to"}
+
+
 @app.get("/api/matches", response_model=Envelope[list[GameOut]])
 def matches(
     request: Request,
@@ -253,32 +295,47 @@ def matches(
     map: str | None = None,
     agent: str | None = None,
     player: RecordId | None = None,
-    event: str | None = Query(None, max_length=150),
-    date_from: date | None = None,
-    date_to: date | None = None,
+    season: Season | None = None,
+    tournament_id: RecordId | None = None,
+    tournament: str | None = Query(None, max_length=150),
     db: Session = DB,
 ):
-    query = select(Game, Match).join(Match, Match.id == Game.match_id)
+    """Maps, the newest first in order of play. `tournament` searches the tournament name."""
+    removed = sorted(REMOVED_MATCH_FILTERS & set(request.query_params))
+    if removed:
+        # An ignored filter would return every map as if it had matched.
+        raise HTTPException(
+            422,
+            f"Unsupported filter: {', '.join(removed)}. The dataset has no dates or events; "
+            "use season, tournament_id or tournament.",
+        )
+    conditions = []
     if map:
-        query = query.where(Game.map == map)
-    if event:
-        query = query.where(Match.event.icontains(event, autoescape=True))
-    if date_from:
-        query = query.where(Match.date >= datetime.combine(date_from, time.min))
-    if date_to:
-        query = query.where(Match.date <= datetime.combine(date_to, time.max))
-    if date_from and date_to and date_from > date_to:
-        raise HTTPException(422, "date_from must be on or before date_to")
+        conditions.append(Game.map == map)
+    if season is not None:
+        conditions.append(Match.season == season)
+    if tournament_id is not None:
+        conditions.append(Match.tournament_id == tournament_id)
+    if tournament:
+        conditions.append(Tournament.name.icontains(tournament, autoescape=True))
     if player or agent:
         sub = select(GamePlayer.game_id)
         if player:
             sub = sub.where(GamePlayer.player_id == player)
         if agent:
             sub = sub.where(GamePlayer.agent == agent)
-        query = query.where(Game.id.in_(sub))
-    total = db.scalar(select(func.count()).select_from(query.subquery()))
+        conditions.append(Game.id.in_(sub))
+    # The count joins only the tables its filters name.
+    count = select(func.count()).select_from(Game)
+    if season is not None or tournament_id is not None or tournament:
+        count = count.join(Match, Match.id == Game.match_id)
+    if tournament:
+        count = count.join(Tournament, Tournament.id == Match.tournament_id)
+    total = db.scalar(count.where(*conditions))
     rows = db.execute(
-        query.order_by(Match.date.desc(), Game.id.desc())
+        games_query()
+        .where(*conditions)
+        .order_by(Game.sequence.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()
@@ -288,10 +345,36 @@ def matches(
     }
 
 
+@app.get("/api/tournaments", response_model=Envelope[list[TournamentOut]])
+def tournaments(request: Request, season: Season | None = None, db: Session = DB):
+    """Tournaments that have maps, the newest first in order of play: the filter list for
+    GET /api/matches."""
+    first_series = func.min(Match.sequence)
+    query = (
+        select(
+            Tournament.id,
+            Tournament.season,
+            Tournament.name,
+            func.count(func.distinct(Match.id)).label("series"),
+            func.count(Game.id).label("maps"),
+        )
+        .join(Match, Match.tournament_id == Tournament.id)
+        .join(Game, Game.match_id == Match.id)
+        .group_by(Tournament.id, Tournament.season, Tournament.name)
+        .order_by(first_series.desc(), Tournament.id)
+    )
+    if season is not None:
+        query = query.where(Tournament.season == season)
+    rows = db.execute(query).mappings().all()
+    return {"data": [dict(r) for r in rows], "meta": metadata(request, total=len(rows))}
+
+
 @app.get("/api/matches/{game_id}", response_model=Envelope[GameOut])
 def match_detail(game_id: RecordId, request: Request, db: Session = DB):
-    game = require_game(db, game_id)
-    return {"data": game_out(game, db.get(Match, game.match_id)), "meta": metadata(request)}
+    row = db.execute(games_query().where(Game.id == game_id)).first()
+    if row is None:
+        raise HTTPException(404, "Game not found")
+    return {"data": game_out(*row), "meta": metadata(request)}
 
 
 @app.get("/api/matches/{game_id}/players", response_model=Envelope[list[PerformanceOut]])
@@ -328,6 +411,12 @@ def match_rounds(game_id: RecordId, request: Request, db: Session = DB, version:
                 "team1_side": r.team1_side,
                 "team1_won": r.team1_won,
                 "win_type": r.win_type,
+                "team1_loadout_value": r.team1_loadout_value,
+                "team2_loadout_value": r.team2_loadout_value,
+                "team1_remaining_credits": r.team1_remaining_credits,
+                "team2_remaining_credits": r.team2_remaining_credits,
+                "team1_buy_class": r.team1_buy_class,
+                "team2_buy_class": r.team2_buy_class,
                 "probability": p,
             }
             for r, p in rows
@@ -336,7 +425,6 @@ def match_rounds(game_id: RecordId, request: Request, db: Session = DB, version:
             request,
             split=db.get(Match, game.match_id).split,
             prediction_timing="pre-round; prior recorded outcomes allowed",
-            unknown_overtime_side=True,
         ),
     }
 
@@ -454,24 +542,17 @@ def player_peer_ranges(
     }
 
 
+TREND_WINDOW = 200
+
+
 @app.get("/api/players/{player_id}/trends", response_model=Envelope[list[TrendOut]])
 def player_trends(player_id: RecordId, request: Request, db: Session = DB, version: str = Version):
+    """The player's latest 200 maps in order of play, the earliest of them first."""
     require_player(db, player_id)
-    rows = db.execute(impact_rows(db, version, player_id=player_id).limit(200)).all()[::-1]
+    rows = db.execute(trend_rows(version, player_id, TREND_WINDOW)).mappings().all()[::-1]
     return {
-        "data": [
-            {
-                "game_id": g.id,
-                "date": m.date.isoformat(),
-                "map": g.map,
-                "agent": gp.agent,
-                "score": i.score,
-                "acs": gp.acs,
-                "adr": gp.adr,
-            }
-            for gp, _, g, m, i in rows
-        ],
-        "meta": metadata(request, window="latest 200 games"),
+        "data": [dict(r) for r in rows],
+        "meta": metadata(request, window=f"latest {TREND_WINDOW} maps", order="order of play"),
     }
 
 

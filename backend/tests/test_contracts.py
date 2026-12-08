@@ -373,22 +373,14 @@ def test_player_search_interprets_sql_wildcards_as_literal_text(readiness_client
     assert client.get("/api/players", params={"q": "test"}).json()["meta"]["total"] == 2
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AttributeError,
-    reason="Stage 3: GET /api/matches still filters by Match.event and orders by Match.date, "
-    "which the VCT schema does not have. The event search moves to the tournament name.",
-)
-def test_event_search_interprets_sql_wildcards_as_literal_text(readiness_client):
+def test_tournament_search_interprets_sql_wildcards_as_literal_text(readiness_client):
     client, connection = readiness_client
     activate_contract_model()
     connection.execute(Tournament.__table__.update().values(name="Test_50% Cup"))
-    for event_query in ["_", "%", "test_50%"]:
-        assert (
-            client.get("/api/matches", params={"event": event_query}).json()["meta"]["total"] == 2
-        )
-    for event_query in ["TestX", "Test_500", "Test%Cup"]:
-        assert client.get("/api/matches", params={"event": event_query}).json()["data"] == []
+    for query in ["_", "%", "test_50%"]:
+        assert client.get("/api/matches", params={"tournament": query}).json()["meta"]["total"] == 2
+    for query in ["TestX", "Test_500", "Test%Cup"]:
+        assert client.get("/api/matches", params={"tournament": query}).json()["data"] == []
 
 
 def add_series(connection, match_id, season, tournament_id=1):

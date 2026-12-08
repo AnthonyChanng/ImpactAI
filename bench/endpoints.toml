@@ -1,10 +1,17 @@
-# Endpoints measured by `python -m scripts.bench_api` (see `make bench`).
+# Endpoints measured by `python -m scripts.bench_api`, and requested once each by
+# `python -m scripts.api_footprint`. Every /api endpoint is here at least once.
 #
-# IDs refer to the full 2020–2022 historical import:
-#   game 60670   Fracture match with four overtime rounds (README demo match)
-#   player 893   longest history in the archive (278 games)
-#   player 12117 a typical history (5 games, the median)
-#   player 68    appears in game 60670 (used for the coaching report)
+# IDs refer to the VCT 2021–2026 build f79f87ff5c34 (docs/vct-build-report.json). Each was
+# chosen by a rule, from the imported build:
+#   game 207219   the map with the most rounds: Ascent, 48 rounds (25–23), VCT 2025: EMEA
+#                 Stage 1. Its 24 regulation rounds have economy; its 24 overtime rounds do not.
+#   player 9801   the longest history: 572 maps (rank 1 in the all-time listing)
+#   player 41694  a typical history: 5 maps, the median. Of the players with 5 maps, the one
+#                 whose latest map is the most recent, lowest ID first
+#   player 1139   played game 207219 and, of its ten players, has the most earlier maps on the
+#                 same agent (87), so the coaching report reads a full nine-map history
+#   season 2021   the season with the most players (11,051): the largest season listing
+#   season 2026   the latest season (385 players)
 #
 # /api/overview is cached in process for up to 120 seconds, so after warmup it measures
 # cache hits. POST /api/analysis/coach stores one cached report on its first call.
@@ -18,40 +25,76 @@ name = "GET /api/matches"
 path = "/api/matches"
 
 [[endpoints]]
-name = "GET /api/matches/60670"
-path = "/api/matches/60670"
+name = "GET /api/matches?season=2021&tournament=challengers"
+path = "/api/matches?season=2021&tournament=challengers"
 
 [[endpoints]]
-name = "GET /api/matches/60670/players"
-path = "/api/matches/60670/players"
+name = "GET /api/tournaments"
+path = "/api/tournaments"
 
 [[endpoints]]
-name = "GET /api/matches/60670/rounds"
-path = "/api/matches/60670/rounds"
+name = "GET /api/matches/207219"
+path = "/api/matches/207219"
+
+[[endpoints]]
+name = "GET /api/matches/207219/players"
+path = "/api/matches/207219/players"
+
+[[endpoints]]
+name = "GET /api/matches/207219/rounds"
+path = "/api/matches/207219/rounds"
 
 [[endpoints]]
 name = "GET /api/players"
 path = "/api/players"
 
 [[endpoints]]
-name = "GET /api/players/893"
-path = "/api/players/893"
+name = "GET /api/players?season=2021"
+path = "/api/players?season=2021"
 
 [[endpoints]]
-name = "GET /api/players/893/matches"
-path = "/api/players/893/matches"
+name = "GET /api/players?season=2026"
+path = "/api/players?season=2026"
 
 [[endpoints]]
-name = "GET /api/players/893/trends"
-path = "/api/players/893/trends"
+name = "GET /api/players/9801"
+path = "/api/players/9801"
 
 [[endpoints]]
-name = "GET /api/players/12117"
-path = "/api/players/12117"
+name = "GET /api/players/9801/matches"
+path = "/api/players/9801/matches"
+
+[[endpoints]]
+name = "GET /api/players/9801/impact"
+path = "/api/players/9801/impact"
+
+[[endpoints]]
+name = "GET /api/players/9801/trends"
+path = "/api/players/9801/trends"
+
+[[endpoints]]
+name = "GET /api/players/1139/peer-ranges"
+path = "/api/players/1139/peer-ranges?game_id=207219"
+
+[[endpoints]]
+name = "GET /api/players/41694"
+path = "/api/players/41694"
+
+[[endpoints]]
+name = "GET /api/agents"
+path = "/api/agents"
+
+[[endpoints]]
+name = "GET /api/models"
+path = "/api/models"
 
 [[endpoints]]
 name = "GET /api/models/metrics"
 path = "/api/models/metrics"
+
+[[endpoints]]
+name = "GET /api/analysis/global-features"
+path = "/api/analysis/global-features"
 
 [[endpoints]]
 name = "POST /api/analysis/round"
@@ -60,7 +103,13 @@ path = "/api/analysis/round"
 json = { map = "Ascent", round_number = 13, team1_pre_score = 7, team2_pre_score = 5, team1_side = "defend", previous_win = 1 }
 
 [[endpoints]]
+name = "POST /api/analysis/round (with economy)"
+method = "POST"
+path = "/api/analysis/round"
+json = { map = "Ascent", round_number = 13, team1_pre_score = 7, team2_pre_score = 5, team1_side = "defend", previous_win = 1, team1_loadout_value = 21000, team2_loadout_value = 9500, team1_remaining_credits = 3200, team2_remaining_credits = 700 }
+
+[[endpoints]]
 name = "POST /api/analysis/coach"
 method = "POST"
 path = "/api/analysis/coach"
-json = { player_id = 68, game_id = 60670, use_llm = false }
+json = { player_id = 1139, game_id = 207219, use_llm = false }

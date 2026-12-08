@@ -27,7 +27,7 @@ from ml.features.build import (
 from ml.models.inference import load_bundle, probabilities
 from ml.models.round import RoundModel
 from ml.preprocessing.dataset import FRAMES, load_frames
-from ml.tests.conftest import build_and_select
+from ml.tests.trained_version import build_and_select
 
 SPLITS = ("train", "validation", "test")
 # What differs between two runs that chose the same things.

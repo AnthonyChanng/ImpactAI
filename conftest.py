@@ -4,6 +4,9 @@ from pathlib import Path
 
 import pytest
 
+# One session-scoped `trained` fixture for every test directory.
+pytest_plugins = ("ml.tests.trained_version",)
+
 
 def pytest_addoption(parser):
     parser.addoption(

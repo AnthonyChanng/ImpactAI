@@ -667,9 +667,11 @@ def maps_seen_in_training(bundle):
     The audit lists every map of the dataset; the model saw only those of its training seasons.
     """
     try:
-        encoder = bundle["round_model"].primary.named_steps["pre"].named_transformers_["category"]
-        return {str(name) for name in encoder.categories_[0]}
-    except (AttributeError, KeyError, IndexError, TypeError):
+        encoders = bundle["round_model"].primary.named_steps["pre"]
+        columns = next(cols for name, _, cols in encoders.transformers_ if name == "category")
+        fitted = encoders.named_transformers_["category"].categories_
+        return {str(name) for name in fitted[list(columns).index("Map")]}
+    except (AttributeError, KeyError, IndexError, TypeError, ValueError, StopIteration):
         return None
 
 

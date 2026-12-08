@@ -1,4 +1,8 @@
-"""A model version trained once per test session on the artificial dataset. Not match data."""
+"""A model version trained once per test session on the artificial dataset. Not match data.
+
+The root conftest registers this module as a plugin, so the `trained` fixture is one object
+for the ML tests and for the API tests that import and serve the version.
+"""
 
 import hashlib
 import json

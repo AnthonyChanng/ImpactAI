@@ -21,7 +21,7 @@ from ml.evaluate import (
 from ml.features.build import ROUND_CAT, ROUND_ECONOMY, ROUND_NUM, economy_features
 from ml.models.inference import load_bundle, probabilities
 from ml.preprocessing.vct_build import build, write
-from ml.tests.conftest import forced_version
+from ml.tests.trained_version import forced_version
 from ml.tests.vct_dataset import model_dataset
 
 

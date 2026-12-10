@@ -282,7 +282,8 @@ See the [methodology](docs/methodology.md) for the inputs, the exclusions and th
 
 ## Run locally
 
-There is no hosted copy; these steps run everything on one machine. You need Python 3.12,
+The hosted copy is described under [Deploy](#deploy); these steps run everything on one
+machine. You need Python 3.12,
 PostgreSQL 17 (a container is enough), Node.js 22 for the dashboard, and the Kaggle dataset
 linked [above](#data-and-credit). On macOS, XGBoost also needs OpenMP: `brew install libomp`.
 

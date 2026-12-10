@@ -3157,3 +3157,22 @@ directly it has no secret, and sent through the dashboard it is overwritten. The
 above was measured before this, straight at the API's address; the same run now needs the
 header or the check switched off. The steps and the order to set the two values in are in the
 [deployment guide](deploy.md#origin-secret).
+
+### Note added later on 2026-12-09: the API is kept awake
+
+Commit `2831633` adds a scheduled workflow that requests `/health` every 10 minutes
+([`keep-awake.yml`](../.github/workflows/keep-awake.yml)), so a visitor normally does not meet
+the 47 s wake-up measured above. `/health` no longer queries the database, so the ping leaves
+Neon free to sleep; `/ready` is the check that reads it.
+
+| What | Result |
+|---|---|
+| The workflow, started by hand | `/health` answered 200 in 0.137 s |
+| First data request through the dashboard, API awake, no database query for about 20 minutes before it | 200 in 0.47 s |
+| The next two, different pages | 0.22 s and 0.21 s |
+
+The 0.47 s request is taken to include the database waking, since Neon suspends a database
+after five minutes without a connection; its state was not read at that moment, so this is one
+request and an inference. Not seen yet: the schedule running by itself over days, how late
+GitHub runs it, and Neon's compute hours at the end of a month. Render gives a workspace 750
+free instance hours a month, and a month has at most 744.

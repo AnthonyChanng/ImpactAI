@@ -6,7 +6,7 @@ services:
     runtime: docker
     plan: free
     # Choose the region closest to the database's. See docs/deploy.md, "Regions".
-    region: oregon
+    region: virginia
     dockerfilePath: ./backend/Dockerfile
     dockerContext: .
     healthCheckPath: /health

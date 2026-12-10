@@ -6,10 +6,15 @@ This guide puts the project on three free services: the database on Neon, the AP
 the dashboard on Vercel. It is written for someone doing this for the first time, in the order
 the steps have to happen.
 
-**Status: nothing has been deployed.** Every command below was run on the development machine
-against a local PostgreSQL 17, with the local address where a host's value goes. The steps you
-do inside a host's dashboard are described from each host's documentation and have not been
-clicked through, so a menu may be named differently when you get there. Words in CAPITALS are
+**Status: deployed on 2026-12-09** at <https://impactai-hazel.vercel.app>, with the API at
+<https://impactai-api.onrender.com>. The database is a Neon project in AWS US East (N. Virginia)
+running PostgreSQL 18, and the API runs in Render's `virginia` region. That deployment was made
+through each host's API and command-line tool, not through the dashboards, so the dashboard
+steps below are still described from each host's documentation and have not been clicked
+through; a menu may be named differently when you get there. The commands were first run on the
+development machine against a local PostgreSQL 17. Sent from that machine to Neon, the first
+import took 86.2 s (the second was not timed), and the database measured 880,238,592 bytes.
+Words in CAPITALS are
 values a host gives you. The measurements are in the
 [results log](results.md#deployment-preparation-2026-12-08).
 
@@ -40,7 +45,7 @@ answer for a day, so most page loads never reach Render or Neon.
 
 Put the database and the API in the same area. The API asks the database several questions for
 one request, and each one pays the distance between them. [`render.yaml`](../render.yaml) says
-`region: oregon`; Render's other regions are `ohio`, `virginia`, `frankfurt` and `singapore`.
+`region: virginia`; Render's other regions are `oregon`, `ohio`, `frankfurt` and `singapore`.
 Either create the Neon project in the region that matches, or change that line to the Render
 region nearest your Neon project **before** you create the service: Render does not let you
 change a service's region afterwards. Where Vercel runs matters less: it answers from the copy
@@ -290,7 +295,7 @@ These are not done. Decide whether they matter before sharing the address widely
   Render's dashboards.
 - **No backup.** The database can be rebuilt from the Kaggle files with step 2.
 - **The API's own documentation page**, `/docs`, is public on the API's address.
-- **Not tried on the hosts.** No account was used to write this guide. The backend image was
-  built and run on the development machine, in a container with Render's memory limit and
-  share of a CPU, but not on Render. The repository's CI builds it too; let that pass before
-  you create the Render service.
+- **Not measured on the hosts.** The site was checked once after deploying: each page, one
+  match, one player and one coaching report answered. The wake-up time after a quiet period and
+  the benchmark against the live address have not been measured; the figures in this guide are
+  from a container on the development machine.

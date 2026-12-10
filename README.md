@@ -371,11 +371,12 @@ SQLite and PostgreSQL, the frontend checks and the container builds.
 
 ## Deploy
 
-There is no hosted copy yet. The repository is prepared for three free services: the dashboard
-on Vercel, the API on Render and the database on Neon. The [deployment guide](docs/deploy.md)
-gives the steps in order, a check for each, what a visitor sees when the API has been asleep,
-and the limits of the free plans. The API's host builds
-[`backend/Dockerfile`](backend/Dockerfile) as [`render.yaml`](render.yaml) describes, and
+A hosted copy runs at **<https://impactai-hazel.vercel.app>**: the dashboard on Vercel, the API
+on Render and the database on Neon, all on free plans. The API sleeps after 15 minutes without a
+request, so the first page after a quiet period can take about a minute. The
+[deployment guide](docs/deploy.md) gives the steps in order, a check for each, what a visitor
+sees when the API has been asleep, and the limits of the free plans. The API's host builds
+[`backend/Dockerfile`](backend/Dockerfile) with the settings in [`render.yaml`](render.yaml), and
 serves the model version in [`deploy/model/`](deploy/model/README.md). The database is filled
 from your own machine, because the importer needs more memory than the free host has.
 

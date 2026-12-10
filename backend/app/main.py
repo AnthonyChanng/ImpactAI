@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import and_, case, func, select, text
+from sqlalchemy import and_, case, func, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -253,8 +253,13 @@ def require_game(db, game_id):
 
 
 @app.get("/health", response_model=Envelope[dict])
-def health(request: Request, db: Session = DB):
-    db.execute(text("SELECT 1"))
+def health(request: Request):
+    """Says the process is up and whether models are loaded. Asks the database nothing.
+
+    A host's health check and a keep-awake ping call this every few minutes. A query here
+    would keep a database that sleeps when idle awake all month; /ready is the check that
+    reads the database.
+    """
     return {
         "data": {"status": "ok", "models_loaded": request.app.state.bundle is not None},
         "meta": metadata(request),

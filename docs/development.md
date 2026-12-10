@@ -134,8 +134,9 @@ curl -s http://127.0.0.1:8000/ready
 ```
 
 `/ready` answers 200 once the observations, the active version's predictions and both player
-summaries are complete, and 503 with the reason until then. `/health` only checks that the
-database answers and says whether models are loaded. API docs: `http://127.0.0.1:8000/docs`.
+summaries are complete, and 503 with the reason until then. `/health` says that the
+process is up and whether models are loaded; it asks the database nothing, so a host can call
+it often without keeping a sleeping database awake. API docs: `http://127.0.0.1:8000/docs`.
 One process, one worker. Restart it after activating another version.
 
 ### SQLite

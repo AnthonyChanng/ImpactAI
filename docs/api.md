@@ -20,7 +20,7 @@ dashboard's proxy, so the paths below are reached at the dashboard's address.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/health` | Database reachability and whether models are loaded |
+| GET | `/health` | That the process is up, and whether models are loaded. Does not query the database |
 | GET | `/ready` | Complete observation, active-model prediction, and player-summary coverage; 503 until ready |
 | GET | `/api/overview` | Counts, distributions, agents, and per-season series, maps, rounds and split |
 | GET | `/api/matches` | Paginated maps, newest first; `map`, `agent`, `player`, `season`, `tournament_id` filters and `tournament`, a search of the tournament name |

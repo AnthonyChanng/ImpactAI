@@ -1,0 +1,23 @@
+name: Keep the API awake
+
+# The hosted API sleeps after 15 minutes without a request and takes about 47 seconds to wake
+# (docs/deploy.md, "What a visitor sees after a quiet period"). A request every 10 minutes
+# keeps it awake. /health asks the database nothing, so the database still sleeps when no
+# visitor is reading data. GitHub may run a schedule late or skip it under load; the API then
+# sleeps, and the next run wakes it.
+
+on:
+  schedule:
+    # Not on the hour, when scheduled runs are most often delayed.
+    - cron: "3-59/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Request /health
+        run: curl --silent --show-error --fail --max-time 120 --retry 2 --output /dev/null --write-out "%{http_code} in %{time_total}s\n" https://impactai-api.onrender.com/health

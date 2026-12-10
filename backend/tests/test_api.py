@@ -320,8 +320,8 @@ def test_cached_coach_provider_does_not_block_other_database_requests(real, monk
         )
         try:
             assert entered.wait(timeout=2)
-            health = executor.submit(client.get, "/health")
-            assert health.result(timeout=2).status_code == 200
+            other = executor.submit(client.get, f"/api/matches/{GAME}")
+            assert other.result(timeout=2).status_code == 200
         finally:
             release.set()
         assert pending.result(timeout=2).status_code == 200

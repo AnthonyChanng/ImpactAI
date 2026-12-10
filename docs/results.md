@@ -3168,11 +3168,13 @@ Neon free to sleep; `/ready` is the check that reads it.
 | What | Result |
 |---|---|
 | The workflow, started by hand | `/health` answered 200 in 0.137 s |
-| First data request through the dashboard, API awake, no database query for about 20 minutes before it | 200 in 0.47 s |
-| The next two, different pages | 0.22 s and 0.21 s |
+| Neon's state with the API awake and Render's health check running, no data request for six minutes | `active`, then `idle` (asleep) |
+| `/health` with the database asleep | 200 in 0.22 s, and the database stayed `idle` |
+| First data request through the dashboard with the database asleep | 200 in 1.37 s |
+| The next two, different pages | 0.25 s and 0.25 s |
 
-The 0.47 s request is taken to include the database waking, since Neon suspends a database
-after five minutes without a connection; its state was not read at that moment, so this is one
-request and an inference. Not seen yet: the schedule running by itself over days, how late
-GitHub runs it, and Neon's compute hours at the end of a month. Render gives a workspace 750
-free instance hours a month, and a month has at most 744.
+So a visitor who arrives after a quiet period waits about a second longer for the first data,
+where a sleeping API cost 47 s. This is one wake-up of the database. Not seen yet: the schedule
+running by itself (no scheduled run had started 15 minutes after the workflow was pushed), how
+late GitHub runs it, and Neon's compute hours at the end of a month. Render gives a workspace
+750 free instance hours a month, and a month has at most 744.

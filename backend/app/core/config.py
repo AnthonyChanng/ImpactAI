@@ -17,6 +17,14 @@ class Settings(BaseSettings):
     # Whether POST /api/analysis/coach stores each report it computes. A public host turns
     # this off: one row per performance would grow without bound.
     store_coach_reports: bool = True
+    # Requests allowed in 60 seconds, for a public host; 0, the default, is no limit. "Reads"
+    # are GET requests under /api and "compute" is the POST requests under /api/analysis, which
+    # run a model on every call. The client limits are per caller address and the total limits
+    # are for all callers together. See backend/app/core/rate_limit.py.
+    rate_limit_client_reads: int = Field(0, ge=0)
+    rate_limit_client_compute: int = Field(0, ge=0)
+    rate_limit_total_reads: int = Field(0, ge=0)
+    rate_limit_total_compute: int = Field(0, ge=0)
     coach_llm_url: str = ""
     coach_llm_api_key: str = ""
     coach_llm_model: str = ""

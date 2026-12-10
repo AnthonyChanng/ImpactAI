@@ -12,6 +12,10 @@ also carries `Cache-Control: public, max-age=60` and `CDN-Cache-Control: max-age
 `/health`, `/ready`, `POST` requests and errors never do. See the
 [deployment guide](deploy.md).
 
+With the `RATE_LIMIT_*` settings above zero, as on a public host, a request under `/api` past a
+limit gets status 429 with a `Retry-After` header and `{error: {message}}`. See
+[request limits](deploy.md#request-limits).
+
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health` | Database reachability and whether models are loaded |

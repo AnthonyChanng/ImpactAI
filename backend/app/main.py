@@ -15,6 +15,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.app.core.config import settings
 from backend.app.core.database import get_db
+from backend.app.core.rate_limit import RateLimiter, client_address
 from backend.app.models import (
     CoachingReport,
     Game,
@@ -131,6 +132,39 @@ async def cache_headers(request, call_next):
         response.headers["Cache-Control"] = "public, max-age=60"
         response.headers["CDN-Cache-Control"] = f"max-age={seconds}"
     return response
+
+
+rate_limiter = RateLimiter()
+
+
+@app.middleware("http")
+async def rate_limit(request, call_next):
+    """Refuse a request under /api with 429 once its caller, or everyone together, is over.
+
+    Off unless the RATE_LIMIT_* settings are set. /health and /ready are never limited: the
+    host's health check must always get through. Added after cache_headers, so it runs first
+    and a refused request costs no database query.
+    """
+    kind = {"GET": "reads", "POST": "compute"}.get(request.method)
+    if kind and request.url.path.startswith("/api/"):
+        client = client_address(request)
+        wait = rate_limiter.retry_after(
+            kind,
+            client,
+            getattr(settings, f"rate_limit_client_{kind}"),
+            getattr(settings, f"rate_limit_total_{kind}"),
+        )
+        if wait > 0:
+            seconds = max(1, round(wait))
+            logger.warning("Rate limit: %s %s refused for %s", kind, request.url.path, client)
+            return JSONResponse(
+                status_code=429,
+                content={
+                    "error": {"message": f"Too many requests. Try again in {seconds} seconds."}
+                },
+                headers={"Retry-After": str(seconds), "Cache-Control": "no-store"},
+            )
+    return await call_next(request)
 
 
 @app.exception_handler(StarletteHTTPException)

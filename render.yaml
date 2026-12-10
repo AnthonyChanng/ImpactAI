@@ -25,6 +25,17 @@ services:
       # Coaching reports are computed and returned, not stored.
       - key: STORE_COACH_REPORTS
         value: "false"
+      # Requests allowed in 60 seconds: per caller address, and for all callers together. Reads
+      # are GET requests under /api; compute is the two POST endpoints, which run a model on
+      # every call. Past a limit the API answers 429 (docs/deploy.md, "Request limits").
+      - key: RATE_LIMIT_CLIENT_READS
+        value: "120"
+      - key: RATE_LIMIT_TOTAL_READS
+        value: "300"
+      - key: RATE_LIMIT_CLIENT_COMPUTE
+        value: "20"
+      - key: RATE_LIMIT_TOTAL_COMPUTE
+        value: "60"
       # One thread for the math libraries. Left alone, NumPy and SciPy each start a thread per
       # CPU the machine reports: the API ran 16 threads and spent 2.3 s of CPU starting, against
       # 2 threads and 1.0 s with these. The API predicts one row at a time, so it has no use

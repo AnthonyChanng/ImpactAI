@@ -157,6 +157,8 @@ The file sets the other values. You do not type them, but this is what they do:
 | `ARTIFACT_DIR` | `/app/deploy/model` | The API serves the model version committed in `deploy/model/` |
 | `CDN_CACHE_SECONDS` | `86400` | Successful `GET /api/*` answers carry headers that let Vercel keep them for a day and a browser for a minute |
 | `STORE_COACH_REPORTS` | `false` | A coaching report is computed and returned, and nothing is written to the database |
+| `RATE_LIMIT_CLIENT_READS`, `RATE_LIMIT_TOTAL_READS` | `120`, `300` | `GET` requests under `/api` allowed in 60 seconds: from one caller address, and from all callers together |
+| `RATE_LIMIT_CLIENT_COMPUTE`, `RATE_LIMIT_TOTAL_COMPUTE` | `20`, `60` | The same for the two `POST` endpoints, which run a model on every call |
 | `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` | `1` | The math libraries use one thread instead of one per CPU the machine reports. The API predicts one row at a time and has a tenth of a CPU |
 | `healthCheckPath` | `/health` | Render treats the service as up when `/health` answers |
 
@@ -269,6 +271,33 @@ release goes into a new Neon project, and the old one is deleted afterwards.
 7. When you are satisfied, delete the old Neon project. Until then, going back is the same
    steps in reverse: the old connection string and the previous commit.
 
+## Request limits
+
+The API refuses requests past four limits, each a count in a window of 60 seconds. Reads are
+`GET` requests under `/api`; compute is `POST /api/analysis/round` and `POST /api/analysis/coach`.
+
+| | One caller address | All callers together |
+|---|---|---|
+| Reads | 120 | 300 |
+| Compute | 20 | 60 |
+
+A refused request gets status 429, a `Retry-After` header with the seconds left in the window,
+and the message "Too many requests. Try again in N seconds.", which the dashboard shows in
+place of the data. `/health` and `/ready` are never limited, so Render's health check always
+gets through.
+
+The totals follow from the host's tenth of a CPU. In a container held to that on the
+development machine, a round estimate took about 0.5 s and a season's players about 0.1 s, so
+the API can finish about 120 estimates or 600 reads in a minute; the totals are half of each.
+A visitor rarely comes near the read limit, because Vercel answers repeated `GET` requests from
+its own copies and those never reach the API.
+
+The counts are kept in the memory of the API's one process: they start again when the service
+restarts or wakes, and a second process or machine would count on its own. The caller's address
+is the first entry of `X-Forwarded-For`, which is how the address arrives through Vercel and
+Render. The limits are off unless the four `RATE_LIMIT_*` settings are set
+([`backend/app/core/rate_limit.py`](../backend/app/core/rate_limit.py)).
+
 ## 7. Limits
 
 | Limit | What it means here |
@@ -284,8 +313,12 @@ release goes into a new Neon project, and the old one is deleted afterwards.
 
 These are not done. Decide whether they matter before sharing the address widely.
 
-- **No rate limiting.** Anyone can send requests as fast as they like. The two `POST` endpoints
-  compute on every call.
+- **Request limits can be sidestepped by address, not in total.** The API counts requests per
+  caller address and answers 429 past a limit (see [request limits](#request-limits)). A caller
+  that reaches the API's Render address directly can write the `X-Forwarded-For` header itself
+  and so pass as many callers. The limits for all callers together still hold, so such a
+  caller cannot overload the API, but it can use up the total and have other visitors refused
+  until the minute ends. Closing that needs the origin secret below.
 - **No authentication.** Everything the API serves is public, read-only history, so there is
   nothing to log in to, and also nothing to stop automated use.
 - **No origin secret.** The API's Render address is public. A request sent straight to it skips

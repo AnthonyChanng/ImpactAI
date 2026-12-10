@@ -96,3 +96,22 @@ def test_reads_and_compute_are_limited_separately_and_health_never(client, monke
     assert client.get("/api/unknown").status_code == 404
     assert client.get("/api/unknown").status_code == 429
     assert {client.get("/health").status_code for _ in range(5)} == {200}
+
+
+def test_with_an_origin_secret_only_the_proxy_reaches_the_api(client, monkeypatch):
+    monkeypatch.setattr(settings, "origin_secret", "s3cret")
+    monkeypatch.setattr(settings, "rate_limit_client_reads", 1)
+    refused = [
+        client.get("/api/unknown"),
+        client.get("/api/unknown", headers={"X-Origin-Secret": "no"}),
+    ]
+    assert [r.status_code for r in refused] == [403, 403]
+    assert (
+        refused[0].json()["error"]["message"] == "This API answers requests made through the site."
+    )
+    assert refused[0].headers["Cache-Control"] == "no-store"
+    # A refused request used none of the caller's limit, and the health check needs no secret.
+    proxy = {"X-Origin-Secret": "s3cret"}
+    assert client.get("/api/unknown", headers=proxy).status_code == 404
+    assert client.get("/api/unknown", headers=proxy).status_code == 429
+    assert client.get("/health").status_code == 200

@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     rate_limit_client_compute: int = Field(0, ge=0)
     rate_limit_total_reads: int = Field(0, ge=0)
     rate_limit_total_compute: int = Field(0, ge=0)
+    # A value only the site's proxy knows, for a public host. When set, a request under /api
+    # must carry it in the X-Origin-Secret header or is refused with 403, so the API cannot be
+    # called around the proxy and its copies. Empty, the default, is no check.
+    origin_secret: str = ""
     coach_llm_url: str = ""
     coach_llm_api_key: str = ""
     coach_llm_model: str = ""

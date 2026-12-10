@@ -1,3 +1,4 @@
+import hmac
 import json
 import logging
 from contextlib import asynccontextmanager
@@ -138,15 +139,25 @@ rate_limiter = RateLimiter()
 
 
 @app.middleware("http")
-async def rate_limit(request, call_next):
-    """Refuse a request under /api with 429 once its caller, or everyone together, is over.
+async def public_host_guards(request, call_next):
+    """Refuse a request under /api that skips the site's proxy (403) or is over a limit (429).
 
-    Off unless the RATE_LIMIT_* settings are set. /health and /ready are never limited: the
+    Both are off unless their settings are set. /health and /ready are never refused: the
     host's health check must always get through. Added after cache_headers, so it runs first
     and a refused request costs no database query.
     """
+    if not request.url.path.startswith("/api/"):
+        return await call_next(request)
+    if settings.origin_secret and not hmac.compare_digest(
+        request.headers.get("x-origin-secret", "").encode(), settings.origin_secret.encode()
+    ):
+        return JSONResponse(
+            status_code=403,
+            content={"error": {"message": "This API answers requests made through the site."}},
+            headers={"Cache-Control": "no-store"},
+        )
     kind = {"GET": "reads", "POST": "compute"}.get(request.method)
-    if kind and request.url.path.startswith("/api/"):
+    if kind:
         client = client_address(request)
         wait = rate_limiter.retry_after(
             kind,

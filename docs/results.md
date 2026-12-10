@@ -3161,7 +3161,7 @@ header or the check switched off. The steps and the order to set the two values 
 ### Note added later on 2026-12-09: the API is kept awake
 
 Commit `2831633` adds a scheduled workflow that requests `/health` every 10 minutes
-([`keep-awake.yml`](../.github/workflows/keep-awake.yml)), so a visitor normally does not meet
+(`.github/workflows/keep-awake.yml`, since removed; see the end of this note), so a visitor normally does not meet
 the 47 s wake-up measured above. `/health` no longer queries the database, so the ping leaves
 Neon free to sleep; `/ready` is the check that reads it.
 

@@ -256,7 +256,7 @@ def require_game(db, game_id):
 def health(request: Request):
     """Says the process is up and whether models are loaded. Asks the database nothing.
 
-    A host's health check and a keep-awake ping call this every few minutes. A query here
+    A host's health check and an uptime monitor call this every few minutes. A query here
     would keep a database that sleeps when idle awake all month; /ready is the check that
     reads the database.
     """

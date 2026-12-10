@@ -222,15 +222,18 @@ held to a tenth of a CPU on the development machine it took 43 to 47 seconds in 
 an earlier image once took 98. Neon suspends the database after five minutes without a
 connection and wakes it on the next one.
 
-**The API is kept awake.** A scheduled GitHub Actions workflow,
-[`keep-awake.yml`](../.github/workflows/keep-awake.yml), requests `/health` every 10 minutes,
-so the 15 minutes rarely pass and a visitor normally finds the API running. `/health` asks the
-database nothing, so the ping does not keep Neon awake: the database still sleeps when no
-visitor is reading data, and the first query after that waits for it to wake. GitHub runs a
-schedule late or skips it when it is busy, and it switches a schedule off after 60 days without
-a commit to the repository, with an email first. When a ping is missed the API sleeps and the
-next ping wakes it, so what follows is what a visitor sees in that gap, or with the workflow
-disabled:
+**The API is kept awake.** An uptime monitor (UptimeRobot, free plan) requests
+`https://API_HOST/health` every five minutes, so the 15 minutes never pass and a visitor
+normally finds the API running. `/health` asks the database nothing, so the monitor does not
+keep Neon awake: the database still sleeps when no visitor is reading data, and the first data
+request after that took 1.37 s here. The monitor also emails the account's owner when
+`/health` stops answering. Point it at `/health` and nothing else: `/ready` and everything
+under `/api` query the database and would keep it awake all month.
+
+A scheduled GitHub Actions workflow was tried first and removed: in the 60 minutes after it
+was pushed GitHub started no scheduled run, and the API slept in that time.
+
+Without the monitor, or while it is paused, this is what a visitor sees:
 
 - The page's frame, navigation and headings appear at once. Vercel serves them without the API.
 - Data that Vercel has kept appears at once as well, and the API stays asleep. That covers any
@@ -244,7 +247,7 @@ disabled:
 - The coach page and the round estimate send a `POST`. Those are never kept by Vercel, so they
   always need the API awake.
 
-To see it yourself, disable the workflow, leave the site alone for 20 minutes and open a
+To see it yourself, pause the monitor, leave the site alone for 20 minutes and open a
 player page nobody has opened that day.
 
 The API recovers by itself from a database that has gone to sleep: before each use it tests the
@@ -358,8 +361,8 @@ working. To measure the API directly, as the benchmark does, send the header or 
 |---|---|
 | **Neon storage: 1 GB per project** | The database measured 880,088,755 bytes on the development machine. That leaves little room, and no room for a second model version. Neon's own figure may differ from PostgreSQL's; look at the project's storage after the import. Neon also keeps up to six hours of change history on the free plan, limited to 1 GB per project. How an import of this size counts against that has not been tested |
 | **Neon data transfer: 5 GB out per month** | Every answer the API computes pulls rows out of Neon. The day-long copies at Vercel are what keep this low: a repeated page load costs nothing. How many bytes a typical page pulls has not been measured |
-| **Neon compute: 100 CU-hours per project per month** | Neon's plans page gives this as 400 hours of its smallest compute. A month has more than 400 hours, so the database must be allowed to sleep. It can: `/health`, which Render's health check and the keep-awake ping call, asks the database nothing. Do not point a ping or a monitor at `/ready` or at anything under `/api`: those query the database and would keep it awake all month |
-| **Render: sleeps after 15 minutes, about a minute to wake** | A ping every 10 minutes keeps it awake; see [section 5](#5-what-a-visitor-sees-after-a-quiet-period) |
+| **Neon compute: 100 CU-hours per project per month** | Neon's plans page gives this as 400 hours of its smallest compute. A month has more than 400 hours, so the database must be allowed to sleep. It can: `/health`, which Render's health check and the uptime monitor call, asks the database nothing. Do not point a ping or a monitor at `/ready` or at anything under `/api`: those query the database and would keep it awake all month |
+| **Render: sleeps after 15 minutes, about a minute to wake** | A request every five minutes from an uptime monitor keeps it awake; see [section 5](#5-what-a-visitor-sees-after-a-quiet-period) |
 | **Render: 750 free instance hours per workspace per month** | A month has at most 744 hours, so one service that never sleeps fits. A second free service in the same workspace would not: when the hours run out Render suspends the free services until the next month |
 | **Render: 512 MB of memory, a tenth of a CPU** | Measured on the development machine in a container with that memory limit and no swap: the API's memory peaked at 265.2 MiB after a benchmark run and the limit was never hit. Held to a tenth of a CPU as well, it was ready 43 to 47 seconds after starting, and a request for a season's players then took about 0.1 s and a round estimate about 0.5 s. That is Docker's limit on a laptop's processor, not Render's machine |
 | **Render: the filesystem is not kept** | The API writes no files, and with `STORE_COACH_REPORTS=false` it writes nothing to the database either |
@@ -370,8 +373,8 @@ These are not done. Decide whether they matter before sharing the address widely
 
 - **No authentication.** Everything the API serves is public, read-only history, so there is
   nothing to log in to, and also nothing to stop automated use.
-- **No monitoring and no alerts.** Nothing tells you when a limit is close. Look at Neon's and
-  Render's dashboards.
+- **No alerts for the limits.** The uptime monitor says when the API is down. Nothing tells
+  you when a plan's limit is close. Look at Neon's and Render's dashboards.
 - **No backup.** The database can be rebuilt from the Kaggle files with step 2.
 - **The API's own documentation page**, `/docs`, is public on the API's address. The requests
   it offers to send are refused, because they carry no origin secret.

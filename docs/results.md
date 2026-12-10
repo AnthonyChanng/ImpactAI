@@ -3178,3 +3178,10 @@ where a sleeping API cost 47 s. This is one wake-up of the database. Not seen ye
 running by itself (no scheduled run had started 15 minutes after the workflow was pushed), how
 late GitHub runs it, and Neon's compute hours at the end of a month. Render gives a workspace
 750 free instance hours a month, and a month has at most 744.
+
+**Later the same night the workflow was replaced by an uptime monitor.** GitHub started no
+scheduled run in the 60 minutes after the workflow was pushed, and a request 35 minutes after
+the push took 42.3 s: the API had slept. An UptimeRobot monitor on `/health`, every five
+minutes, was set up by the owner. With no other request sent for 24 minutes, `/health` then
+answered in 0.16 s, GitHub had still run nothing, and Neon reported the database `idle`, last
+active 42 minutes earlier. The workflow file was removed.

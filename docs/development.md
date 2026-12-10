@@ -154,7 +154,7 @@ build.
 research run; no run exists for this build, so the peer-range endpoint answers "unavailable"
 whether or not the directory is there.
 
-Three kinds of setting exist for a public host and are off locally:
+Four kinds of setting exist for a public host and are off locally:
 
 - `CDN_CACHE_SECONDS` (default `0`). When it is above zero, a successful `GET` under `/api`
   answers with `Cache-Control: public, max-age=60` and `CDN-Cache-Control: max-age=<seconds>`,
@@ -167,6 +167,10 @@ Three kinds of setting exist for a public host and are off locally:
   caller address and from all callers together, for `GET` requests under `/api` and for the
   `POST` requests. Past a limit the API answers 429 with a `Retry-After` header. The
   [deployment guide](deploy.md#request-limits) gives the hosted values and what they rest on.
+- `ORIGIN_SECRET` (default empty, no check). When it is set, a request under `/api` must carry
+  the same value in an `X-Origin-Secret` header, or the API answers 403. The hosted dashboard's
+  proxy sends it ([`frontend/vercel.json`](../frontend/vercel.json)); `/health` and `/ready`
+  need no header.
 
 When it starts, the API checks the files it reads from the version directory against the
 manifest's hashes: `bundle.joblib`, `metrics.json`, `audit.json` and `feature-schema.json`. It

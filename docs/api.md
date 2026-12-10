@@ -14,7 +14,9 @@ also carries `Cache-Control: public, max-age=60` and `CDN-Cache-Control: max-age
 
 With the `RATE_LIMIT_*` settings above zero, as on a public host, a request under `/api` past a
 limit gets status 429 with a `Retry-After` header and `{error: {message}}`. See
-[request limits](deploy.md#request-limits).
+[request limits](deploy.md#request-limits). With `ORIGIN_SECRET` set, a request under `/api`
+without the matching `X-Origin-Secret` header gets 403: the hosted API answers only the
+dashboard's proxy, so the paths below are reached at the dashboard's address.
 
 | Method | Path | Purpose |
 |---|---|---|

@@ -3108,7 +3108,8 @@ monthly transfer allowance.
 **What can fail.**
 - **One caller can use up the total.** With made-up addresses sent straight to the API, a
   caller is held only by the total, and while it uses the total other visitors are refused.
-  A secret that only the dashboard's host sends would close this. It is not in this entry.
+  A secret that only the dashboard's host sends closes this; it was added later the same day
+  (see the note below).
 - **Visitors behind one address share a limit.** A campus or an office counts as one caller.
 - **A restart forgets the counts.**
 
@@ -3134,3 +3135,25 @@ monthly transfer allowance.
      host, and not behaviour under load.
    - The limiter adds a dictionary lookup to a request, which a 45 ms floor hides. That it
      refuses the 21st request was tested separately, with the limits on.
+
+### Note added later on 2026-12-09: an origin secret
+
+Commit `aa65800` makes the API refuse a request under `/api` that does not carry a secret
+header, and [`frontend/vercel.json`](../frontend/vercel.json) makes Vercel send it. With the
+secret set on both hosts:
+
+| Request | Answer |
+|---|---|
+| `GET` and `POST` to the API's address, no header | 403 |
+| `GET` to the API's address, wrong header | 403 |
+| `/health` at the API's address | 200 |
+| `GET` (not yet copied by Vercel) and `POST` through the dashboard | 200 |
+| `POST` through the dashboard, visitor sends a wrong `X-Origin-Secret` | 200: Vercel replaces it |
+| 21 `POST`s through the dashboard in a minute | 200 eighteen times after two earlier ones, then 429 |
+| A further `POST` through the dashboard with a made-up `X-Forwarded-For` | 429: Vercel writes that header itself |
+
+So the forged address that was accepted earlier in this entry is now refused both ways: sent
+directly it has no secret, and sent through the dashboard it is overwritten. The latency table
+above was measured before this, straight at the API's address; the same run now needs the
+header or the check switched off. The steps and the order to set the two values in are in the
+[deployment guide](deploy.md#origin-secret).

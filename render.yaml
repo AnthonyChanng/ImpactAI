@@ -16,6 +16,11 @@ services:
       # string, in the form postgresql+psycopg://USER:PASSWORD@HOST/DBNAME?sslmode=require
       - key: DATABASE_URL
         sync: false
+      # Typed into the Render dashboard, never committed: the value Vercel sends in the
+      # X-Origin-Secret header (frontend/vercel.json). With it set, a request under /api
+      # without that header is refused with 403. See docs/deploy.md, "Origin secret".
+      - key: ORIGIN_SECRET
+        sync: false
       # The model version committed in deploy/model and copied into the image.
       - key: ARTIFACT_DIR
         value: /app/deploy/model

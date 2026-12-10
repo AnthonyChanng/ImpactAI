@@ -63,7 +63,8 @@ def client_address(request):
     Behind the hosts' proxies the socket's peer is a proxy, and the caller's address is the
     first entry of X-Forwarded-For. A caller that reaches the API directly can write that
     header itself and so count as many different callers; the limits for everyone together
-    are what bound such a caller.
+    are what bound such a caller. A host that sets ORIGIN_SECRET refuses direct callers before
+    they are counted, and the site's proxy writes the header from the visitor's connection.
     """
     forwarded = request.headers.get("x-forwarded-for", "")
     first = forwarded.split(",")[0].strip()

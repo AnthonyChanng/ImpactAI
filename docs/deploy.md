@@ -159,6 +159,9 @@ The file sets the other values. You do not type them, but this is what they do:
 | `STORE_COACH_REPORTS` | `false` | A coaching report is computed and returned, and nothing is written to the database |
 | `RATE_LIMIT_CLIENT_READS`, `RATE_LIMIT_TOTAL_READS` | `120`, `300` | `GET` requests under `/api` allowed in 60 seconds: from one caller address, and from all callers together |
 | `RATE_LIMIT_CLIENT_COMPUTE`, `RATE_LIMIT_TOTAL_COMPUTE` | `20`, `60` | The same for the two `POST` endpoints, which run a model on every call |
+
+One more value is typed in like `DATABASE_URL` and never committed: `ORIGIN_SECRET`. Add it
+after the dashboard is deployed; see [origin secret](#origin-secret).
 | `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` | `1` | The math libraries use one thread instead of one per CPU the machine reports. The API predicts one row at a time and has a tenth of a CPU |
 | `healthCheckPath` | `/health` | Render treats the service as up when `/health` answers |
 
@@ -295,8 +298,49 @@ its own copies and those never reach the API.
 The counts are kept in the memory of the API's one process: they start again when the service
 restarts or wakes, and a second process or machine would count on its own. The caller's address
 is the first entry of `X-Forwarded-For`, which is how the address arrives through Vercel and
-Render. The limits are off unless the four `RATE_LIMIT_*` settings are set
+Render. Vercel writes that header itself, and with the [origin secret](#origin-secret) set
+nothing but Vercel reaches these paths. The limits are off unless the four `RATE_LIMIT_*` settings are set
 ([`backend/app/core/rate_limit.py`](../backend/app/core/rate_limit.py)).
+
+## Origin secret
+
+The API's Render address is public, and a request sent straight to it would skip Vercel's
+copies, pull every byte from Neon and choose its own `X-Forwarded-For`. So the API answers a
+request under `/api` only if it carries a secret that Vercel adds.
+
+- [`frontend/vercel.json`](../frontend/vercel.json) forwards `/api/*` to the API and sets the
+  `X-Origin-Secret` header from the Vercel project's `ORIGIN_SECRET` environment variable. It
+  replaces a header of that name sent by a visitor. The file names the API's address; change
+  it there if the service is renamed. On Vercel this file does the forwarding, and
+  `BACKEND_URL` is used only where the dashboard runs elsewhere.
+- The API compares the header with its own `ORIGIN_SECRET` and answers 403 without a match.
+  `/health` and `/ready` need no header, so Render's health check and a wake-up call work.
+
+To set it up, in this order, so the site keeps working throughout:
+
+1. Make a value: `openssl rand -hex 32`.
+2. Add it to the Vercel project as `ORIGIN_SECRET`, for production and preview, and redeploy
+   the dashboard. The API does not check yet, so nothing changes for a visitor.
+3. Add the same value to the Render service as `ORIGIN_SECRET` and deploy it.
+
+**Check.** A request to the API's address should now be refused and the same request through
+the dashboard answered:
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" https://API_HOST/api/overview     # 403
+curl -s -o /dev/null -w "%{http_code}\n" https://SITE_HOST/api/overview    # 200
+```
+
+Seen on the hosts on 2026-12-09: 403 for a `GET` and a `POST` sent to the API's address, with
+no header and with a wrong one; 200 for both through the dashboard, also when the visitor sent
+a wrong `X-Origin-Secret` of their own. A visitor over the compute limit who then sent a
+made-up `X-Forwarded-For` through the dashboard was still refused, so Vercel writes that
+header itself and the per-caller limits cannot be sidestepped by address.
+
+To change the value, set the new one on Render and on Vercel and redeploy both. Between the
+two deploys the dashboard's data requests are refused; pages served from Vercel's copies keep
+working. To measure the API directly, as the benchmark does, send the header or clear
+`ORIGIN_SECRET` on Render for the run.
 
 ## 7. Limits
 
@@ -313,21 +357,13 @@ Render. The limits are off unless the four `RATE_LIMIT_*` settings are set
 
 These are not done. Decide whether they matter before sharing the address widely.
 
-- **Request limits can be sidestepped by address, not in total.** The API counts requests per
-  caller address and answers 429 past a limit (see [request limits](#request-limits)). A caller
-  that reaches the API's Render address directly can write the `X-Forwarded-For` header itself
-  and so pass as many callers. The limits for all callers together still hold, so such a
-  caller cannot overload the API, but it can use up the total and have other visitors refused
-  until the minute ends. Closing that needs the origin secret below.
 - **No authentication.** Everything the API serves is public, read-only history, so there is
   nothing to log in to, and also nothing to stop automated use.
-- **No origin secret.** The API's Render address is public. A request sent straight to it skips
-  Vercel and its copies, and uses the database's transfer allowance. Vercel's page on rewrites
-  describes a secret header for this; it is not set up.
 - **No monitoring and no alerts.** Nothing tells you when a limit is close. Look at Neon's and
   Render's dashboards.
 - **No backup.** The database can be rebuilt from the Kaggle files with step 2.
-- **The API's own documentation page**, `/docs`, is public on the API's address.
+- **The API's own documentation page**, `/docs`, is public on the API's address. The requests
+  it offers to send are refused, because they carry no origin secret.
 - **Measured once on the hosts.** The first request after the API slept took 47.3 s, and awake
   the API answered a listing in about 55 ms and a round estimate in about 200 ms, from one
   client. The [results log](results.md#deployed-vercel-render-and-neon-2026-12-09) has the

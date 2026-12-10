@@ -328,7 +328,10 @@ These are not done. Decide whether they matter before sharing the address widely
   Render's dashboards.
 - **No backup.** The database can be rebuilt from the Kaggle files with step 2.
 - **The API's own documentation page**, `/docs`, is public on the API's address.
-- **Not measured on the hosts.** The site was checked once after deploying: each page, one
-  match, one player and one coaching report answered. The wake-up time after a quiet period and
-  the benchmark against the live address have not been measured; the figures in this guide are
-  from a container on the development machine.
+- **Measured once on the hosts.** The first request after the API slept took 47.3 s, and awake
+  the API answered a listing in about 55 ms and a round estimate in about 200 ms, from one
+  client. The [results log](results.md#deployed-vercel-render-and-neon-2026-12-09) has the
+  table and what it does not show. Behaviour under load was not measured on the hosts.
+- **Render did not deploy on a push.** The service was created through Render's API, and the
+  first push after that started no deploy; it was started through the API. Connecting the
+  repository to the service in Render's dashboard should restore deploys on each commit.

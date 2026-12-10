@@ -9,7 +9,8 @@ numbers; any SQLite number is labeled as SQLite.
 Entries are in the order the work was done. The first three (M1 to M3) were measured on the
 project's previous dataset of 13,228 maps and are kept as the record of that work. The entries
 whose titles start with "Rebuild" describe the current data, the VCT seasons 2021 to 2026. The
-last entry, "Deployment preparation", is about hosting: it measures the API and trains nothing.
+last two entries, "Deployment preparation" and "Deployed", are about hosting: they measure the
+API and train nothing.
 
 ---
 
@@ -2957,3 +2958,179 @@ from, a database with a 1 GB and 5 GB allowance.
      never uses.
    - Not seen: any of it on the hosts. The minute it takes Render to start a container, its
      processor, and Neon's wake-up are from documentation.
+
+---
+
+## Deployed: Vercel, Render and Neon (2026-12-09)
+
+The project runs at <https://impactai-hazel.vercel.app>. The dashboard is on Vercel, the API on
+Render at <https://impactai-api.onrender.com>, and the database on Neon, all on free plans. This
+entry records what was measured on the hosts, and the request limits added the same day. The
+steps are in the [deployment guide](deploy.md).
+
+### Setup
+
+| | |
+|---|---|
+| Git SHA | `e5ee9711fbe8`, deployed on both hosts, no uncommitted changes to tracked files |
+| Date | 2026-12-09 (US Eastern); the benchmark ran 2026-12-10, 01:11 UTC |
+| Database | **PostgreSQL 18.7**, Neon free plan, AWS us-east-1. Local development and CI use PostgreSQL 17 |
+| API | Render free web service, region `virginia`, a tenth of a CPU and 512 MB, uvicorn, 1 worker, built from [`backend/Dockerfile`](../backend/Dockerfile) |
+| Dashboard | Vercel, built from `frontend/`, forwarding `/api/*` to the API |
+| Client | The development machine (Apple M2, 8 GiB, macOS 27.0, on battery) over a home internet connection. Every latency below includes that connection |
+| Raw result | [`bench/results/2026-12-10T011155Z-e5ee9711fbe8.json`](../bench/results/2026-12-10T011155Z-e5ee9711fbe8.json) |
+
+### Result
+
+**The import.** Sent from the development machine to Neon, the dataset import took 86.2 s
+(45.8 s to a database on the same machine). The model version's import was not timed. The
+database then measured 880,238,592 bytes, against Neon's limit of 1 GB.
+
+**Waking from sleep: 47.3 s.** After the API had gone more than 15 minutes without a request,
+one `GET /health` took 47.26 s, nearly all of it waiting for the first byte. The `/ready` that
+followed took 3.07 s and a players listing after that 0.16 s. This is one wake-up, not a
+distribution. The local container held to a tenth of a CPU had taken 43 to 47 s to become
+ready, so the estimate held. The dashboard waits 90 s.
+
+**Latency, awake.** 50 measured requests per endpoint after 3 warmup requests, one client,
+sent straight to the API's address, with the request limits switched off for the run. No
+request failed.
+
+| Endpoint | p50 ms | p95 ms | max ms |
+|---|---:|---:|---:|
+| GET /api/overview (cached) | 48.5 | 65.4 | 82.8 |
+| GET /api/matches | 54.8 | 69.5 | 80.2 |
+| GET /api/matches?season=2021&tournament=challengers | 74.5 | 85.2 | 103.2 |
+| GET /api/tournaments | 74.4 | 90.8 | 107.4 |
+| GET /api/matches/207219 | 49.7 | 1068.0 | 1664.8 |
+| GET /api/matches/207219/players | 64.2 | 75.7 | 90.1 |
+| GET /api/matches/207219/rounds | 56.1 | 75.8 | 89.2 |
+| GET /api/players | 55.8 | 71.8 | 79.2 |
+| GET /api/players?season=2021 | 54.2 | 66.2 | 67.6 |
+| GET /api/players?season=2026 | 55.0 | 82.8 | 134.7 |
+| GET /api/players/9801 | 65.3 | 84.0 | 152.4 |
+| GET /api/players/9801/matches | 88.3 | 108.8 | 118.9 |
+| GET /api/players/9801/impact | 68.5 | 89.4 | 818.0 |
+| GET /api/players/9801/trends | 70.1 | 81.0 | 86.0 |
+| GET /api/players/1139/peer-ranges | 48.1 | 56.3 | 79.1 |
+| GET /api/players/41694 | 58.6 | 66.1 | 80.8 |
+| GET /api/agents | 48.6 | 62.9 | 70.7 |
+| GET /api/models | 45.0 | 57.4 | 62.1 |
+| GET /api/models/metrics | 65.3 | 96.4 | 107.1 |
+| GET /api/analysis/global-features | 48.9 | 64.0 | 82.3 |
+| POST /api/analysis/round | 199.3 | 212.3 | 383.3 |
+| POST /api/analysis/round (with economy) | 198.8 | 289.5 | 347.7 |
+| POST /api/analysis/coach | 71.0 | 86.2 | 102.0 |
+
+With 50 requests, the p99 the script prints is the slowest request, so the table gives it as
+the maximum. Endpoints that read no data answer in about 45 to 50 ms, which is the floor the
+connection and the hosts' proxies set. A round estimate takes about 200 ms; in the local
+container at a tenth of a CPU it had taken about 500 ms. `GET /api/matches/207219` had a few
+slow requests, up to 1.66 s, with a median like its neighbours'; the cause was not looked for.
+
+**Request limits, on the live API.** With the limits on (20 compute requests per caller in 60
+seconds), 22 coaching requests sent in a row to the API's address got 200 twenty times and then
+429 twice, with `Retry-After: 54` and `Cache-Control: no-store`. Two more sent from the same
+machine through the dashboard's address were also refused, so the API counts a visitor under
+the same address either way. During that minute `/health` and a `GET` under `/api` answered
+200. A request sent to the API's address with a made-up `X-Forwarded-For` was accepted.
+
+**The site.** Each page of the dashboard, one player, one match and one coaching report
+answered through the dashboard's address, and a repeated `GET /api/overview` came back with
+`x-vercel-cache: HIT`.
+
+### What this does not show
+
+- **Load.** One client, 1,219 requests. The 69,000-request benchmark with 8 clients was not
+  run against the hosts: it would use the database's transfer allowance to measure a tenth of
+  a CPU, and the limits exist so that the hosted API never sees that load.
+- **A visitor's latency.** These requests skipped Vercel. A page served from Vercel's copies
+  is faster, and a visitor far from Virginia is slower.
+- **The wake-up's spread.** One measurement. A local start took 98 s once in three.
+- **Neon's own sleep.** Whether the database was asleep at the wake-up was not checked.
+- **Render's automatic deploys.** The push of `e5ee971` did not start a deploy on Render; the
+  deploy was started through Render's API. The service was created through that API without
+  Render's GitHub connection, which is the likely cause and was not confirmed.
+
+### Reproduce
+
+```bash
+# Wake-up: after 15 minutes without a request to the API
+curl -s -o /dev/null -w "%{http_code} %{time_total}s\n" https://impactai-api.onrender.com/health
+
+# Latency. Set the four RATE_LIMIT_* values to 0 on the host and redeploy first, and set them
+# back afterwards: the run sends more requests than the limits allow.
+python -m scripts.bench_api --base-url https://impactai-api.onrender.com \
+  --warmup 3 --requests 50 --concurrency 1 --timeout 60 --database "..." --server "..."
+
+# The limits: the 21st request in a minute answers 429
+for i in $(seq 1 22); do curl -s -o /dev/null -w "%{http_code} " -X POST \
+  https://impactai-api.onrender.com/api/analysis/coach -H 'content-type: application/json' \
+  -d '{"player_id": 9801, "game_id": 283296}'; done
+```
+
+### What changed and why
+
+**Problem.** A public address with a tenth of a CPU behind it. One script in a loop could keep
+the two model endpoints busy, and every request it sent would pull rows from a database with a
+monthly transfer allowance.
+
+**What was added.**
+- [`backend/app/core/rate_limit.py`](../backend/app/core/rate_limit.py): counts requests in
+  windows of 60 seconds, per caller address and for all callers together.
+- A middleware in [`backend/app/main.py`](../backend/app/main.py) that answers 429 with
+  `Retry-After` before any query runs, and four `RATE_LIMIT_*` settings, off by default.
+- Tests in [`test_rate_limit.py`](../backend/tests/test_rate_limit.py).
+- The hosted values in [`render.yaml`](../render.yaml): 120 reads and 20 compute requests per
+  caller, 300 and 60 in total.
+
+**Decisions and alternatives.**
+- **Counted in the API's memory, not in Redis or the database.** The hosted API is one
+  process, so one dictionary sees every request. A shared store would be needed with a second
+  process, and it would be another free service with its own limits. The cost: the counts
+  start again whenever the service restarts or wakes.
+- **A total as well as a per-caller limit.** The caller's address is the first entry of
+  `X-Forwarded-For`, and a caller who reaches the API directly can write that header. The
+  total does not depend on the header, so it holds against that caller and against many
+  callers at once.
+- **Fixed windows, not a sliding window or a token bucket.** A window is two numbers per
+  caller. A caller can send up to twice the limit across the boundary between two windows; the
+  totals leave room for that.
+- **A library was not used.** The need was two counters and a header; the code is about a
+  hundred lines, and adds no dependency to an image that starts on a tenth of
+  a CPU.
+- **Memory is bounded.** At most 10,000 callers are remembered. Past that, finished windows
+  are dropped, and then every per-caller window, while the totals are kept.
+- **The totals were set from the local container**, about 0.5 s for a round estimate at a
+  tenth of a CPU, so 60 a minute is half of what the API could finish. The hosted API measured
+  about 0.2 s, so the totals are more cautious than they need to be. They were left as set.
+
+**What can fail.**
+- **One caller can use up the total.** With made-up addresses sent straight to the API, a
+  caller is held only by the total, and while it uses the total other visitors are refused.
+  A secret that only the dashboard's host sends would close this. It is not in this entry.
+- **Visitors behind one address share a limit.** A campus or an office counts as one caller.
+- **A restart forgets the counts.**
+
+**Interview questions you should be able to answer**
+
+1. *Where does the limiter get the caller's address, and why is that not enough by itself?*
+   - From the first entry of `X-Forwarded-For`. Through the dashboard's host that is the
+     visitor: requests sent directly and through the dashboard from one machine were counted
+     together on the live API.
+   - A caller who skips the dashboard writes the header itself. A forged address was accepted
+     on the live API.
+   - So a second limit counts everyone together and does not read the header. It protects the
+     API's processor; it does not protect one visitor from another.
+2. *Why is counting in memory acceptable here, and when does it stop being so?*
+   - There is one process on one machine, so its memory sees every request, and losing the
+     counts at a restart only opens a window of at most a minute.
+   - With two processes each would count on its own, and a caller would get twice the limit.
+     Then the counts belong in a store all of them share.
+3. *You measured the hosted API with its limits switched off. What does that make of the
+   numbers?*
+   - They are the API's latency for one client at a time, 50 requests an endpoint, from one
+     laptop over a home connection. They are not what a visitor sees through the dashboard's
+     host, and not behaviour under load.
+   - The limiter adds a dictionary lookup to a request, which a 45 ms floor hides. That it
+     refuses the 21st request was tested separately, with the limits on.

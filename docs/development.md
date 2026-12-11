@@ -304,11 +304,27 @@ A request to the API may take up to 90 seconds before the page gives up. After f
 without an answer the page frame shows one line saying the API may be starting, which is what
 a visitor of a hosted copy sees while a sleeping API wakes.
 
+Each route under `frontend/app` is two files. `page.tsx` runs on the server and holds the
+page's title, description and canonical address, which Next.js accepts only from a server
+file. `view.tsx` is the page itself and runs in the browser. A new route needs both, and its
+own call to `pageMetadata` in [`frontend/lib/site.ts`](../frontend/lib/site.ts); a route that
+is in the navigation is also added to `SECTION_PATHS` there, which is what the sitemap lists.
+Entries in the results log and the data audit from before 2026-12-11 name a route's
+`page.tsx` for code that is now in the `view.tsx` beside it.
+
+The addresses in those tags, in `robots.txt` and in the sitemap start with `SITE_URL`, which
+defaults to the hosted copy's address. A copy served anywhere else should set `SITE_URL` in
+the frontend process environment before building, or its pages will name the hosted copy as
+the original. The [deployment guide](deploy.md#search-engines) describes what a search engine
+is given.
+
 ## Deployment notes
 
 The [deployment guide](deploy.md) puts the database on Neon, the API on Render and the
-dashboard on Vercel, and lists what is not done: rate limiting, authentication and a secret
-between the dashboard's host and the API. Nothing is deployed yet.
+dashboard on Vercel. A copy has run that way since 2026-12-09 at
+<https://impactai-hazel.vercel.app>, with request limits and a secret between the dashboard's
+host and the API. The guide lists what is still not done, such as authentication, backups and
+alerts for the hosts' limits.
 
 The API is a single FastAPI service; no queue or other service is needed. Default credentials
 in `.env.example` and the Compose file are for development only.

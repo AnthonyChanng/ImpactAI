@@ -355,6 +355,71 @@ two deploys the dashboard's data requests are refused; pages served from Vercel'
 working. To measure the API directly, as the benchmark does, send the header or clear
 `ORIGIN_SECRET` on Render for the run.
 
+## Search engines
+
+A search engine reads the HTML a server sends for a page, and may run the page's scripts to
+see the rest. The dashboard tells it these things in that HTML, before any script runs:
+
+- **A title and a description for each page.** The home page's title says what the site is:
+  "ImpactAI — VALORANT pro match analytics, VCT 2021–2026". Each section has its own, such as
+  "VCT player stats and performance index | ImpactAI". The page of one player or one map has a
+  general title ("Player profile | ImpactAI"), because the name is fetched in the browser.
+- **One address for each page** (`rel="canonical"`). A filter in the query string, as in
+  `/players?agent=jett`, is a view of `/players` and names `/players`. The page of one player
+  or one map names itself.
+- **`/robots.txt`**, which closes nothing and names the sitemap. `/api` has to stay open: a
+  crawler that runs the scripts fetches the page's data from there, and one that is refused
+  sees the page without its data.
+- **`/sitemap.xml`**, which lists the six pages the navigation links to. The pages of the
+  15,452 players and 27,380 maps are left out on purpose, so that a crawler is not invited to
+  ask a small API for them all. A crawler can still reach them by following links, and the
+  [request limits](#request-limits) apply to it as to any caller.
+- **An icon**, `/icon.svg`, and on the home page the site's name as structured data
+  (schema.org `WebSite`), which a search engine may show beside a result.
+
+The texts are in [`frontend/lib/site.ts`](../frontend/lib/site.ts) and in the `page.tsx` of
+each route. Two settings on the Vercel project change them, and both are optional. Like
+`BACKEND_URL` they are read when the dashboard is built, so redeploy after changing one.
+
+| Setting | What it does |
+|---|---|
+| `SITE_URL` | The address the pages give as their own, in the canonical addresses, `robots.txt` and the sitemap. Without it the pages give `https://impactai-hazel.vercel.app`. Set it if the site moves to another address |
+| `GOOGLE_SITE_VERIFICATION` | The code Google Search Console gives a site's owner. With it set, every page carries a `google-site-verification` tag |
+
+The address is a setting and not whatever address a request arrived at, because Vercel serves
+every deployment at several. A page should give the same one however it was reached. On
+2026-12-11 this project's other two addresses answered with a redirect to Vercel's sign-in and
+`X-Robots-Tag: noindex`, so a search engine does not list them.
+
+**Check.**
+
+```bash
+curl -s https://SITE_HOST/robots.txt
+curl -s https://SITE_HOST/sitemap.xml
+curl -s "https://SITE_HOST/players?agent=jett" | grep -o '<title>[^<]*</title>\|<link rel="canonical"[^>]*>'
+```
+
+The first should allow everything and name the sitemap, the second should list six addresses,
+and the third should print the players page's title and `https://SITE_HOST/players`. The
+browser tests in [`search-engines.spec.ts`](../frontend/tests/search-engines.spec.ts) check
+the same things on every page.
+
+**Telling Google about the site.** Google finds a new site by following a link to it from a
+page it already knows. Registering the site is quicker, and shows what Google has read. In
+[Google Search Console](https://search.google.com/search-console), signed in as the site's
+owner:
+
+1. Add a property of the kind "URL prefix" for `https://SITE_HOST`. The kind "Domain" needs a
+   DNS record, which an address under `vercel.app` cannot have.
+2. Choose the "HTML tag" way to verify. It shows a tag; copy the value of its `content`, add
+   it to the Vercel project as `GOOGLE_SITE_VERIFICATION`, redeploy, then press Verify.
+3. Under "Sitemaps", submit `sitemap.xml`.
+4. With "URL inspection", enter the home page's address and request indexing.
+
+None of this decides where a page appears in the results. That depends on what the page says
+about the words searched for, and on which other sites link to it. This project controls the
+first and not the second.
+
 ## 7. Limits
 
 | Limit | What it means here |
@@ -378,6 +443,9 @@ These are not done. Decide whether they matter before sharing the address widely
 - **No backup.** The database can be rebuilt from the Kaggle files with step 2.
 - **The API's own documentation page**, `/docs`, is public on the API's address. The requests
   it offers to send are refused, because they carry no origin secret.
+- **Not registered with a search engine.** As of 2026-12-11 the site has not been added to
+  Google Search Console, and whether Google lists any of its pages has not been checked. The
+  steps are under [Search engines](#search-engines).
 - **Measured once on the hosts.** The first request after the API slept took 47.3 s, and awake
   the API answered a listing in about 55 ms and a round estimate in about 200 ms, from one
   client. The [results log](results.md#deployed-vercel-render-and-neon-2026-12-09) has the

@@ -3185,3 +3185,43 @@ the push took 42.3 s: the API had slept. An UptimeRobot monitor on `/health`, ev
 minutes, was set up by the owner. With no other request sent for 24 minutes, `/health` then
 answered in 0.16 s, GitHub had still run nothing, and Neon reported the database `idle`, last
 active 42 minutes earlier. The workflow file was removed.
+
+### Note added later on 2026-12-11: what search engines are told
+
+Read from the hosted site on 2026-12-11, before any change:
+
+| What | Found |
+|---|---|
+| `/robots.txt`, `/sitemap.xml`, `/favicon.ico` | 404 each |
+| The title of the home page, the five sections and one player's page | the same on all seven: "ImpactAI — Performance Intelligence" |
+| The description of the home page, two sections and one player's page | the same on all four |
+| A canonical address, link-preview tags, structured data | none |
+| The project's other two Vercel addresses | a redirect to Vercel's sign-in, with `X-Robots-Tag: noindex` |
+
+So a search engine was given one title for every page, with no word in it naming the game,
+and no list of the site's pages.
+
+Commit `d761aa6` gives each page its own title, description and canonical address in the HTML
+the server sends, and adds `robots.txt`, a sitemap of the six sections, an icon and the site's
+name as structured data. Next.js takes a page's metadata from a server file only, so each
+route's `page.tsx` became a small server file and the page itself moved, unchanged, to
+`view.tsx` beside it. Earlier entries in this log name `page.tsx` for code that is now in
+`view.tsx`. What is served, and the two settings, are in the
+[deployment guide](deploy.md#search-engines).
+
+| Check, on the development machine | Result |
+|---|---|
+| [`search-engines.spec.ts`](../frontend/tests/search-engines.spec.ts): six tests, each on the desktop and the phone project | 12 passed |
+| The whole browser suite, `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e` | 94 passed in 1.5 minutes |
+| Five mistakes planted one at a time: a player's page naming the list as its address; `robots.txt` closing `/api`; a section left out of the sitemap; an address written out where `SITE_URL` belongs; the ownership code not passed on | each made a test fail (the fourth made three fail), and the file was put back |
+| A production build made and started with `SITE_URL=https://example.org/` and an ownership code | `robots.txt`, the six sitemap addresses, the canonical address of five pages and the structured data all gave `https://example.org`, and each of the five pages carried the code |
+
+The tests start the server with an address of their own, `https://site.test`, and not the
+hosted one. A pass therefore shows that every address a page gives comes from the setting.
+It does not show the hosted site's default; the three commands under **Check** in the
+deployment guide do, once the commit is deployed.
+
+**What this does not show.** Whether any search engine lists the site, or where. On this date
+the site was not registered with Google Search Console, and nothing here measures a position
+in the results or how many visitors arrive from a search. The titles and descriptions say
+what each page contains; where a page appears also depends on which other sites link to it.

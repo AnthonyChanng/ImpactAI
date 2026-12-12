@@ -448,10 +448,11 @@ These are not done. Decide whether they matter before sharing the address widely
 - **No backup.** The database can be rebuilt from the Kaggle files with step 2.
 - **The API's own documentation page**, `/docs`, is public on the API's address. The requests
   it offers to send are refused, because they carry no origin secret.
-- **Not known to be in any search engine's results.** On 2026-12-11 the owner began
-  registering the site with Google Search Console, and the file Google gave to prove ownership
-  is in `frontend/public/`. Whether Google has accepted it, read the sitemap or listed any
-  page is not recorded here. The steps are under [Search engines](#search-engines).
+- **Not known to be in any search engine's results yet.** On 2026-12-11 the owner registered
+  the site with Google Search Console, proving ownership with the file in `frontend/public/`,
+  and submitted the sitemap, and reported that Search Console accepted it. Whether Google has
+  listed any page since has not been checked; Search Console's "Pages" report shows that. The
+  steps are under [Search engines](#search-engines).
 - **Measured once on the hosts.** The first request after the API slept took 47.3 s, and awake
   the API answered a listing in about 55 ms and a round estimate in about 200 ms, from one
   client. The [results log](results.md#deployed-vercel-render-and-neon-2026-12-09) has the

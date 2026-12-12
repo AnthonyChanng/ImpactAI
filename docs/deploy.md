@@ -384,7 +384,7 @@ each route. Two settings on the Vercel project change them, and both are optiona
 | Setting | What it does |
 |---|---|
 | `SITE_URL` | The address the pages give as their own, in the canonical addresses, `robots.txt` and the sitemap. Without it the pages give `https://impactai-hazel.vercel.app`. Set it if the site moves to another address |
-| `GOOGLE_SITE_VERIFICATION` | The code Google Search Console gives a site's owner. With it set, every page carries a `google-site-verification` tag |
+| `GOOGLE_SITE_VERIFICATION` | The code Google Search Console gives a site's owner who chooses its "HTML tag" way. With it set, every page carries a `google-site-verification` tag. The hosted copy does not set it: it proves ownership with a file, as described below |
 
 The address is a setting and not whatever address a request arrived at, because Vercel serves
 every deployment at several. A page should give the same one however it was reached. On
@@ -411,8 +411,13 @@ owner:
 
 1. Add a property of the kind "URL prefix" for `https://SITE_HOST`. The kind "Domain" needs a
    DNS record, which an address under `vercel.app` cannot have.
-2. Choose the "HTML tag" way to verify. It shows a tag; copy the value of its `content`, add
-   it to the Vercel project as `GOOGLE_SITE_VERIFICATION`, redeploy, then press Verify.
+2. Prove the site is yours in one of two ways, then press Verify. Leave what you used in
+   place afterwards: Google reads it again from time to time.
+   - **"HTML file"**, the way the hosted copy uses. Download the file Google offers, put it in
+     [`frontend/public/`](../frontend/public/), commit and deploy. Next.js serves that folder
+     at the top of the site, so the file answers at `https://SITE_HOST/` followed by its name.
+   - **"HTML tag"**. Copy the value of the tag's `content`, add it to the Vercel project as
+     `GOOGLE_SITE_VERIFICATION`, and redeploy.
 3. Under "Sitemaps", submit `sitemap.xml`.
 4. With "URL inspection", enter the home page's address and request indexing.
 
@@ -443,9 +448,10 @@ These are not done. Decide whether they matter before sharing the address widely
 - **No backup.** The database can be rebuilt from the Kaggle files with step 2.
 - **The API's own documentation page**, `/docs`, is public on the API's address. The requests
   it offers to send are refused, because they carry no origin secret.
-- **Not registered with a search engine.** As of 2026-12-11 the site has not been added to
-  Google Search Console, and whether Google lists any of its pages has not been checked. The
-  steps are under [Search engines](#search-engines).
+- **Not known to be in any search engine's results.** On 2026-12-11 the owner began
+  registering the site with Google Search Console, and the file Google gave to prove ownership
+  is in `frontend/public/`. Whether Google has accepted it, read the sitemap or listed any
+  page is not recorded here. The steps are under [Search engines](#search-engines).
 - **Measured once on the hosts.** The first request after the API slept took 47.3 s, and awake
   the API answered a listing in about 55 ms and a round estimate in about 200 ms, from one
   client. The [results log](results.md#deployed-vercel-render-and-neon-2026-12-09) has the

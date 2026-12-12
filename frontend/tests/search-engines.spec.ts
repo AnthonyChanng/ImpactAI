@@ -98,3 +98,11 @@ test("the home page carries the code that proves to Google who owns the site", a
   const home = await sent(request, "/");
   expect(home.head).toContain(`<meta name="google-site-verification" content="${OWNERSHIP_CODE}"`);
 });
+
+// The other way to prove it, and the one the hosted site uses: a file from Google Search
+// Console, kept in public/. Google reads it again from time to time, so it has to stay.
+test("the ownership file from Google is served at the top of the site as it was given", async ({request}) => {
+  const file = await request.get("/google4205d311f6f845f5.html");
+  expect(file.status()).toBe(200);
+  expect(await file.text()).toBe("google-site-verification: google4205d311f6f845f5.html");
+});

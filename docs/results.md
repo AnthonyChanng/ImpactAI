@@ -3221,7 +3221,17 @@ hosted one. A pass therefore shows that every address a page gives comes from th
 It does not show the hosted site's default; the three commands under **Check** in the
 deployment guide do, once the commit is deployed.
 
+**On the hosts, after the commit was deployed the same day.** `robots.txt` allowed everything
+and named the sitemap, and the sitemap listed the six addresses under the hosted one. The home
+page, the five sections, one player's page and one map's page each gave a title of their own
+and their own canonical address; `/players?agent=jett` gave the title and the address of
+`/players`. An address with no page answered 404 with `noindex`, `/icon.svg` answered 200, the
+home page answered without an `X-Robots-Tag`, and a data request through the site answered 200.
+
 **What this does not show.** Whether any search engine lists the site, or where. On this date
-the site was not registered with Google Search Console, and nothing here measures a position
-in the results or how many visitors arrive from a search. The titles and descriptions say
-what each page contains; where a page appears also depends on which other sites link to it.
+the owner began registering the site with Google Search Console, and the file Google gave to
+prove ownership was added to `frontend/public` with this paragraph, with a seventh test that
+the file is served as it was given (the whole suite: 96 passed). Nothing here records whether
+Google accepted it, and nothing measures a position in the results or how many visitors
+arrive from a search. The titles and descriptions say what each page contains; where
+a page appears also depends on which other sites link to it.

@@ -312,6 +312,10 @@ is in the navigation is also added to `SECTION_PATHS` there, which is what the s
 Entries in the results log and the data audit from before 2026-12-11 name a route's
 `page.tsx` for code that is now in the `view.tsx` beside it.
 
+A file in `frontend/public` is served as it is at the top of the site; the one there now is
+the file that proves the hosted copy's ownership to Google. The standalone server serves the
+folder only from beside itself, so `npm run start` and the container image copy it there.
+
 The addresses in those tags, in `robots.txt` and in the sitemap start with `SITE_URL`, which
 defaults to the hosted copy's address. A copy served anywhere else should set `SITE_URL` in
 the frontend process environment before building, or its pages will name the hosted copy as

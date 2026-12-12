@@ -3235,3 +3235,34 @@ the file is served as it was given (the whole suite: 96 passed). Nothing here re
 Google accepted it, and nothing measures a position in the results or how many visitors
 arrive from a search. The titles and descriptions say what each page contains; where
 a page appears also depends on which other sites link to it.
+
+### Note added later on 2026-12-11: a browser test that failed now and then
+
+CI failed on commit `7ac7b7e` in one browser test, "coaching rejects an unexpected successful
+response". The same test had failed once before, on `1b83bc2`, and passed when run again.
+
+The trace CI kept for the failed test shows why. The test opens the coach page and clicks
+"Analyze performance" at once. The request that click sent was aborted 2 ms after it started,
+before the page had sent its own first two data requests, and the page then showed
+"Preparing evidence…" until the test gave up.
+
+The cause was in the page, and only in development, which is how the tests run it. In
+development React mounts a component, runs its effects, runs their cleanups and runs the
+effects again, to expose an effect that cannot be repeated. The coach page had one: it did
+nothing when it ran and aborted the request in flight when it was cleaned up. A click that
+React handled after the page was drawn but before its first effects ran started a request,
+the cleanup then aborted it, and because the page was still there nothing ever cleared its
+waiting state. A production build does not repeat effects. The same forced order was tried on
+one, and the page showed the answer, so a visitor to the hosted site could not meet this.
+
+The abort now waits a microtask and happens only if the component has not been set up again by
+then ([`coach/view.tsx`](../frontend/app/coach/view.tsx)). It was checked with a throwaway
+test that slowed React's scheduler and clicked the button the moment it was drawn: without the
+change the request was aborted and the page stayed waiting, and with it the page showed the
+answer. That test read React's private fields, so it was not kept. What is kept is a test that
+the request is still aborted when its page really goes away, "choosing another player aborts
+the coaching request still in flight", which fails when the abort is taken out. The whole
+suite: 98 passed.
+
+Not done: the other tests were not searched for clicks made before a page has settled. This
+was the only effect in the frontend whose cleanup undid something a click had started.

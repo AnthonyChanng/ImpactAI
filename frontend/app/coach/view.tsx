@@ -47,7 +47,18 @@ function CoachView() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const activeRequest = useRef<AbortController | null>(null);
-  useEffect(() => () => activeRequest.current?.abort(), []);
+  // Leaving the page aborts the request. React may also run this cleanup and then the effect
+  // again while the page stays, as it does on every mount in development, so the abort waits
+  // a microtask to see which it was. Aborting at once left a request that was started before
+  // the first effects ran cancelled, with the button stuck on "Preparing evidence…".
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      queueMicrotask(() => { if (!mounted.current) activeRequest.current?.abort(); });
+    };
+  }, []);
   const search = useApi<Player[]>(`/api/players?q=${encodeURIComponent(settledQuery)}&page_size=8`, {keepPreviousData: true});
   const historyUrl = player ? `/api/players/${player}/matches?page_size=${historyPageSize}` : null;
   const recent = useApi<Performance[]>(historyUrl);

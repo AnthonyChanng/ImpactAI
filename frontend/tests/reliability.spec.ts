@@ -69,6 +69,20 @@ test("coaching rejects incomplete or unrelated evidence and can be retried", asy
   await expect(page.getByRole("link", {name: "Source match"})).toHaveAttribute("href", "/matches/60894?player=8419");
 });
 
+// A request belongs to the performance it was made for. Choosing another player takes that
+// page away, and the request still waiting has to be aborted with it.
+test("choosing another player aborts the coaching request still in flight", async ({page}) => {
+  const aborted = page.waitForEvent("requestfailed", {predicate: request => request.url().endsWith("/api/analysis/coach"), timeout: 10000});
+  // Never answered, as while a sleeping API wakes.
+  await page.route("**/api/analysis/coach", () => {});
+  await page.goto("/coach?player=8419&game=60894");
+  await page.getByRole("button", {name: "Analyze performance"}).click();
+  await expect(page.getByRole("button", {name: "Preparing evidence…"})).toBeDisabled();
+  await page.getByRole("button", {name: /^Example 1 /}).click();
+  expect((await aborted).failure()?.errorText).toBe("net::ERR_ABORTED");
+  await expect(page.getByRole("button", {name: "Analyze performance"})).toBeEnabled();
+});
+
 test("a slow API shows one waiting line, keeps waiting, and clears it when the data arrives", async ({page}) => {
   await page.clock.install();
   let release: () => void = () => {};
